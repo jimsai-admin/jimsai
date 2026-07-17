@@ -2335,17 +2335,42 @@ class JimsAIPipeline:
         )
 
     def _teach_ack_text(self, query: str) -> str:
-        """"Got it — your name is Ajibewa Irekanmi." — flip the user's first person
-        to the second (another person answering) and realize into their language;
-        chrome and content both degrade gracefully when coverage is missing."""
+        """Acknowledge a taught fact in the SECOND person and the user's language,
+        with a register matched to the fact's TONE (sourced senses, deterministic):
+
+          neutral ("My name is X")   -> "Got it — your name is X."
+          warm    ("I got promoted") -> "That's wonderful — <fact>."
+          sober   ("My dog died")    -> "I'm sorry to hear that. I'll remember."
+                                        (does NOT echo the painful fact back)
+
+        Tone is the affective PEAK over the fact's concepts; where senses have no
+        profile the register is neutral, so factual teaches are unchanged. Chrome and
+        content degrade gracefully when coverage is missing."""
         fact = query.strip().rstrip(".").strip()
         try:
             from .cll_shadow import get_shadow
+            from .senses import get_senses
             from .surface_realizer import detect_language, flip_person, realize_in_language
             shadow = get_shadow()
             lang = detect_language(query, shadow) if getattr(shadow, "loaded", False) else "en"
+
+            # Tone of the taught content (sourced senses; neutral when uncovered).
+            register = "neutral"
+            try:
+                senses = get_senses()
+                if senses.loaded and getattr(shadow, "loaded", False):
+                    concepts, _ = shadow.encode(query, mode="document")
+                    register = str(senses.tone(concepts).get("register", "neutral"))
+            except Exception:
+                register = "neutral"
+
+            # Sober news: acknowledge with empathy; do NOT echo the fact bluntly.
+            if register == "sober":
+                msg = "I'm sorry to hear that. I'll remember."
+                return self._localize_line(msg, lang, shadow)
+
             echoed = flip_person(fact, lang)
-            head = "Got it —"
+            head = {"warm": "That's wonderful —"}.get(register, "Got it —")
             if lang != "en":
                 echoed = realize_in_language(echoed, lang, shadow)
                 head = realize_in_language(head, lang, shadow)
@@ -2353,6 +2378,16 @@ class JimsAIPipeline:
             return f"{head} {echoed}."
         except Exception:
             return "Got it — I'll remember that."
+
+    def _localize_line(self, text: str, lang: str, shadow) -> str:
+        """Realize a short chrome line into the user's language (de-LLM, bounded)."""
+        if lang == "en":
+            return text
+        try:
+            from .surface_realizer import realize_in_language
+            return realize_in_language(text, lang, shadow)
+        except Exception:
+            return text
 
     def queue_training_ingest(self, request: TrainingIngestRequest) -> dict[str, Any]:
         now = utc_now()
