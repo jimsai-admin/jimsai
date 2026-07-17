@@ -58,6 +58,15 @@ def detect_language(text: str, shadow=None) -> str:
     if any(ch in "ọẹṣ" for ch in low):
         return "yo"  # Yoruba sub-dot letters — exclusive orthography.
     scores = get_reverse().vote_scores(text)
+    # Sourced closed-class grammar words (mon/votre -> fr, mi/rẹ -> yo) are the
+    # strongest, cleanest language signal — add them to the lexical vote. They
+    # recover languages whose evidence is entirely in short function words the
+    # length filter skips ("Mon nom est …"), and never come from proper names.
+    try:
+        for lang, sc in get_grammar().lang_votes(text).items():
+            scores[lang] = scores.get(lang, 0.0) + sc
+    except Exception:
+        pass
     if any(ch in "àâäçéèêëîïôùûüœ" for ch in low):
         # French-exclusive accents: strong orthographic evidence within the
         # target set. A vote can still name another language, but absent that
@@ -148,8 +157,21 @@ class ReverseLexicon:
         scores: dict[str, float] = defaultdict(float)
         if not self.loaded:
             return scores
+        sentence_start = True
         for tok in _TOKEN.findall(text):
-            if not tok[0].isalpha() or len(tok) < 4:
+            if not tok[0].isalpha():
+                if tok in (".", "!", "?", "。", "！", "？"):
+                    sentence_start = True
+                continue
+            is_initial = sentence_start
+            sentence_start = False
+            # A proper NAME is not evidence of the query's language — a person's
+            # name ("Ngozi", "Amelie") may be indexed in some other language's
+            # lexicon and would otherwise flip detection (e.g. -> Swahili "jina").
+            # Mid-sentence capitals are name evidence; skip them from the vote.
+            if tok[0].isupper() and not is_initial:
+                continue
+            if len(tok) < 4:
                 # Short tokens are unreliable signals: many 2–3 char strings are
                 # indexed as one language's *code/abbreviation* surface (e.g.
                 # "est", "la", "du" as English) and would drown genuine content
@@ -246,6 +268,33 @@ class GrammarParadigm:
             self.loaded = bool(self.first_en)
         except Exception:
             self.loaded = False
+
+    def lang_votes(self, text: str) -> dict[str, float]:
+        """Language votes from CLOSED-CLASS grammar surfaces present in `text`. These
+        sourced function words (mon/votre -> fr, mi/rẹ -> yo) are the strongest,
+        cleanest language signal — curated, not the noisy short-abbreviation surfaces
+        the lexicon vote must length-filter. A surface exclusive to one language
+        counts 1.0; one shared across k counts 1/k. Skips proper names implicitly
+        (names are not closed-class grammar)."""
+        if not getattr(self, "_surface_langs", None):
+            sl: dict[str, set[str]] = defaultdict(set)
+            for lang, surfaces in self.first.items():
+                for s in surfaces:
+                    sl[s].add(lang)
+            for lang, roles in self.second.items():
+                for role, byn in roles.items():
+                    for s in byn.values():
+                        if s:
+                            sl[s.lower()].add(lang)
+            self._surface_langs = sl
+        scores: dict[str, float] = defaultdict(float)
+        for tok in _TOKEN.findall(text.lower()):
+            langs = self._surface_langs.get(tok)
+            if langs:
+                w = 1.0 / len(langs)
+                for lang in langs:
+                    scores[lang] += w
+        return dict(scores)
 
     def first_person(self, lang: str, surface: str) -> tuple[str, str] | None:
         """(role, number) if `surface` is a documented 1st-person form in `lang`,
