@@ -106,6 +106,9 @@ class SymbolicMathSolver:
         if molar_match:
             return self._compute_molar_mass(molar_match.group(1))
 
+        # '^' is exponentiation in ordinary maths but XOR in sympy — convert early so
+        # every branch (calculus, equations, simplify) reads powers correctly.
+        text = text.replace("^", "**")
         # Normalize implicit multiplication before anything else
         text = re.sub(r"(?<=\d)([a-zA-Z])", r"*\1", text)
         text = re.sub(r"([a-zA-Z])(?=\d)", r"\1*", text)
@@ -125,20 +128,51 @@ class SymbolicMathSolver:
         except ModuleNotFoundError:
             return self._solve_without_sympy(text, solve_for)
 
-        # ── Direct sympy function call (from T1 bridge extraction) ───────────
-        # The bridge returns expressions like diff(x**3, x) or integrate(sin(x), x)
-        # that can be evaluated directly by sympy without keyword detection.
-        if text.startswith("diff(") or text.startswith("Derivative("):
-            return self._solve_calculus(text, "diff", safe_parse)
-        if text.startswith("integrate(") or text.startswith("Integral("):
-            return self._solve_calculus(text, "integrate", safe_parse)
-        if text.startswith("limit(") or text.startswith("Limit("):
+        # ── Direct sympy function call (diff/integrate/limit(expr, var)) ─────
+        # A well-formed sympy call — from the grammar extractor's calculus wrapper
+        # or a caller — is EVALUATED directly. This is the reliable calculus path;
+        # the prose parser (_solve_calculus) is a fallback for free-text like
+        # "derivative of x^3". Evaluating the call avoids the arg-stripping that
+        # mangled "diff(x**3 + 2*x, x)" into a plain simplify.
+        _call = re.match(r"(diff|Derivative|integrate|Integral|limit|Limit)\((.+)\)\s*$", text)
+        if _call:
+            op = _call.group(1).lower()
+            args = _call.group(2)
             try:
-                result = eval(text, {"__builtins__": {}},
-                              {k: getattr(sp, k) for k in dir(sp) if not k.startswith("_")})
-                return {"status": "solved", "result": str(result), "method": "sympy_eval", "steps": [f"{text} = {result}"]}
-            except Exception as exc:
-                return {"status": "failed", "result": str(exc), "method": "sympy_eval", "steps": []}
+                # Split operand from trailing variable on the LAST top-level comma;
+                # PARSE each with sympy's parser (which creates the symbols) rather
+                # than eval (undefined names -> garbage). This is the reliable calculus
+                # path: "diff(x**3 + 2*x, x)" -> sp.diff(x**3+2*x, x) -> 3*x**2 + 2.
+                depth = 0
+                comma = -1
+                for idx, ch in enumerate(args):
+                    if ch == "(":
+                        depth += 1
+                    elif ch == ")":
+                        depth -= 1
+                    elif ch == "," and depth == 0:
+                        comma = idx
+                operand = args[:comma] if comma >= 0 else args
+                var_str = args[comma + 1:].strip() if comma >= 0 else ""
+                expr = safe_parse(operand)
+                var = sp.Symbol(var_str) if var_str else (
+                    sorted(expr.free_symbols, key=str)[0] if expr.free_symbols else sp.Symbol("x"))
+                if op in ("diff", "derivative"):
+                    result = sp.diff(expr, var)
+                    return {"status": "solved", "result": str(result), "method": "sympy_diff",
+                            "steps": [f"d/d{var}({expr}) = {result}"]}
+                if op in ("integrate", "integral"):
+                    result = sp.integrate(expr, var)
+                    return {"status": "solved", "result": f"{result} + C", "method": "sympy_integrate",
+                            "steps": [f"∫({expr}) d{var} = {result} + C"]}
+                result = sp.limit(expr, var, 0)  # limit fallback
+                return {"status": "solved", "result": str(result), "method": "sympy_limit", "steps": []}
+            except Exception:
+                if text.startswith(("diff(", "Derivative(")):
+                    return self._solve_calculus(text, "diff", safe_parse)
+                if text.startswith(("integrate(", "Integral(")):
+                    return self._solve_calculus(text, "integrate", safe_parse)
+                return {"status": "failed", "result": "unparseable", "method": "sympy_eval", "steps": []}
 
         # ── Calculus: derivatives ────────────────────────────────────────────
         calc_kws = ("derivative", "differentiate", "d/dx", "d/dy", "d/dz", "∂", "diff(")

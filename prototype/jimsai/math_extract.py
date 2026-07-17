@@ -39,8 +39,53 @@ _TOKEN = re.compile(
 )
 
 
+# Spelled-out arithmetic — the closed-class vocabulary people use in messy prose
+# ("47 times 89 plus 12", "x cubed", "half of 250"). This is arithmetic GRAMMAR, not
+# a domain list; English is the bootstrap, to be sourced multilingually like the
+# person-deixis paradigms. Applied before tokenizing so the ordinary symbol grammar
+# then handles the rest. Order matters: multiword before single word.
+_MATH_WORD_SUBS = [
+    (r"\bmultiplied\s+by\b", " * "), (r"\bdivided\s+by\b", " / "),
+    (r"\bto\s+the\s+power\s+of\b", " ^ "),
+    (r"\bplus\b", " + "), (r"\bminus\b", " - "), (r"\btimes\b", " * "),
+    (r"\bover\b", " / "), (r"\bmodulo\b", " % "), (r"\bmod\b", " % "),
+    (r"\bsquared\b", " ^ 2 "), (r"\bcubed\b", " ^ 3 "),
+    (r"\bhalf\s+of\b", " 0.5 * "), (r"\btwice\b", " 2 * "), (r"\bdouble\b", " 2 * "),
+]
+
+
+def _edit_distance(a: str, b: str) -> int:
+    if abs(len(a) - len(b)) > 2:
+        return 3
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[-1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _fuzzy_op(low: str, keywords: tuple[str, ...]) -> bool:
+    """True if any word in `low` is a keyword or a near-miss of one (edit distance
+    <= 2) — so a typed operation ("diferentiate", "derivitive", "integrale") still
+    triggers calculus. The CLL typo-repair principle, applied to the operator."""
+    words = re.findall(r"[a-z]+", low)
+    return any(
+        w == k or (abs(len(w) - len(k)) <= 2 and len(w) >= 4 and _edit_distance(w, k) <= 2)
+        for w in words for k in keywords
+    )
+
+
+def _normalize_math_words(text: str) -> str:
+    out = text
+    for pat, rep in _MATH_WORD_SUBS:
+        out = re.sub(pat, rep, out, flags=re.IGNORECASE)
+    return out
+
+
 def _tokens(text: str) -> list[tuple[str, str, int, int]]:
-    text = unicodedata.normalize("NFKC", text).translate(_OP_FOLD)
+    text = _normalize_math_words(unicodedata.normalize("NFKC", text).translate(_OP_FOLD))
     return [(m.lastgroup, m.group(0), m.start(), m.end()) for m in _TOKEN.finditer(text)], text
 
 
@@ -78,10 +123,16 @@ def _is_math_atom(kind: str, value: str, neighbors: tuple[str | None, str | None
             return any(n in ("op", "paren") for n in neighbors if n)
         if any(ch.isdigit() for ch in value) and _is_chemical_formula(value, elements):
             return True
-        # Variable-like identifiers are admitted by GRAMMAR POSITION only:
-        # adjacent to an operator/equals/paren ("2*x", "x =", "(y"). A short
-        # English word floating in prose ("is 33") has no operator contact
-        # and is text, not algebra.
+        # IMPLICIT MULTIPLICATION: a single-letter variable whose LEFT neighbor is a
+        # number is the "x" of "2x", "3x^2" — admit it (the number-then-variable order
+        # is what distinguishes it from prose like "is 33", where the number FOLLOWS
+        # the word). Dropping it turned "x^3 + 2x" into "x^3 + 2" -> wrong derivative.
+        prev_kind, _next_kind = neighbors
+        if len(value) == 1 and prev_kind == "num":
+            return True
+        # Otherwise variable-like identifiers are admitted by GRAMMAR POSITION only:
+        # adjacent to an operator/equals/paren ("2*x", "x =", "(y"). A short English
+        # word floating in prose ("is 33") has no operator contact and is text.
         return len(value) <= 2 and any(n in ("op", "paren") for n in neighbors if n)
     return False
 
@@ -142,7 +193,32 @@ def extract_expression(text: str, known_symbols: frozenset[str] = frozenset(),
         )
         if outside:
             solve_for = outside[0][1]
+
+    # ── Calculus OPERATION wrapping ──────────────────────────────────────────
+    # The run above is the OPERAND ("x**3 + 2*x"); the surrounding prose names the
+    # OPERATION. Wrap the operand into the sympy call the solver evaluates directly,
+    # so "differentiate x^3 + 2x" computes the derivative instead of simplifying.
+    # Operation SYMBOLS (d/dx, ∂, ∫) are language-universal; the English keywords are
+    # the bootstrap (sourced multilingually later, like the person-deixis grammar).
+    low = text.lower()
+    if "=" not in expr:
+        var_m = re.search(r"with\s+respect\s+to\s+([a-z])\b", low)
+        var = var_m.group(1) if var_m else (solve_for or _first_variable(expr) or "x")
+        if re.search(r"d\s*/\s*d[xyz]|∂", low) or _fuzzy_op(low, ("differentiate", "derivative")):
+            return f"diff({expr}, {var})", None
+        if re.search(r"∫", low) or _fuzzy_op(low, ("integrate", "integral", "antiderivative")):
+            return f"integrate({expr}, {var})", None
     return expr, solve_for
+
+
+def _first_variable(expr: str) -> str | None:
+    """First single-letter algebraic variable in an expression (skips known
+    function names), for defaulting the calculus variable when prose omits it."""
+    for m in re.finditer(r"[A-Za-z]+", expr):
+        tok = m.group(0)
+        if len(tok) == 1 and tok not in ("e",):  # 'e' is Euler's number in sympy
+            return tok
+    return None
 
 
 def _normalize_run(run: list[tuple[str, str, int, int]]) -> tuple[str, str | None]:
