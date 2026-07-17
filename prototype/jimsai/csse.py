@@ -487,20 +487,28 @@ class ConstrainedSemanticSynthesisEngine:
                         and _g.first_person(lang, _toks[1].strip(".,:;!?").lower()) is not None
                     )
                 _shadow = get_shadow()
-                _phatic_lits = None
+                _phatic_lits = _phatic_concepts = None
                 if not _is_request and getattr(_shadow, "loaded", False):
-                    _, _phatic_lits = _shadow.encode(raw_q, mode="query")
+                    _phatic_concepts, _phatic_lits = _shadow.encode(raw_q, mode="query")
                 logger.info(
-                    "phatic-gate: q=%r request=%s shadow=%s lits=%s",
-                    raw_q[:40], _is_request, getattr(_shadow, "loaded", False), _phatic_lits,
+                    "phatic-gate: q=%r request=%s concepts=%s lits=%s",
+                    raw_q[:40], _is_request,
+                    None if _phatic_concepts is None else len(_phatic_concepts), _phatic_lits,
                 )
-                if not _is_request and _phatic_lits is not None:
-                    if not _phatic_lits:
-                        return self._localize(
-                            "Hi! I'm listening — ask me anything, or tell me facts "
-                            "and I'll remember them.",
-                            lang,
-                        )
+                # PHATIC = genuinely contentless social input ("hello", "thanks"): no
+                # name value AND at most one bare concept (a greeting). A statement or
+                # question with real referential CONTENT — a domain fact like "the
+                # escape velocity of Mars is 5.03" carries 15 concepts — is NEVER
+                # phatic; it deserves an honest answer or an honest gap, not a greeting.
+                # (The old test looked only at literals, so any concept-rich but
+                # name-free domain input was mis-greeted.)
+                if (not _is_request and _phatic_lits is not None
+                        and not _phatic_lits and len(_phatic_concepts or ()) <= 1):
+                    return self._localize(
+                        "Hi! I'm listening — ask me anything, or tell me facts "
+                        "and I'll remember them.",
+                        lang,
+                    )
             except Exception:
                 pass
 

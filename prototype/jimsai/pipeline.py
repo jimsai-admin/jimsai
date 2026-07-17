@@ -467,7 +467,14 @@ class JimsAIPipeline:
                 from .cll_shadow import get_shadow, index_enabled, shadow_enabled
                 if index_enabled() or shadow_enabled():
                     _, literals = get_shadow().encode(request.query)
-                    focus = [lit[2:] for lit in sorted(literals)]
+                    # Order by POSITION in the text, not alphabetically: the SUBJECT
+                    # of a declarative opens the sentence ("Zofa is a company that
+                    # makes romike" -> focus Zofa, not the later value romike). This
+                    # is what makes an anaphoric follow-up ("they sell …") resolve to
+                    # the entity it is really about.
+                    q_low = request.query.lower()
+                    focus = sorted((lit[2:] for lit in literals),
+                                   key=lambda s: (q_low.find(s) if q_low.find(s) >= 0 else 1_000_000))
             except Exception:
                 focus = []
             if not focus:
@@ -2318,6 +2325,50 @@ class JimsAIPipeline:
         except Exception:
             logger.warning("inline teach ingestion failed; falling through to query flow", exc_info=True)
             return None
+
+        # ── Coreference at ingest (messy-prose knowledge capture) ──
+        # Natural teaching refers back: "Kembo is a startup" then "THEY build pumps",
+        # "THE pumps cost $40". Those follow-ups carry no name of their own, so nothing
+        # links them to Kembo and they become unretrievable. If a taught fact has NO
+        # proper name of its own but the thread has an active discourse focus, the fact
+        # is ABOUT that focus entity — record it so retrieval finds it under the entity.
+        # General mechanism: name-evidence absence + the existing dialogue focus; no
+        # pronoun list, any language.
+        try:
+            from .cll_shadow import get_shadow, index_enabled, shadow_enabled
+            sig = getattr(ingest, "signature", None)
+            if sig is not None and (index_enabled() or shadow_enabled()):
+                sh = get_shadow()
+                if sh.loaded:
+                    _, own_literals = sh.encode(request.query, mode="document")
+                    # A fact is ABOUT the focus when its SUBJECT is anaphoric — the
+                    # sentence does not OPEN with a name. "they sell velupo", "the
+                    # product is kodoke", "e dey use gelive" all carry a value literal
+                    # yet their subject is a pronoun/definite, so they are still about
+                    # the focus entity. The test is POSITIONAL: if the first proper-name
+                    # literal is not the opening token, the subject is anaphoric.
+                    # (A bare number is a value, never a subject name.)
+                    toks = re.findall(r"[\w']+", request.query.lower())
+                    name_surfaces = {
+                        l.split(":", 1)[-1] for l in own_literals
+                        if any(c.isalpha() for c in l.split(":", 1)[-1])
+                    }
+                    first_name_pos = min(
+                        (toks.index(s) for s in name_surfaces if s in toks), default=None
+                    )
+                    subject_is_named = first_name_pos == 0
+                    if not subject_is_named:  # anaphoric subject — about the focus
+                        sess = self._load_session(request.user_id, request.thread_id)
+                        focus = sess.get("ACTIVE_OBJECT")
+                        if focus and len(str(focus)) >= 2:
+                            about = sig.metadata.setdefault("about_entities", [])
+                            if focus not in about:
+                                about.append(str(focus))
+                                self.memory.insert(sig)  # persist the coref link
+                                logger.info("inline-teach coref: linked fact to focus=%s", focus)
+        except Exception:
+            logger.debug("coref linking skipped", exc_info=True)
+
         sig_id = ingest.signature.id if getattr(ingest, "signature", None) else ""
         ack = self._teach_ack_text(request.query)
         return PipelineResponse(

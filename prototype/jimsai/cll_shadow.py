@@ -255,19 +255,26 @@ class ConceptShadowIndex:
                             len(raw) >= 5 and not repaired and _oov_names_enabled()
                             and not is_common
                         )
+                        # A capitalized token that is NOT a common word is a NAME
+                        # wherever it sits — only sentence-initial COMMON words ("The",
+                        # "What", "My") are excluded, since every sentence opens
+                        # capitalized. The old rule dropped ALL sentence-initial
+                        # capitals and so lost the SUBJECT entity that opens a
+                        # statement ("Zofa is a company…"), which then made the
+                        # discourse focus latch onto a mid-sentence value instead. This
+                        # keeps gap-honesty (a ghost entity is an uncommon capital ->
+                        # still a name -> still gated) while capturing real subjects.
+                        cap_name = has_upper and not is_common
                         if mode == "document":
-                            name_like = has_digit or has_upper or oov_name
-                            if (has_upper and i not in sentence_initial) or oov_name:
+                            name_like = has_digit or cap_name or oov_name
+                            if cap_name or oov_name:
                                 self._name_evidence.add(key)  # name evidence
                         else:
-                            # Query side: mid-sentence capitals and digits are
-                            # direct evidence; sentence-initial capitals count
-                            # only when the corpus name-memory backs them; an OOV
-                            # content word is name-like (mirrors the doc side).
-                            name_like = has_digit or oov_name or (
-                                has_upper
-                                and (i not in sentence_initial
-                                     or key in self._name_evidence)
+                            # Query side mirrors the doc side; a corpus-backed name
+                            # also counts even if it looks common here.
+                            name_like = (
+                                has_digit or oov_name or cap_name
+                                or (has_upper and key in self._name_evidence)
                             )
                         if name_like:
                             literals.add(key)
@@ -317,6 +324,16 @@ class ConceptShadowIndex:
                 if not chunk.rstrip(" .").endswith(("?", "？", "؟")):
                     for key in keys:
                         self._assertive[key].add(sig_id)
+            # Coreference links (set at ingest): a fact with no name of its own that
+            # the dialogue focus resolved to an entity ("they build pumps" -> Kembo) is
+            # posted UNDER that entity as name evidence, so an entity query retrieves it
+            # even though the sentence never names the entity.
+            about = getattr(sig, "metadata", {}) or {}
+            for ent in about.get("about_entities", []) or []:
+                ent_key = f"L:{str(ent).lower()}"
+                all_keys.add(ent_key)
+                self._assertive[ent_key].add(sig_id)
+                self._name_evidence.add(ent_key)
             self._sig_concepts[sig_id] = frozenset(all_keys)
             for key in all_keys:
                 self._postings[key].add(sig_id)

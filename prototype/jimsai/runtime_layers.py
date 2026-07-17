@@ -883,7 +883,16 @@ class ReasoningBridgeLayer:
                     # Query names an entity -> the fact must carry it (strict scope;
                     # a neighbor fact lacking the entity is dropped here -> anti-leak,
                     # incl. every ghost / untaught-entity query, which HAS a literal).
-                    if not _entity_scoped(sentence.lower()):
+                    # COREFERENCE: an anaphoric fact whose dialogue focus resolved to
+                    # the queried entity ("they build pumps" -> Kembo) carries the
+                    # entity in its signature's about_entities even though the sentence
+                    # never names it — honor that link so messy back-referring prose is
+                    # retrievable, without relaxing the anti-leak text scope.
+                    coref = {
+                        str(e).lower()
+                        for e in (getattr(result.signature, "metadata", {}) or {}).get("about_entities", [])
+                    }
+                    if not _entity_scoped(sentence.lower()) and not (coref & entity_keys):
                         continue
                     anchored = True
                 elif query_concepts:
