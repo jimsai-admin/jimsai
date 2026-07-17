@@ -350,12 +350,17 @@ class DualRepresentationEncoder:
             metadata=extraction.metadata,
         )
 
-    def _cll_structure(self, text: str, add_entity, tags: set) -> None:
+    def _cll_structure(self, text: str, add_entity, tags: set, metadata: dict | None = None) -> None:
         """Deterministic de-LLM structure from the CLL concept model. Populates the
         entity set from NAME-EVIDENCE literals (proper nouns / OOV values, language-
         and script-independent) and adds resolved concept IDs as semantic tags. No
         LLM, no regex entity guessing, no language list — the same concept model that
-        powers cross-lingual recall provides the structure at ingest time."""
+        powers cross-lingual recall provides the structure at ingest time.
+
+        Also attaches the SENSE fingerprint (MEASURED tier only): the aggregate
+        tone/affect over the resolved concepts, plus a novelty ratio (fraction of
+        content concepts with NO sourced sense data — a real-time signal for
+        genuinely new/unrated material). Additive metadata; never gates the answer."""
         try:
             from ..cll_shadow import get_shadow, index_enabled, shadow_enabled
             if not (index_enabled() or shadow_enabled()):
@@ -368,8 +373,21 @@ class DualRepresentationEncoder:
                 surface = lit.split(":", 1)[-1].strip()
                 if surface:
                     add_entity(surface, "named_entity")
-            for concept in list(concepts)[:24]:
+            concept_list = list(concepts)[:24]
+            for concept in concept_list:
                 tags.add(concept)
+            if metadata is not None and concept_list:
+                try:
+                    from ..senses import get_senses
+                    senses = get_senses()
+                    if senses.loaded:
+                        rated = [c for c in concept_list if senses.vector(c)]
+                        metadata["sense_tone"] = senses.tone(concept_list)
+                        metadata["sense_novelty"] = round(
+                            1.0 - len(rated) / len(concept_list), 4
+                        )
+                except Exception:
+                    pass
         except Exception:
             pass
 
@@ -422,7 +440,7 @@ class DualRepresentationEncoder:
         # and no fallback: a taught fact is a first-class, retrievable signature.
         tags.add("cll_deterministic")
         metadata["structured_extractors"].append("cll_deterministic")
-        self._cll_structure(text, add_entity, tags)
+        self._cll_structure(text, add_entity, tags, metadata)
 
         # â”€â”€ Code/Data structural extraction (formal parsers, not NLP) â”€â”€
         if modality == Modality.CODE:
