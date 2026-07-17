@@ -592,8 +592,13 @@ class JimsAIPipeline:
         # telling the user "I don't have that" about the very fact they just gave.
         # Detection is structural + semantic (CLL interrogative marks, name-evidence
         # literals, embedding ask-vs-state) — no word lists, any language.
+        # A domain fact ("the escape velocity of Mars is 5.03") is routed to
+        # MATH_SCIENCE by the presence of numbers/units, yet it is a STATEMENT to
+        # remember, not a computation to run. Allow the teach detector to see the
+        # MATH_SCIENCE route too; it rejects actual computations/questions (wh-opener,
+        # no value-assertion) so "solve 2x+5=11" still falls through to the solver.
         _is_teach = (
-            capability_plan.kind == CapabilityKind.MEMORY_CHAT
+            capability_plan.kind in (CapabilityKind.MEMORY_CHAT, CapabilityKind.MATH_SCIENCE)
             and not capability_plan.secondary_intents
             and self._detect_inline_teach(request.query, ir)
         )
@@ -2303,6 +2308,35 @@ class JimsAIPipeline:
                 tok0_is_concept = False
             if not tok0_is_concept and g.first_person(lang, toks[1]) is not None:
                 return False
+
+        # ── DOMAIN ASSERTION (any domain, not just personal facts) ──
+        # A declarative that states a VALUE about a subject is a teachable fact whatever
+        # the domain: "the escape velocity of Mars is 5.03", "water boils at 100
+        # celsius", "the bridge holds 8000 tons", "the company revenue was 5 million".
+        # The subject is usually a KNOWN concept (Mars/water/bridge), so the name-
+        # literal rule below misses it. The general, domain-agnostic signal is STRUCTURE
+        # — rich referential content (>=2 concepts) plus a VALUE (a number or a name
+        # literal) — having already excluded questions and requests. This is NOT a
+        # domain word list; it fires on the shape of an assertion in every field.
+        # A wh-opener marks a QUESTION, not an assertion ("what is …", "how far …");
+        # interrogatives are closed-class grammar (finite per language, like the person
+        # deixis in grammar.jsonl) — English inline here, to be sourced for full
+        # multilinguality. The '?'/question_intent checks above already cover most.
+        _WH = {"what", "which", "who", "whom", "whose", "where", "when", "why", "how"}
+        if toks[0] in _WH:
+            return False  # a question, not a statement
+        # A math EXPRESSION/equation ("solve 2x+5=11", "differentiate x^3+2x") is a
+        # computation for the solver, not a prose fact to store — it carries math
+        # operators an assertion never does. This keeps the solver route intact.
+        if re.search(r"=|\^|[a-z0-9]\s*[+*/]\s*[a-z0-9]", q, re.I):
+            return False
+        try:
+            concepts, _ = shadow.encode(q, mode="query")
+        except Exception:
+            concepts = set()
+        has_value = bool(literals) or any(any(ch.isdigit() for ch in t) for t in toks)
+        if len(concepts) >= 2 and has_value:
+            return True
 
         # Otherwise (incl. a postposed-possessive statement like "oruko mi ni X"): a
         # name-evidence literal marks a value worth learning; no opener needed.
