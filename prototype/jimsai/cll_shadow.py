@@ -164,6 +164,14 @@ class ConceptShadowIndex:
             candidates = candidates - {word}
             if len(candidates) == 1:
                 return next(iter(candidates))
+        # NOTE: a general edit-distance-1 repair was tried and rejected — it produced
+        # confident-WRONG unique corrections ("meltin" -> "melvin", "pressue" ->
+        # "perseus"), because an insertion/deletion typo can land uniquely on an
+        # UNRELATED word. The skeleton/anagram keys are safe precisely because they
+        # preserve the letter multiset (a scramble is almost surely the intended
+        # word). Repairing insertion/deletion typos safely needs frequency/context
+        # disambiguation (roadmap), not a bare unique-candidate rule; until then an
+        # unrecovered typo stays a soft literal — a miss is safer than a wrong word.
         return None
 
     # ── encoding ──
