@@ -111,18 +111,35 @@ class SenseIndex:
         if not valences and not peak_emo:
             return {"register": "neutral", "humor": False, "emotion": None, "has_profile": False}
 
-        # The valence furthest from neutral (0.5) is the tone driver.
-        peak_val = max(valences, key=lambda x: abs(x - 0.5)) if valences else None
+        # CONSERVATIVE + EMOTION-ANCHORED. Sentence-level register composed from raw
+        # valence is noisy: structural words carry mild affect ("name" ~0.38) and a
+        # broad lexicon adds spurious concept matches, so a loose valence threshold
+        # mislabels neutral facts. Categorical emotion (EmoLex) is robust — names and
+        # function words have no emotion tag — so it drives register, with a STRICT
+        # valence backstop for strongly-charged words that lack an emotion label.
+        # Default is neutral: better an unshaded honest answer than a wrong tone
+        # (e.g. never "That's wonderful" to "my father is very sick").
+        NEG_EMO = ("anger", "fear", "sadness", "disgust")
         arousal = max(arousals) if arousals else 0.5
-        dominant = max(peak_emo, key=peak_emo.get) if peak_emo else None
+        neg_emo_present = any(peak_emo.get(e, 0) >= 1.0 for e in NEG_EMO)
+        joy = peak_emo.get("joy", 0) >= 1.0
+        min_val = min(valences) if valences else 0.5
+        max_val = max(valences) if valences else 0.5
 
+        # Asymmetric risk: a wrongly-EMPATHETIC reply is mildly awkward; a wrongly-
+        # CELEBRATORY one ("That's wonderful" to grief) is offensive. So sober fires
+        # readily on any negative signal, while warm is held to a stricter bar — joy
+        # must be the DOMINANT emotion and nothing may read even mildly negative — so
+        # an out-of-coverage negative word ("grieving") leaves the reply neutral, not
+        # falsely warm. Residual risk from uncovered negatives shrinks as coverage grows.
+        dominant = max(peak_emo, key=peak_emo.get) if peak_emo else None
         register = "neutral"
-        if peak_val is not None:
-            if peak_val <= 0.4:
-                register = "sober"       # negative content — measured, careful
-            elif peak_val >= 0.6:
-                register = "warm"        # positive content — lighter, friendlier
-        humor = bool(peak_val is not None and peak_val >= 0.6 and peak_emo.get("surprise", 0) >= 0.4)
+        if neg_emo_present or min_val <= 0.28:
+            register = "sober"
+        elif joy and not neg_emo_present and min_val >= 0.5:
+            register = "warm"
+        peak_val = min_val if register == "sober" else (max_val if register == "warm" else None)
+        humor = bool(register == "warm" and peak_emo.get("surprise", 0) >= 1.0)
         return {
             "register": register,
             "humor": humor,
