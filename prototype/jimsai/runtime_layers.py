@@ -102,36 +102,25 @@ class TransformerIntentInterface:
         self.bridge = bridge
 
     async def infer(self, request: PipelineRequest, session: dict[str, Any]) -> tuple[SemanticIR, LayerResult]:
+        # De-LLM: intent is compiled DETERMINISTICALLY by the semantic compiler
+        # (concept/embedding classifier, no generative model). There is no T1 LLM
+        # overlay — the compiler IS T1.
         base_ir = self.compiler.base_ir(request.query, namespace="TECHNICAL")
-        used_local_model = False
-        ir = base_ir
-        local_overlay = await self.bridge.infer_intent(request.query, base_ir.model_dump(mode="json"))
-        if local_overlay:
-            candidate = self._overlay_to_ir(base_ir, local_overlay)
-            if candidate and candidate.target_ir != "OP_ESCAPE_TO_SANDBOX" and candidate.confidence >= 0.55:
-                ir = candidate
-                used_local_model = True
-
-        embedding_ir: SemanticIR | None = None
-        if not used_local_model:
-            embedding_ir = await asyncio.to_thread(
-                self.compiler.compile,
-                request.query,
-                namespace="TECHNICAL",
-                session=session,
-            )
-            ir = embedding_ir
-
+        ir = await asyncio.to_thread(
+            self.compiler.compile,
+            request.query,
+            namespace="TECHNICAL",
+            session=session,
+        )
         data = {
             "target_ir": ir.target_ir,
             "confidence": ir.confidence,
-            "used_llm": used_local_model,
-            "used_local_model": used_local_model,
-            "used_embedding_classifier": embedding_ir is not None,
-            "local_model_skip_reason": self.bridge.last_t1_skip_reason,
+            "used_llm": False,
+            "used_local_model": False,
+            "used_embedding_classifier": True,
             "base_target_ir": base_ir.target_ir,
         }
-        return ir, _layer("T1_transformer_intent_interface", True, "Compiled input into bounded Semantic IR.", data, deterministic=False)
+        return ir, _layer("T1_transformer_intent_interface", True, "Compiled input into bounded Semantic IR (deterministic, de-LLM).", data, deterministic=True)
 
     def _overlay_to_ir(self, deterministic_ir: SemanticIR, overlay: dict[str, Any]) -> SemanticIR | None:
         target = str(overlay.get("target_ir") or overlay.get("intent") or "").strip().upper()
@@ -812,10 +801,27 @@ class ReasoningBridgeLayer:
         # shouted common word "DATABASE"). A query that names NO entity (a self-
         # attribute question like "what is my name?") anchors on a shared CONTENT
         # concept instead — see the gate below; workspace scoping keeps it leak-safe.
+        # Only GENUINE entities anchor the scope. A query literal is an entity iff the
+        # corpus has seen it as a name (real-time learning: "Lagos" qualifies the
+        # moment a fact naming it is taught) OR it is capitalized mid-sentence in the
+        # query itself (a proper-name mention). This stops OOV FUNCTION words that
+        # merely fell out of the noun lexicon — "where", "quel", "do" — from flipping
+        # a self-attribute question out of concept-anchoring and demanding a stored
+        # fact contain the word "where" (which no fact does → false gap).
+        raw_query = getattr(ir, "raw_query", "") or " ".join(ir.tokens)
+        _mid_caps: set[str] = set()
+        for _i, _w in enumerate(re.findall(r"\S+", raw_query)):
+            _c = _w.strip(".,:;!?\"'()")
+            if _i > 0 and _c[:1].isupper() and not _c.isupper():
+                _mid_caps.add(_c.lower())
+        entity_literals = {
+            lit for lit in query_literals
+            if (shadow and shadow.loaded and shadow.is_name_evidence(lit)) or lit in _mid_caps
+        }
         entity_keys = {
             str(entity).lower() for entity in ir.scope_constraints.get("entities", [])
             if len(str(entity)) >= 2
-        } | query_literals
+        } | entity_literals
         if not (shadow and shadow.loaded):
             entity_keys |= {
                 token.lower().strip(".,:;!?") for token in ir.tokens
@@ -913,7 +919,17 @@ class ReasoningBridgeLayer:
                 effective_min = 1 if anchored else minimum_sentence_score
                 if sentence_score < effective_min:
                     continue
-                candidates.append((sentence_score, result.score, -result_index, sentence, result))
+                # Newest-first among equally relevant SELF-ATTRIBUTE claims: when
+                # the user re-teaches a fact ("my name is …"), the newest statement
+                # is their current value — recency is the deterministic tie-break,
+                # never storage/retrieval order (which flips between runs).
+                recency = 0.0
+                if concept_only_query:
+                    try:
+                        recency = result.signature.created_at.timestamp()
+                    except Exception:
+                        recency = 0.0
+                candidates.append((sentence_score, recency, result.score, -result_index, sentence, result))
         candidates.sort(reverse=True)
 
         seen: set[str] = set()
@@ -922,7 +938,7 @@ class ReasoningBridgeLayer:
         # that merely shares the concept (the "Your name is X. Your brother is..."
         # noise the user saw). Other queries keep the multi-claim budget.
         limit = 1 if concept_only_query else (6 if wants_explanation else 4)
-        for _sentence_score, _result_score, _result_index, sentence, result in candidates:
+        for _sentence_score, _recency, _result_score, _result_index, sentence, result in candidates:
             key = sentence.lower()
             if key in seen:
                 continue
@@ -1229,33 +1245,14 @@ class TransformerRenderInterface:
         self.bridge = bridge
 
     async def render(self, obj: VerifiedCognitiveObject) -> tuple[str, bool, LayerResult]:
+        # De-LLM: T2 IS the deterministic CSSE render. There is no model rephrase step
+        # — the CSSE output is the final natural-language answer. Fluency is a property
+        # of the deterministic realizer (grammar + concept model), not of an LLM.
         csse_basis = self.csse.render(obj)
-        try:
-            response = await self.bridge.render(obj, csse_basis)
-        except CriticalServiceUnavailable as exc:
-            if os.getenv("JIMS_T2_STRICT", "false").lower() in {"1", "true", "yes", "on"}:
-                raise
-            # The VCO is already verified and the CSSE render is already computed —
-            # a T2 outage must degrade fluency, never availability.
-            return csse_basis, False, _layer(
-                "T2_transformer_render_interface",
-                True,
-                "T2 renderer unavailable; served the deterministic CSSE render.",
-                {
-                    "used_local_model": False,
-                    "mode": "csse_fallback",
-                    "t2_error": str(exc),
-                },
-                deterministic=True,
-            )
-        return response, True, _layer(
+        return csse_basis, False, _layer(
             "T2_transformer_render_interface",
             True,
-            "Rendered Verified Cognitive Object through the bounded T2 model.",
-            {
-                "used_local_model": True,
-                "mode": "t2_bounded",
-                "local_model_skip_reason": self.bridge.last_t2_skip_reason,
-            },
-            deterministic=False,
+            "Rendered Verified Cognitive Object via the deterministic CSSE realizer (de-LLM).",
+            {"used_local_model": False, "mode": "csse_deterministic"},
+            deterministic=True,
         )

@@ -135,29 +135,27 @@ class QwenBridge:
 
     # â”€â”€ Availability â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+    # ── DE-LLM INVARIANT ────────────────────────────────────────────────────
+    # JimsAI is a research system into a de-LLM alternative to language models: it
+    # must reach LLM-grade fluency and reasoning WITHOUT ever calling one. The T1
+    # (intent) and T2 (render) LLM backends are therefore HARD-DISABLED at this
+    # single chokepoint — not merely left unconfigured. Every LLM call site in the
+    # codebase gates on t1_enabled / t2_enabled / qwen_enabled, so forcing these
+    # False guarantees no model is invoked regardless of environment variables, and
+    # the deterministic paths (CLL extraction, symbolic reasoning, CSSE realization)
+    # are the only ones that run. This is the enforcement of the product thesis; do
+    # not re-enable to "help" a hard case — improve the de-LLM layer instead.
     @property
     def t1_enabled(self) -> bool:
-        if self.t1_openai_compatible:
-            return bool(self.openai_base_url and self.openai_api_key and self.openai_model)
-        return bool(self.local_url and self.local_api_key)
+        return False
 
     @property
     def t2_enabled(self) -> bool:
-        if self.t2_openai_compatible:
-            return bool(self.openai_base_url and self.openai_api_key and self.openai_model)
-        return bool(self.render_url and self.local_api_key)
+        return False
 
     @property
     def qwen_enabled(self) -> bool:
-        """True when the active LLM backend is configured.
-
-        Modal backend: requires both Intent and Renderer URLs plus the shared key.
-        OpenAI-compatible backend (e.g. NVIDIA NIM): requires base URL, API key,
-        and model name. The name is kept for backward compatibility â€” every
-        existing call site checks ``qwen_enabled`` to decide whether the bounded
-        transformer overlay can run, regardless of which backend serves it.
-        """
-        return self.t1_enabled or self.t2_enabled
+        return False
 
     @property
     def available(self) -> bool:

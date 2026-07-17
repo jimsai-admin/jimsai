@@ -245,7 +245,10 @@ $envVars["JIMS_INTENT_EMBEDDING_TIMEOUT"] = "4"
 $envVars["JIMS_PROVIDER_HTTP_TIMEOUT"] = "6"
 $envVars["JIMS_PROVIDER_CHECK_TIMEOUT"] = "4"
 $envVars["JIMS_USE_LOCAL_SENTENCE_TRANSFORMERS"] = "false"
-$envVars["JIMS_RUNTIME_CACHE_VERSION"] = "2026-06-06-latency-math-v3"
+# JIMS_RUNTIME_CACHE_VERSION intentionally NOT pinned: the pipeline derives the
+# cache version from a fingerprint of the deployed code, so every deploy
+# automatically invalidates answers produced by older reasoning code.
+$envVars.Remove("JIMS_RUNTIME_CACHE_VERSION") | Out-Null
 # Add CORS origin
 $envVars["CORS_ORIGINS"] = $CorsAllowOrigin
 

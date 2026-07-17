@@ -201,6 +201,11 @@ class GrammarParadigm:
     def __init__(self) -> None:
         self.second: dict[str, dict[str, dict[str, str]]] = defaultdict(lambda: defaultdict(dict))
         self.first_en: dict[str, tuple[str, str]] = {}
+        # first[lang][surface] = (role, number) for every 1st-person form, all
+        # languages — the general version of first_en. Speech-act detection reads
+        # this to tell a self-assertion ("my …", "je …") from a request ("tell me …")
+        # in whatever language the paradigm covers.
+        self.first: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
         self.loaded = False
         repo_data = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data"
         try:
@@ -230,11 +235,26 @@ class GrammarParadigm:
                         cur = self.second[lang][role].get(number)
                         if cur is None or len(surface) < len(cur):
                             self.second[lang][role][number] = surface
-                    if person == 1 and lang == "en":
-                        self.first_en[surface.lower()] = (role, number)
+                    if person == 1:
+                        # A possessive claim beats a pronoun one for the same
+                        # surface: "your"-style flipping keys on possessives.
+                        prev = self.first[lang].get(surface.lower())
+                        if prev is None or (prev[0] != "possessive" and role == "possessive"):
+                            self.first[lang][surface.lower()] = (role, number)
+                        if lang == "en":
+                            self.first_en[surface.lower()] = (role, number)
             self.loaded = bool(self.first_en)
         except Exception:
             self.loaded = False
+
+    def first_person(self, lang: str, surface: str) -> tuple[str, str] | None:
+        """(role, number) if `surface` is a documented 1st-person form in `lang`,
+        else None. Language-parameterized by the sourced paradigms — no word list."""
+        s = (surface or "").lower()
+        hit = self.first.get(lang, {}).get(s)
+        if hit is None and lang != "en":
+            hit = self.first.get("en", {}).get(s)
+        return hit
 
     def second_person(self, lang: str, role: str, number: str) -> str | None:
         cands = self.second.get(lang, {}).get(role, {})
@@ -309,8 +329,23 @@ def realize_in_language(claim: str, target_lang: str, shadow) -> str:
 
     out: list[str] = []
     translated_any = False
+    sentence_start = True  # first alpha token of each sentence
     for tok in _TOKEN.findall(claim):
         if not tok[0].isalpha():
+            out.append(tok)
+            # A sentence-ending mark resets the "next capital is sentence-initial"
+            # state so a genuine mid-sentence capital keeps its name evidence.
+            if tok in (".", "!", "?", "。", "！", "？"):
+                sentence_start = True
+            continue
+        is_initial = sentence_start
+        sentence_start = False
+        # PROPER-NAME VALUE: a capitalized token that is NOT sentence-initial is a
+        # name (person/place/brand) — "Amelie", "Lagos", "Ajibewa". Names are not
+        # translated in any language; passing them through verbatim stops a value
+        # from being round-tripped into a colliding lexicon concept (e.g. the first
+        # name "Amelie" -> the movie title "Le Fabuleux Destin d'Amelie Poulain").
+        if tok[0].isupper() and not is_initial:
             out.append(tok)
             continue
         # Only translate CONTENT words. Short tokens (<=3 chars) are almost all

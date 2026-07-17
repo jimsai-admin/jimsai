@@ -350,19 +350,44 @@ class DualRepresentationEncoder:
             metadata=extraction.metadata,
         )
 
-    async def _extract(self, text: str, modality: Modality) -> EncoderExtraction | None:
-        """Extract structured knowledge via T1 (Qwen3-1.7B).
+    def _cll_structure(self, text: str, add_entity, tags: set) -> None:
+        """Deterministic de-LLM structure from the CLL concept model. Populates the
+        entity set from NAME-EVIDENCE literals (proper nouns / OOV values, language-
+        and script-independent) and adds resolved concept IDs as semantic tags. No
+        LLM, no regex entity guessing, no language list — the same concept model that
+        powers cross-lingual recall provides the structure at ingest time."""
+        try:
+            from ..cll_shadow import get_shadow, index_enabled, shadow_enabled
+            if not (index_enabled() or shadow_enabled()):
+                return
+            shadow = get_shadow()
+            if not shadow.loaded:
+                return
+            concepts, literals = shadow.encode(text, mode="document")
+            for lit in literals:
+                surface = lit.split(":", 1)[-1].strip()
+                if surface:
+                    add_entity(surface, "named_entity")
+            for concept in list(concepts)[:24]:
+                tags.add(concept)
+        except Exception:
+            pass
 
-        Returns None if the bridge is unavailable â€” caller surfaces as explicit gap.
-        Never falls back to regex.
+    async def _extract(self, text: str, modality: Modality) -> EncoderExtraction | None:
+        """Extract structured knowledge. DE-LLM by default: the CLL concept model
+        provides entities + semantic tags deterministically (see _cll_structure). A
+        T1 LLM bridge, if one is configured, is used only as OPTIONAL enrichment — it
+        is never required and is absent in the default deployment. Always returns a
+        real EncoderExtraction (never None), so a taught fact is a first-class,
+        retrievable signature rather than a degraded 'no_t1' frame.
         """
         entity_names: dict[str, str] = {}
         relations: list[Relation] = []
         causal: list[CausalLink] = []
-        tags: set[str] = {modality.value, "dual_representation", "t1_extracted"}
+        tags: set[str] = {modality.value, "dual_representation"}
         metadata: dict[str, Any] = {
-            "encoder_version": "layer1_v9_t1_extraction",
-            "structured_extractors": ["t1_qwen_bridge"],
+            "encoder_version": "layer1_v10",
+            "structured_extractors": [],
         }
 
         def add_entity(name: str, entity_type: str | None = None) -> None:
@@ -387,49 +412,17 @@ class DualRepresentationEncoder:
                 if link not in causal:
                     causal.append(link)
 
-        # â”€â”€ T1 structured extraction (all natural language, any language) â”€â”€
-        t1_data: dict[str, Any] | None = None
-        if self.bridge is not None and getattr(self.bridge, "qwen_enabled", False):
-            try:
-                t1_data = await self.bridge.extract_structured_relations(text, modality.value)
-            except Exception as exc:
-                logger.warning("T1 extract_structured_relations failed: %s", repr(exc))
-                t1_data = None
-
-        if t1_data is None:
-            return None
-
-        for ent in t1_data.get("entities", []):
-            if isinstance(ent, dict) and ent.get("name"):
-                add_entity(str(ent["name"]), ent.get("type"))
-            elif isinstance(ent, str):
-                add_entity(ent)
-
-        for rel in t1_data.get("relations", []):
-            if not isinstance(rel, dict):
-                continue
-            try:
-                conf = float(rel.get("confidence", 0.8))
-            except (TypeError, ValueError):
-                conf = 0.8
-            add_relation(
-                str(rel.get("subject", "")),
-                str(rel.get("predicate", "")),
-                str(rel.get("object", "")),
-                max(0.0, min(1.0, conf)),
-            )
-
-        for link in t1_data.get("causal", []):
-            if not isinstance(link, dict):
-                continue
-            cause = str(link.get("cause", "")).strip()
-            effect = str(link.get("effect", "")).strip()
-            if cause and effect:
-                try:
-                    conf = float(link.get("confidence", 0.8))
-                except (TypeError, ValueError):
-                    conf = 0.8
-                add_relation(cause, "causes", effect, max(0.0, min(1.0, conf)))
+        # ── DE-LLM structured extraction (CLL concept model) — the ONLY path ──
+        # JimsAI is a research system into a de-LLM alternative: NO language model is
+        # ever called, here or anywhere in the answer path. Structure is derived
+        # DETERMINISTICALLY from the Concept-Language Layer. Name-evidence literals —
+        # OOV tokens and mid-sentence capitals, in ANY language/script — are the
+        # entities (people, places, values); resolved concept IDs become semantic tags
+        # the concept index uses for cross-lingual recall. There is no T1/LLM bridge
+        # and no fallback: a taught fact is a first-class, retrievable signature.
+        tags.add("cll_deterministic")
+        metadata["structured_extractors"].append("cll_deterministic")
+        self._cll_structure(text, add_entity, tags)
 
         # â”€â”€ Code/Data structural extraction (formal parsers, not NLP) â”€â”€
         if modality == Modality.CODE:

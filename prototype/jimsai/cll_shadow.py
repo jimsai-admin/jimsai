@@ -278,6 +278,17 @@ class ConceptShadowIndex:
 
     # ── shadow observation / concept retrieval ──
 
+    def is_name_evidence(self, surface: str) -> bool:
+        """True if the corpus has ever seen `surface` as a NAME (capitalized
+        mid-sentence / OOV entity in an indexed document). This is what separates a
+        genuine entity anchor from a function word that merely fell out of the noun
+        lexicon: 'Lagos' becomes name evidence the instant a fact mentioning it is
+        learned; 'where'/'quel'/'do' never do. Real-time learning made concrete —
+        the anchor set grows only as real entities are taught."""
+        s = surface.lower()
+        key = s if s.startswith("l:") else f"l:{s}"
+        return key.replace("l:", "L:", 1) in self._name_evidence
+
     def _gate_literal(self, key: str) -> bool:
         """A query literal participates in the hard gate iff it is genuine
         name evidence: seen capitalized mid-sentence somewhere in the corpus

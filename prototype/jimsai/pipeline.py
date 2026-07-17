@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
 import asyncio
+from pathlib import Path
 from typing import Any
+
+# Computed once per process by PipelineOrchestrator._runtime_code_version().
+_RUNTIME_CODE_VERSION: str | None = None
 
 from .capability_router import CapabilityAdapterRegistry, CapabilityRouter
 from .csse import ConstrainedSemanticSynthesisEngine
@@ -273,11 +278,38 @@ class JimsAIPipeline:
         safe_thread_id = (thread_id or "default").strip() or "default"
         return f"{user_id}:thread:{safe_thread_id}"
 
+    @staticmethod
+    def _runtime_code_version() -> str:
+        """Version the result cache by the CODE that produced the answers.
+
+        A cached response must not outlive the reasoning code that generated
+        it — a hand-bumped version string goes stale the moment anyone (human
+        or the training agent) improves the pipeline, and old answers replay.
+        Fingerprinting the jimsai package source derives the version from the
+        code itself: immutable per Lambda deploy, refreshed on local restarts.
+        JIMS_RUNTIME_CACHE_VERSION still wins as an explicit override.
+        """
+        explicit = os.getenv("JIMS_RUNTIME_CACHE_VERSION")
+        if explicit:
+            return explicit
+        global _RUNTIME_CODE_VERSION
+        if _RUNTIME_CODE_VERSION is None:
+            try:
+                root = Path(__file__).parent
+                h = hashlib.sha256()
+                for p in sorted(root.rglob("*.py")):
+                    st = p.stat()
+                    h.update(f"{p.relative_to(root)}:{st.st_size}:{int(st.st_mtime)}".encode())
+                _RUNTIME_CODE_VERSION = h.hexdigest()[:16]
+            except Exception:
+                _RUNTIME_CODE_VERSION = "code-version-unavailable"
+        return _RUNTIME_CODE_VERSION
+
     def _query_cache_key(self, request: PipelineRequest) -> str:
         return self.result_cache.key(
             "query",
             {
-                "runtime_cache_version": os.getenv("JIMS_RUNTIME_CACHE_VERSION", "2026-06-06-latency-math-v3"),
+                "runtime_cache_version": self._runtime_code_version(),
                 "user_id": request.user_id,
                 "workspace_id": request.workspace_id,
                 "thread_id": request.thread_id or "default",
@@ -545,6 +577,28 @@ class JimsAIPipeline:
         capability_plan, capability_layer_result = await self.capability_router.route(request, ir, activation)
         record(capability_layer_result)
 
+        # ── Inline chat TEACH (de-LLM): a declarative, value-bearing statement on
+        # the memory route is the user TEACHING a fact, not asking for one. Store it
+        # as KNOWLEDGE via the same ingestion path as /v1/training/ingest (a mere
+        # input signature is deliberately excluded from voicing, which is why chat-
+        # taught facts vanished) and ACKNOWLEDGE — instead of running retrieval and
+        # telling the user "I don't have that" about the very fact they just gave.
+        # Detection is structural + semantic (CLL interrogative marks, name-evidence
+        # literals, embedding ask-vs-state) — no word lists, any language.
+        _is_teach = (
+            capability_plan.kind == CapabilityKind.MEMORY_CHAT
+            and not capability_plan.secondary_intents
+            and self._detect_inline_teach(request.query, ir)
+        )
+        logger.info(
+            "inline-teach: kind=%s secondaries=%d teach=%s",
+            capability_plan.kind.value, len(capability_plan.secondary_intents or []), _is_teach,
+        )
+        if _is_teach:
+            teach_ack = await self._inline_teach_response(request, ir)
+            if teach_ack is not None:
+                return teach_ack
+
         # Retrieval runs BEFORE capability adapter execution so adapters can see
         # what scoped memory already answers — e.g. web search is skipped when
         # the workspace/user memory layer holds strong evidence (it takes
@@ -756,35 +810,17 @@ class JimsAIPipeline:
             "confidence": verified.confidence,
             "gaps": verified.gaps,
             "sources": verified.sources,
-            "used_llm": bool(obj is not None and self.bridge.qwen_enabled),
+            "used_llm": False,  # de-LLM: no model in the answer path
         }
         parts: list[str] = []
-        # De-LLM path: the answer IS the deterministic CSSE render — stream it
-        # progressively in natural word-chunks (no model, no wait). This gives
-        # true token-by-token delivery to the client without any T2 LLM.
-        if not self.bridge.qwen_enabled:
-            for chunk in self._stream_chunks(deterministic_render):
-                parts.append(chunk)
-                yield {"type": "token", "text": chunk}
-        else:
-            try:
-                async for delta in self.bridge.stream_render(obj, deterministic_render):
-                    if not delta:
-                        continue
-                    parts.append(delta)
-                    yield {"type": "token", "text": delta}
-            except CriticalServiceUnavailable:
-                if os.getenv("JIMS_T2_STRICT", "false").lower() in {"1", "true", "yes", "on"} or parts:
-                    # Strict mode, or the stream broke mid-render (a partial T2
-                    # answer must not be silently replaced with a different text).
-                    raise
-                # T2 never produced a token — stream the deterministic render.
-                for chunk in self._stream_chunks(deterministic_render):
-                    parts.append(chunk)
-                    yield {"type": "token", "text": chunk}
-        full = re.sub(r"<think>.*$", "", re.sub(r"<think>.*?</think>", "", "".join(parts), flags=re.DOTALL), flags=re.DOTALL).strip() or "".join(parts)
+        # De-LLM: the answer IS the deterministic CSSE render — streamed progressively
+        # in natural word-chunks (no model, no wait). There is no T2 LLM path.
+        for chunk in self._stream_chunks(deterministic_render):
+            parts.append(chunk)
+            yield {"type": "token", "text": chunk}
+        full = "".join(parts).strip()
         final_response = verified.model_copy(
-            update={"response": full, "used_llm": bool(obj is not None and self.bridge.qwen_enabled)}
+            update={"response": full, "used_llm": False}
         )
         self._learn_from_resolved_prompt(request, final_response)
         self.result_cache.set(self._query_cache_key(request), final_response.model_dump(mode="json"))
@@ -1129,32 +1165,12 @@ class JimsAIPipeline:
             )
 
     async def _extract_solver_expression_with_qwen(self, query: str, context: dict[str, Any]) -> tuple[str, str | None, str]:
-        """Extract a mathematical expression from natural language using the T1 bridge.
-
-        Supports all mathematical domains â€” arithmetic, algebra, calculus, linear algebra,
-        differential equations, statistics, geometry, physics. The bridge returns a
-        sympy-compatible expression string that is passed directly to SymbolicMathSolver.solve().
-        No character-set validation â€” sympy expressions use letters, digits, and function names.
-
-        Returns (expression, solve_for, status), where status is a diagnostic string:
-        "ok", "bridge_unavailable_or_timeout" (bridge returned None â€” likely a Modal
-        timeout, cold start, or non-JSON response), or "empty_expression" (T1 ran but
-        found no mathematical content).
+        """De-LLM: no model-based math extraction. The deterministic grammar parser
+        (see the caller) is the only source of the solver expression. This hook is
+        retained as a no-op so the caller's fallback branch stays inert — JimsAI never
+        calls a language model to read a maths problem.
         """
-        data = await self.bridge.extract_math_expression(query, context)
-        if not data:
-            return "", None, "bridge_unavailable_or_timeout"
-        expression = str(data.get("expression") or "").strip()
-        if not expression:
-            return "", None, "empty_expression"
-        solve_for_value = data.get("solve_for")
-        solve_for = str(solve_for_value).strip() if solve_for_value else None
-        # solve_for must be a single variable name (1+ chars) â€” no equations
-        if solve_for and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", solve_for):
-            solve_for = None
-        # Compact whitespace but preserve function calls like diff(x**3, x)
-        expression = re.sub(r"\s+", " ", expression).strip()
-        return expression, solve_for, "ok"
+        return "", None, "bridge_unavailable_or_timeout"
 
     async def _promote_user_fact_memory(self, request: PipelineRequest, input_signature) -> int:
         user_relations = [
@@ -1164,34 +1180,8 @@ class JimsAIPipeline:
             and (relation.predicate.startswith("has_") or relation.predicate.startswith("is_"))
             and relation.object.strip()
         ]
-        # Focused T1 pass for self-referential facts when the general extraction
-        # did not emit subject=user relations.
-        if not user_relations and self.bridge.qwen_enabled:
-            try:
-                data = await self.bridge.extract_user_facts(
-                    input_signature.raw_excerpt or request.query,
-                    context={"workspace_id": request.workspace_id},
-                )
-            except Exception:
-                data = None
-            if data:
-                for item in data.get("relations") or []:
-                    if not isinstance(item, dict):
-                        continue
-                    predicate = str(item.get("predicate") or "").strip()
-                    obj_value = str(item.get("object") or "").strip()
-                    if not predicate or not obj_value:
-                        continue
-                    if not (predicate.startswith("has_") or predicate.startswith("is_")):
-                        continue
-                    try:
-                        confidence = float(item.get("confidence") or 0.85)
-                    except (TypeError, ValueError):
-                        confidence = 0.85
-                    confidence = max(0.0, min(1.0, confidence))
-                    user_relations.append(
-                        Relation(subject="user", predicate=predicate[:80], object=obj_value[:240], confidence=confidence)
-                    )
+        # De-LLM: self-referential facts come from the CLL-extracted relations above.
+        # (The former focused-LLM pass for subject=user relations is removed — no model.)
         if not user_relations:
             return 0
         promoted = 0
@@ -1962,21 +1952,21 @@ class JimsAIPipeline:
             workspace_id=request.workspace_id,
             user_id=request.user_id,
         )
-        groq_overlay = None
-        inline_overlay = os.getenv("JIMS_INLINE_INGESTION_OVERLAY", "true").lower() in {"1", "true", "yes", "on"}
-        if inline_overlay:
-            groq_overlay = await self.bridge.extract_ingestion_memory(
-                request.content,
-                {
-                    "modality": request.modality.value,
-                    "domain_hint": request.domain_hint,
-                    "source_trust": request.source_trust,
-                    "workspace_id": request.workspace_id,
-                },
-            )
-        signature.confidence.score = round(min(signature.confidence.score, request.source_trust), 4)
+        # De-LLM: no ingestion overlay. The former overlay called an LLM bridge to
+        # re-extract memory from the content — removed. Structure comes deterministically
+        # from the CLL concept model in the encoder; nothing here calls a language model.
+        # Confidence of a STORED fact is how much we trust its SOURCE. The content is
+        # kept verbatim (raw_excerpt == the user's own words), so there is no extraction
+        # loss to discount and no reason to trust the content either MORE or LESS than
+        # its source: confidence == source_trust. The old `min(encoder_conf, source_trust)`
+        # was calibrated for the LLM path, where the encoder's T1 score measured parse
+        # quality; in the de-LLM path T1 is absent, so that min systematically dropped
+        # EVERY user-taught fact to a low structural score and the validation threshold
+        # then withheld it ("below validation confidence") — a recall failure in every
+        # language, not a per-language quirk. Provenance trust is the honest, data-driven
+        # signal for a fact the user stated directly.
+        signature.confidence.score = round(request.source_trust, 4)
         signature.confidence.source = "training_ingestion_source_trust"
-        groq_used = self._apply_ingestion_overlay(signature, groq_overlay, request.source_trust)
         
         # Causal and Relational Conflict Detection & Downgrading for older/stale memory signatures
         conflict_detected = False
@@ -2022,7 +2012,7 @@ class JimsAIPipeline:
                 "confidence": signature.confidence.score,
                 "modality": signature.modality.value,
                 "workspace_id": request.workspace_id,
-                "used_llm_ingest": groq_used,
+                "used_llm_ingest": False,  # de-LLM: ingestion never calls a model
             },
             user_id=request.user_id,
         )
@@ -2032,19 +2022,8 @@ class JimsAIPipeline:
             signature_id=signature.id,
             modality=request.modality,
             source_trust=request.source_trust,
-            used_llm=groq_used,
+            used_llm=False,
         )
-        if groq_overlay:
-            tracer.add(
-                "groq_structured_ingestion",
-                "Merged bounded Groq extraction into memory signature before indexing",
-                used=groq_used,
-                document_type=signature.metadata.get("document_type"),
-                title=signature.metadata.get("title"),
-                relation_count=len(signature.structured.relations),
-                causal_count=len(signature.structured.causal_chain),
-            )
-
         document_signatures = []
         if is_document_like(request.content):
             for fact in extract_document_facts(request.content):
@@ -2251,6 +2230,129 @@ class JimsAIPipeline:
                     self.ambiguity_queue = rows  # _ambiguity_item persists dict(item)
         except Exception:
             logger.debug("working-set rehydration skipped", exc_info=True)
+
+    def _detect_inline_teach(self, query: str, ir: SemanticIR) -> bool:
+        """A chat input is a TEACH when it is a declarative self-assertion — the
+        speaker stating a fact, most often about themselves. The discriminator is
+        GRAMMATICAL PERSON (sourced Wiktionary paradigms, any language), NOT the
+        vocabulary status of the value:
+
+          • question      -> ends with an interrogative mark / question_intent   -> NOT teach
+          • request       -> 1st-person OBJECT after the verb ("tell ME about X") -> NOT teach
+          • self-assertion-> OPENS with a 1st-person subject/possessive
+                             ("My name…", "I live…", "Je m'appelle…", "Mo ń gbé…") -> TEACH
+          • novel value   -> carries a name-evidence literal even without a
+                             recognized 1st-person opener (low grammar coverage)   -> TEACH
+          • bare interjection ("hello", "thanks") — no opener, no value            -> NOT teach
+
+        The old rule required a name-evidence LITERAL, which silently failed for
+        every fact whose value is a KNOWN word ("I live in Lagos", "my job is
+        engineer"): Lagos/engineer resolve to concepts, not literals. Keying on the
+        subject/possessor instead makes teaching work for known-word values too."""
+        q = (query or "").strip()
+        if not q or q.rstrip(" .").endswith(("?", "？", "؟")):
+            return False
+        scope = ir.scope_constraints if isinstance(ir.scope_constraints, dict) else {}
+        if scope.get("question_intent"):
+            return False
+        try:
+            from .cll_shadow import get_shadow, index_enabled, shadow_enabled
+            if not (index_enabled() or shadow_enabled()):
+                return False
+            shadow = get_shadow()
+            if not shadow.loaded:
+                return False
+            _, literals = shadow.encode(q, mode="document")
+        except Exception:
+            return False
+
+        toks = re.findall(r"[\w']+", q.lower())
+        if len(toks) < 2:
+            return False  # a lone interjection provides nothing to remember
+
+        try:
+            from .surface_realizer import detect_language, get_grammar
+            g = get_grammar()
+            lang = detect_language(q, shadow) if getattr(shadow, "loaded", False) else "en"
+        except Exception:
+            g, lang = None, "en"
+
+        if g and getattr(g, "loaded", False):
+            #   • OPENS with a 1st-person form -> self-assertion ("My name…", "I
+            #     live…", "Je m'appelle…")                                   -> TEACH
+            if g.first_person(lang, toks[0]) is not None:
+                return True
+            # A request aimed at the assistant is a bare VERB then a 1st-person OBJECT
+            # ("tell ME…", "montre-MOI…"). The 1st-person-in-position-2 test alone is
+            # NOT universal: languages with a POSTPOSED possessive put "my" in slot 2
+            # of a noun phrase — Yoruba "oruko MI" (name-my), Swahili "jina LANGU".
+            # We disambiguate with the lexicon itself: a request's first token is a
+            # verb (NOT a content concept), whereas "oruko"/"jina" ARE concepts. So a
+            # 1st-person second token is a request ONLY when token 1 is not referential.
+            try:
+                from .cll_shadow import surface_key as _sk
+                tok0_is_concept = bool(shadow.surfaces.get(_sk(toks[0]), []))
+            except Exception:
+                tok0_is_concept = False
+            if not tok0_is_concept and g.first_person(lang, toks[1]) is not None:
+                return False
+
+        # Otherwise (incl. a postposed-possessive statement like "oruko mi ni X"): a
+        # name-evidence literal marks a value worth learning; no opener needed.
+        return bool(literals)
+
+    async def _inline_teach_response(self, request: PipelineRequest, ir: SemanticIR) -> PipelineResponse | None:
+        """Ingest the taught statement as knowledge and acknowledge it, echoing the
+        fact back in the SECOND person and the user's language ("Got it — your name
+        is Ajibewa Irekanmi."). Returns None on ingest failure so the caller falls
+        through to the normal flow — never a hard fail."""
+        try:
+            ingest = await self.ingest_training(TrainingIngestRequest(
+                user_id=request.user_id,
+                workspace_id=request.workspace_id,
+                content=request.query.strip(),
+                modality=Modality.TEXT,
+                source_trust=0.85,
+                domain_hint="user_teach_chat",
+            ))
+        except Exception:
+            logger.warning("inline teach ingestion failed; falling through to query flow", exc_info=True)
+            return None
+        sig_id = ingest.signature.id if getattr(ingest, "signature", None) else ""
+        ack = self._teach_ack_text(request.query)
+        return PipelineResponse(
+            response=ack,
+            ir=ir,
+            reasoning_chain=[ReasoningStep(
+                claim=ack, confidence=0.92,
+                sources=[sig_id] if sig_id else [], relation="TEACH_ACK",
+            )],
+            confidence=0.92,
+            gaps=[],
+            sources=[sig_id] if sig_id else [],
+            simulation_results=[],
+            trace=[],
+        )
+
+    def _teach_ack_text(self, query: str) -> str:
+        """"Got it — your name is Ajibewa Irekanmi." — flip the user's first person
+        to the second (another person answering) and realize into their language;
+        chrome and content both degrade gracefully when coverage is missing."""
+        fact = query.strip().rstrip(".").strip()
+        try:
+            from .cll_shadow import get_shadow
+            from .surface_realizer import detect_language, flip_person, realize_in_language
+            shadow = get_shadow()
+            lang = detect_language(query, shadow) if getattr(shadow, "loaded", False) else "en"
+            echoed = flip_person(fact, lang)
+            head = "Got it —"
+            if lang != "en":
+                echoed = realize_in_language(echoed, lang, shadow)
+                head = realize_in_language(head, lang, shadow)
+            echoed = echoed[:1].lower() + echoed[1:] if echoed else echoed
+            return f"{head} {echoed}."
+        except Exception:
+            return "Got it — I'll remember that."
 
     def queue_training_ingest(self, request: TrainingIngestRequest) -> dict[str, Any]:
         now = utc_now()

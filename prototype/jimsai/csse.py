@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from typing import TYPE_CHECKING
 
@@ -7,6 +8,8 @@ from .models import VerifiedCognitiveObject
 
 if TYPE_CHECKING:
     pass
+
+logger = logging.getLogger(__name__)
 
 
 class ConstrainedSemanticSynthesisEngine:
@@ -103,13 +106,31 @@ class ConstrainedSemanticSynthesisEngine:
         the response language via the SAME data-driven realizer as claims —
         content words translate, function words pass through, no per-language
         table. No-op for English or when the realizer is unavailable, so a wrong
-        language is never emitted (fail-safe)."""
+        language is never emitted (fail-safe).
+
+        COMPLEXITY BOUND: word-by-word substitution is only sound for a SHORT
+        controlled frame (a claim like "your name is X"). Run over a multi-clause
+        paragraph it produces word-salad — every polysemous content word risks the
+        wrong sense ("going forward" -> the soccer 'forward' -> "attaquante"). So we
+        localize a phrase ONLY up to a small clause size; longer chrome stays in
+        clear English rather than becoming unreadable in the target language. This
+        is a length bound on a known-unsound operation, not a per-language table."""
         if lang == "en" or not text or not text.strip():
             return text
+        # Localize per sentence, and only sentences short enough for substitution
+        # to stay faithful; a long apologetic paragraph is left English.
         try:
             from .cll_shadow import get_shadow
             from .surface_realizer import realize_in_language
-            return realize_in_language(text, lang, get_shadow())
+            shadow = get_shadow()
+            out_parts: list[str] = []
+            for part in re.split(r"(?<=[.!?])\s+", text.strip()):
+                words = re.findall(r"\w+", part)
+                if len(words) <= 8:
+                    out_parts.append(realize_in_language(part, lang, shadow))
+                else:
+                    out_parts.append(part)  # too long to translate faithfully
+            return " ".join(p for p in out_parts if p)
         except Exception:
             return text
 
@@ -437,6 +458,52 @@ class ConstrainedSemanticSynthesisEngine:
         (the same data-driven realizer as claims) — the honest gap must be
         communicated IN THE USER'S LANGUAGE, never as hardcoded English.
         """
+        # ── Phatic/social input: a greeting or chitchat is NOT a failed lookup ──
+        # If the user didn't ask a question (no interrogative mark in any script)
+        # and the input carries no value literals (CLL name-evidence), there was
+        # nothing to retrieve — "I don't have that in my memory" is the wrong
+        # frame. Answer with readiness chrome instead, localised like everything
+        # else. General signal (speech-act + information content), no word lists.
+        raw_q = (getattr(obj, "raw_query", "") or "").strip()
+        if raw_q and not raw_q.rstrip(" .!").endswith(("?", "？", "؟")):
+            try:
+                from .cll_shadow import get_shadow
+                from .surface_realizer import get_grammar
+
+                # "V me …" ("tell me…", "show me…") is a REQUEST directed at the
+                # assistant, not chitchat — detected via sourced grammar (2nd token
+                # is a 1st-person pronoun), no verb list. Requests keep the honest
+                # gap message; only contentless non-requests get readiness chrome.
+                _toks = raw_q.split()
+                _g = get_grammar()
+                # A request aimed at the assistant ("tell me …") has a non-1st-person
+                # opener then a 1st-person form — POSITION, not role (a form like "me"
+                # can carry a dialectal possessive tag). Such an utterance is not
+                # chitchat; it keeps the honest gap, never the readiness greeting.
+                _is_request = False
+                if len(_toks) >= 2:
+                    _is_request = (
+                        _g.first_person(lang, _toks[0].strip(".,:;!?").lower()) is None
+                        and _g.first_person(lang, _toks[1].strip(".,:;!?").lower()) is not None
+                    )
+                _shadow = get_shadow()
+                _phatic_lits = None
+                if not _is_request and getattr(_shadow, "loaded", False):
+                    _, _phatic_lits = _shadow.encode(raw_q, mode="query")
+                logger.info(
+                    "phatic-gate: q=%r request=%s shadow=%s lits=%s",
+                    raw_q[:40], _is_request, getattr(_shadow, "loaded", False), _phatic_lits,
+                )
+                if not _is_request and _phatic_lits is not None:
+                    if not _phatic_lits:
+                        return self._localize(
+                            "Hi! I'm listening — ask me anything, or tell me facts "
+                            "and I'll remember them.",
+                            lang,
+                        )
+            except Exception:
+                pass
+
         intent = str(getattr(obj, "intent", "") or "").upper()
         capability_kind = ""
         if obj.capability_plan:
