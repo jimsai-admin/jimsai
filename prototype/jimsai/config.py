@@ -80,7 +80,9 @@ class Config:
     def _load_env_file(path: Path) -> None:
         """Load environment variables from .env file."""
         if path.exists():
-            with open(path) as f:
+            # utf-8-sig: .env is UTF-8 (often with a BOM); the platform default codec
+            # (cp1252 on Windows) crashed here on dev machines but never on Lambda.
+            with open(path, encoding="utf-8-sig") as f:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith("#"):

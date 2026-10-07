@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 import re
+import threading
+from collections import OrderedDict
 from typing import Any
 
 from .errors import CriticalServiceUnavailable
+from .http_pool import client as _http_client
 from .models import ExecutionMode, Hypothesis, IntentDomain, SemanticIR
 
 def _is_document_wide_relation(predicate: str) -> bool:
@@ -65,34 +68,62 @@ def _cf_embed_enabled() -> bool:
     return os.getenv("JIMS_EMBEDDING_PROVIDER", "").strip().lower() == "cloudflare"
 
 
-def _cf_embed_texts(texts: list[str]) -> list[list[float]]:
+_EMBED_CACHE: "OrderedDict[str, list[float]]" = OrderedDict()
+_EMBED_CACHE_MAX = 4096
+_embed_cache_lock = threading.Lock()
+
+
+def _cf_embed_texts(texts: list[str], timeout: float | None = None) -> list[list[float]]:
     """Cloudflare Workers AI embeddings (@cf/baai/bge-base-en-v1.5, 768-d), sync.
 
     De-Modal replacement for the intent classifier's embedding calls: an embedding
     endpoint on a provider already in use, no Modal, no generative model. Returns []
-    on failure so callers degrade gracefully (never raise -> never 500)."""
+    on failure so callers degrade gracefully (never raise -> never 500).
+
+    An embedding is a pure function of (model, text), so vectors are memoized: a
+    query is embedded ONCE per request even though intent classification and the
+    memory-recall check both ask for it, and the concept prototypes are fetched once
+    per process. Requests share one pooled connection (http_pool)."""
     import os as _os
-    import httpx
+
+    from .http_pool import client as _http
 
     account = _os.getenv("CF_ACCOUNT_ID")
     token = _os.getenv("CF_VECTORIZE_API_TOKEN") or _os.getenv("CF_TOKEN")
     if not (account and token) or not texts:
         return []
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/baai/bge-base-en-v1.5"
-    try:
-        r = httpx.post(
-            url,
-            json={"text": texts},
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            timeout=float(_os.getenv("JIMS_INTENT_EMBEDDING_TIMEOUT", "8") or "8"),
-        )
-        if r.status_code == 200:
+    with _embed_cache_lock:
+        missing = list(dict.fromkeys(t for t in texts if t not in _EMBED_CACHE))
+    if missing:
+        url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/baai/bge-base-en-v1.5"
+        try:
+            r = _http().post(
+                url,
+                json={"text": missing},
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                timeout=timeout or float(_os.getenv("JIMS_INTENT_EMBEDDING_TIMEOUT", "8") or "8"),
+            )
+            if r.status_code != 200:
+                return []
             data = (r.json().get("result") or {}).get("data")
-            if isinstance(data, list) and len(data) == len(texts):
-                return data
-    except Exception:
-        pass
-    return []
+            if not (isinstance(data, list) and len(data) == len(missing)):
+                return []
+        except Exception:
+            return []
+        with _embed_cache_lock:
+            for text, vec in zip(missing, data):
+                _EMBED_CACHE[text] = vec
+            while len(_EMBED_CACHE) > _EMBED_CACHE_MAX:
+                _EMBED_CACHE.popitem(last=False)
+    with _embed_cache_lock:
+        out = []
+        for t in texts:
+            vec = _EMBED_CACHE.get(t)
+            if vec is None:
+                return []
+            _EMBED_CACHE.move_to_end(t)
+            out.append(vec)
+    return out
 
 
 class _FallbackClassifier:
@@ -189,7 +220,7 @@ class _FallbackClassifier:
         if self.api_token:
             headers["Authorization"] = f"Bearer {self.api_token}"
         try:
-            response = httpx.post(
+            response = _http_client().post(
                 url,
                 json={"texts": [text], "model": "multilingual-e5-small", "purpose": "query"},
                 headers=headers,
@@ -215,7 +246,7 @@ class _FallbackClassifier:
         if self.api_token:
             headers["Authorization"] = f"Bearer {self.api_token}"
         try:
-            response = httpx.post(
+            response = _http_client().post(
                 f"{self.api_url}/embed",
                 json={"texts": texts, "model": "multilingual-e5-small", "purpose": "document"},
                 headers=headers,

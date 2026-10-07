@@ -60,8 +60,17 @@ class ConceptShadowIndex:
         repo_data = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data"
         prefix = os.getenv("JIMS_LEXICON_R2_PREFIX", "concept-model")
         explicit = lexicon_path or os.getenv("JIMS_CONCEPT_LEXICON_PATH", "")
+        # The compiled, shared snapshot (lexicon_snapshot.py) replaces the full jsonl
+        # parse — and the 82 MB download — whenever no explicit path pins a file.
+        snapshot = None
+        if not explicit:
+            from .lexicon_snapshot import get_snapshot
+
+            snapshot = get_snapshot()
         if explicit:
             path = Path(explicit)
+        elif snapshot is not None:
+            path = Path("lexicon-snapshot")
         else:
             from .cloud_artifact import artifact_path
 
@@ -82,13 +91,16 @@ class ConceptShadowIndex:
         #     the boundary characters. Both require a UNIQUE candidate.
         self._skeleton: dict[tuple[str, str, str], set[str]] = defaultdict(set)
         self._anagram: dict[str, set[str]] = defaultdict(set)
-        if path.exists():
-            with path.open(encoding="utf-8") as fh:
-                for line in fh:
-                    row = json.loads(line)
-                    key = surface_key(row["surface"])
-                    if key and row["concept"] not in self.surfaces[key]:
-                        self.surfaces[key].append(row["concept"])
+        if snapshot is not None or path.exists():
+            if snapshot is not None:
+                self.surfaces = defaultdict(list, snapshot["surfaces"])
+            else:
+                with path.open(encoding="utf-8") as fh:
+                    for line in fh:
+                        row = json.loads(line)
+                        key = surface_key(row["surface"])
+                        if key and row["concept"] not in self.surfaces[key]:
+                            self.surfaces[key].append(row["concept"])
             for key in self.surfaces:
                 if " " in key or _CJK_RUN.search(key):
                     continue
@@ -108,7 +120,11 @@ class ConceptShadowIndex:
         # lowercase prose; without it, "going"/"where" get mistaken for entities.
         # Data, not a hardcoded stop-list — experiments/concept_model/fetch_common_words.py.
         self._common_words: set[str] = set()
-        if explicit:
+        if snapshot is not None:
+            common_path = None
+            self._common_words = set(snapshot["common_keys"])
+            logger.info("CLL shadow: %d common words loaded", len(self._common_words))
+        elif explicit:
             common_path = path.parent / "common_words.jsonl"
         else:
             from .cloud_artifact import artifact_path
@@ -117,7 +133,7 @@ class ConceptShadowIndex:
                 f"{prefix}/common_words.jsonl",
                 local_fallback=repo_data / "common_words.jsonl",
             ) or (repo_data / "common_words.jsonl")
-        if common_path.exists():
+        if common_path is not None and common_path.exists():
             with common_path.open(encoding="utf-8") as fh:
                 for line in fh:
                     try:

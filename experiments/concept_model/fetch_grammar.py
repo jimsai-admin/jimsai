@@ -12,7 +12,15 @@ realizer's flip mechanism then generalises to any language whose paradigm is pre
 (bounded by coverage, exactly like the lexicon).
 
 Schema (grammar.jsonl):  {lang, role, person, number, surface, source, license, ...}
-  role   = "possessive" | "pronoun"      person = 1 | 2        number = "s" | "p" | ""
+  role   = "possessive" | "pronoun" | "determiner"
+  person = 1 | 2 (speaker/addressee deixis) | 3 (other personal pronouns) | null (determiners)
+  number = "s" | "p" | ""
+
+The person-3 pronouns and determiners complete the CLOSED CLASS that can open a
+noun phrase. Speech-act detection needs it: a statement opens with its subject
+("they build pumps", "the pumps cost $40"), a request opens with its verb
+("explain recursion"), and only the closed class tells the two apart without a
+hand-written word list. Readers that only want person deixis filter person in (1, 2).
 
 Usage:  python fetch_grammar.py [lang ...]      # default: en fr yo sw zh es
 """
@@ -36,6 +44,7 @@ LICENSE = "CC-BY-SA-4.0 (Wiktionary)"
 LANG_NAME = {
     "en": "English", "fr": "French", "yo": "Yoruba", "sw": "Swahili",
     "zh": "Chinese", "es": "Spanish", "de": "German", "pt": "Portuguese",
+    "pcm": "Nigerian Pidgin",
 }
 # Wiktionary category suffixes that hold the person-deictic closed-class words,
 # SPECIFIC first then BROAD. Well-resourced languages have the tight categories
@@ -55,6 +64,7 @@ ROLE_CATS = {
         "broad": ["pronouns"],
     },
 }
+DETERMINER_CATS = ["articles", "determiners"]
 # If the specific categories yield at least this many members, skip the broad
 # fallback — the language is well-resourced enough not to need the expensive scan.
 SPECIFIC_ENOUGH = 3
@@ -158,8 +168,16 @@ def person_number(word: str, lang_name: str) -> tuple[int | None, str, bool]:
     # sense — "me" also has an archaic indefinite sense glossed "you; they; someone").
     exp1 = "first-person" in pos_text or "first person" in pos_text
     exp2 = "second-person" in pos_text or "second person" in pos_text
+    # A THIRD-person tag on the definition lines themselves is just as authoritative:
+    # it says the form is NOT speaker/addressee deixis. Without this the gloss fallback
+    # below misfires on negated mentions — "they" is glossed "someone, excluding the
+    # speaker", and the bare "the speaker" match made it a 1st-person pronoun (so every
+    # "they …" sentence read as a self-assertion and was flipped to "you" on recall).
+    exp3 = "third-person" in defs_raw or "third person" in defs_raw
     if exp1 or exp2:
         has1, has2 = exp1, exp2
+    elif exp3:
+        has1 = has2 = False
     else:
         g1, g2 = _gloss_person(defs)
         has1 = g1 or "the speaker" in defs or bool(re.search(r"\b(to|of|belonging to) me\b", defs))
@@ -212,7 +230,11 @@ def main(argv: list[str]) -> int:
                 # DOCUMENTED possessive in its own entry — else "your" loses to "you".
                 if role == "possessive" and not is_poss:
                     continue
-                if person in (1, 2):
+                # Other personal pronouns ("they", "he", "il") are kept as person 3:
+                # not deixis, but closed-class subjects (see schema note above).
+                if role == "pronoun" and person not in (1, 2) and " " not in w:
+                    person = 3
+                if person in (1, 2, 3):
                     key = (lang, role, person, number, w)
                     if key in seen:
                         continue
@@ -224,6 +246,29 @@ def main(argv: list[str]) -> int:
                     })
                     kept += 1
             print(f"  {lang}/{role}: {kept} person-marked forms")
+        # Determiners/articles: category membership IS the documentation (no per-page
+        # person parse needed). Single words only — "a few"/"all the" are phrases.
+        kept = 0
+        for cat in DETERMINER_CATS:
+            try:
+                members = category_members(name, cat)
+            except Exception as exc:
+                print(f"  {lang}/{cat}: {exc}")
+                continue
+            for w in sorted(members):
+                if " " in w:
+                    continue
+                key = (lang, "determiner", None, "", w)
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append({
+                    "lang": lang, "role": "determiner", "person": None, "number": "",
+                    "surface": w, "source": "wiktionary", "license": LICENSE,
+                    "retrieved_at": now,
+                })
+                kept += 1
+        print(f"  {lang}/determiner: {kept} forms")
 
     out = data / "grammar.jsonl"
     with out.open("w", encoding="utf-8") as fh:

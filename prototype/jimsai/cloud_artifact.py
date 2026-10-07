@@ -75,6 +75,10 @@ def _get_client():
             endpoint_url=f"https://{account}.r2.cloudflarestorage.com",
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
+            # R2 rejects SigV4 scoped to a real AWS region (HTTP 400). Without this
+            # the client inherits AWS_REGION / ~/.aws/config, so it worked on Lambda
+            # (us-east-1) but failed on dev machines set to another region.
+            region_name="auto",
         )
     except Exception as e:  # pragma: no cover - environment dependent
         logger.warning("cloud_artifact: R2 client unavailable (%s)", e)
@@ -134,6 +138,24 @@ def artifact_path(
             return fb
     logger.warning("cloud_artifact: no source for %s (R2 unavailable, no cache, no local fallback)", key)
     return None
+
+
+def remote_etag(key: str, *, bucket: str | None = None) -> str | None:
+    """ETag of the R2 object at ``key`` (one HEAD, no download), or None when R2 is
+    unreachable or the object is absent. Identifies a snapshot's VERSION, so a
+    derived artifact can be keyed to the exact source it was compiled from."""
+    client = _get_client()
+    bucket = _bucket(bucket)
+    if client is None or not bucket:
+        return None
+    try:
+        return str(client.head_object(Bucket=bucket, Key=key).get("ETag", "")).strip('"') or None
+    except Exception:
+        return None
+
+
+def cache_dir() -> Path:
+    return _cache_dir()
 
 
 def upload_artifact(key: str, path: str | Path, *, bucket: str | None = None) -> bool:

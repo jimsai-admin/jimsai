@@ -421,6 +421,7 @@ class R2Adapter(ProviderAdapter):
                 endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
+                region_name="auto",  # R2 rejects real-AWS-region SigV4 (400 off-Lambda)
             )
             self.bucket_name = config.bucket_name
             logger.info(f"✓ R2 adapter initialized for workspace: {workspace_id}")

@@ -28,6 +28,21 @@ Write-Host "Function: $FunctionName"
 Write-Host "Account:  $AccountId"
 Write-Host "CORS:     $CorsAllowOrigin`n"
 
+# ── Step 0: Publish the compiled lexicon snapshot ────────────────────────────
+# Cold starts load a compact snapshot of the R2 lexicon (prototype/jimsai/
+# lexicon_snapshot.py) instead of parsing the raw 82 MB lexicon.jsonl, which took
+# longer than the Lambda timeout. Compile it from the CURRENT R2 sources and
+# publish it now, so the first request after deploy never compiles it in-line.
+Write-Host "[0/6] Publishing compiled lexicon snapshot to R2..." -ForegroundColor Yellow
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+Push-Location $RootDir
+& "$RootDir\.venv\Scripts\python.exe" -c "from dotenv import load_dotenv; load_dotenv('.env'); import runpy; runpy.run_module('prototype.jimsai.lexicon_snapshot', run_name='__main__')"
+$snapExit = $LASTEXITCODE
+Pop-Location
+$ErrorActionPreference = $prevEAP
+if ($snapExit -ne 0) { throw "lexicon snapshot publish failed (exit $snapExit)" }
+
 # ── Step 1: Clean build dir ──────────────────────────────────────────────────
 Write-Host "[1/6] Cleaning build directory..." -ForegroundColor Yellow
 if (Test-Path $BuildDir) { Remove-Item -Recurse -Force $BuildDir }
@@ -256,7 +271,15 @@ $environmentPath = Join-Path $env:TEMP "jimsai-lambda-env.json"
 $envJson = @{ Variables = $envVars } | ConvertTo-Json -Depth 5
 [System.IO.File]::WriteAllText($environmentPath, $envJson, (New-Object System.Text.UTF8Encoding($false)))
 
-$functionExists = aws lambda get-function --function-name $FunctionName --region $Region 2>$null
+# get-function writes to stderr; under $ErrorActionPreference='Stop' (set at top)
+# PowerShell 5.1 wraps that as a terminating NativeCommandError even when the
+# function EXISTS (exit 0). Run the existence check under 'Continue' and decide by
+# the REAL exit code, not by captured output.
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+aws lambda get-function --function-name $FunctionName --region $Region *> $null
+$functionExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEAP
 
 if (-not $functionExists) {
     Write-Host "    Creating new Lambda function..."

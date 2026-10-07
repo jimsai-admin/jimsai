@@ -2309,6 +2309,35 @@ class JimsAIPipeline:
             if not tok0_is_concept and g.first_person(lang, toks[1]) is not None:
                 return False
 
+            # ── SPEECH ACT: a statement opens with its SUBJECT, a request with its VERB.
+            # "the pumps cost $40" / "Kembo builds pumps" / "water boils at 100" open
+            # with a noun phrase; "explain recursion", "write a poem", "summarize this"
+            # open with the action asked of the assistant. Whatever OOV word a request
+            # carries ("recursion") must not turn it into a stored fact — measured: 10
+            # of 29 requests were being saved as knowledge. A noun-phrase opener is a
+            # sourced closed-class word (pronoun of any person, possessive, determiner
+            # — grammar.jsonl), a name literal, a number, or a lexicon concept. No verb
+            # list: the verb is recognised as "none of those".
+            # Measured (2026-10-07, dev + held-out teach sets, sourced closed-class grammar):
+            # requests stored as facts 15/44 -> 5/44, teaches recognised 31/36 -> 30/36.
+            # JIMS_SPEECH_ACT_GATE=off is the kill switch.
+            if getattr(g, "closed", None) and os.getenv("JIMS_SPEECH_ACT_GATE", "on").lower() in {"1", "on", "true", "yes"}:
+                head = toks[0].split("'")[0] or toks[0]  # "i'm" -> "i", "m'appelle" -> "m"
+                t0_closed = bool(g.closed_roles(lang, head) or g.closed_roles(lang, toks[0]))
+                t0_name = any(lit.split(":", 1)[-1] == toks[0] for lit in literals)
+                t0_number = any(ch.isdigit() for ch in toks[0])
+                if not (t0_closed or t0_name or t0_number or tok0_is_concept):
+                    return False  # verb-initial: a request
+                # A content-word opener immediately followed by an article/pronoun
+                # object is VERB + OBJECT ("write a…", "list the…", "summarize this",
+                # "write me…"), not a subject. Possessives are excluded: languages with
+                # postposed possessives put them right after the subject noun
+                # (Yoruba "orúkọ mi" = name-my), so they cannot mark an object.
+                if (t0_name or tok0_is_concept) and not t0_closed:
+                    r1 = g.closed_roles(lang, toks[1])
+                    if r1 and "possessive" not in r1:
+                        return False
+
         # ── DOMAIN ASSERTION (any domain, not just personal facts) ──
         # A declarative that states a VALUE about a subject is a teachable fact whatever
         # the domain: "the escape velocity of Mars is 5.03", "water boils at 100

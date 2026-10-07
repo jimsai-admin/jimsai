@@ -90,6 +90,18 @@ class ReverseLexicon:
         # (not bundled in code), sharing one cached download via cloud_artifact.
         repo_data = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data"
         explicit = lexicon_path or os.getenv("JIMS_CONCEPT_LEXICON_PATH", "")
+        if not explicit:
+            # Shared compiled snapshot (lexicon_snapshot.py): the same tables this
+            # loader builds below — incl. the common-word language votes — without a
+            # second full parse of the lexicon.
+            from .lexicon_snapshot import get_snapshot
+
+            snapshot = get_snapshot()
+            if snapshot is not None:
+                self.by_concept = snapshot["by_concept"]
+                self.langs_of_surface = {k: set(v) for k, v in snapshot["langs_of_surface"].items()}
+                self.loaded = True
+                return
         if explicit:
             path = Path(explicit)
         else:
@@ -228,6 +240,10 @@ class GrammarParadigm:
         # this to tell a self-assertion ("my …", "je …") from a request ("tell me …")
         # in whatever language the paradigm covers.
         self.first: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
+        # closed[lang][surface] = roles — EVERY sourced noun-phrase opener (pronouns of
+        # any person, possessives, determiners). What a statement's subject can start
+        # with; speech-act detection reads it (see closed_roles).
+        self.closed: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
         self.loaded = False
         repo_data = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data"
         try:
@@ -251,6 +267,8 @@ class GrammarParadigm:
                     lang, role = row.get("lang"), row.get("role")
                     person, number = row.get("person"), row.get("number", "") or ""
                     surface = (row.get("surface") or "").strip()
+                    if lang and role and surface:
+                        self.closed[lang][surface.lower()].add(role)
                     if not (lang and role and surface and person in (1, 2)):
                         continue
                     if person == 2:
@@ -304,6 +322,16 @@ class GrammarParadigm:
         if hit is None and lang != "en":
             hit = self.first.get("en", {}).get(s)
         return hit
+
+    def closed_roles(self, lang: str, surface: str) -> set[str]:
+        """Roles ("pronoun"/"possessive"/"determiner") under which `surface` is a
+        documented closed-class noun-phrase opener in `lang` (English as fallback,
+        like first_person). Empty set = open-class or unknown."""
+        s = (surface or "").lower()
+        roles = self.closed.get(lang, {}).get(s)
+        if not roles and lang != "en":
+            roles = self.closed.get("en", {}).get(s)
+        return set(roles or ())
 
     def second_person(self, lang: str, role: str, number: str) -> str | None:
         cands = self.second.get(lang, {}).get(role, {})

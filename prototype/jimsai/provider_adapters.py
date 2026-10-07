@@ -18,6 +18,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+from .http_pool import client as _http_client
 from .models import MemorySignature, Modality, ProviderStatus, TrainingPanelItem, TrainingPanelPage
 
 
@@ -245,7 +246,7 @@ class CloudflareVectorizeIndex:
             "https://api.cloudflare.com/client/v4/accounts/"
             f"{self.settings.vectorize_account_id}/vectorize/v2/indexes/{self.settings.vectorize_index}/info"
         )
-        response = httpx.get(
+        response = _http_client().get(
             url,
             headers={"Authorization": f"Bearer {self.settings.vectorize_api_token}"},
             timeout=provider_check_timeout(),
@@ -261,7 +262,7 @@ class CloudflareVectorizeIndex:
             "https://api.cloudflare.com/client/v4/accounts/"
             f"{self.settings.vectorize_account_id}/vectorize/v2/indexes/{self.settings.vectorize_index}/insert"
         )
-        response = httpx.post(
+        response = _http_client().post(
             url,
             headers={
                 "Authorization": f"Bearer {self.settings.vectorize_api_token}",
@@ -296,7 +297,7 @@ class CloudflareVectorizeIndex:
             "https://api.cloudflare.com/client/v4/accounts/"
             f"{self.settings.vectorize_account_id}/vectorize/v2/indexes/{self.settings.vectorize_index}/delete"
         )
-        response = httpx.post(
+        response = _http_client().post(
             url,
             headers={
                 "Authorization": f"Bearer {self.settings.vectorize_api_token}",
@@ -324,7 +325,7 @@ class CloudflareVectorizeIndex:
             "https://api.cloudflare.com/client/v4/accounts/"
             f"{self.settings.vectorize_account_id}/vectorize/v2/indexes/{self.settings.vectorize_index}/query"
         )
-        response = httpx.post(
+        response = _http_client().post(
             url,
             headers={
                 "Authorization": f"Bearer {self.settings.vectorize_api_token}",
@@ -391,7 +392,7 @@ class SupabasePostgresStore:
     def check(self) -> str:
         if not self.configured:
             return "missing SUPABASE_URL or SUPABASE_SERVICE_KEY"
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("signatures"),
             headers=self._rest_headers(),
             params={"select": "id", "limit": "1"},
@@ -509,7 +510,7 @@ class SupabasePostgresStore:
             "payload": signature.model_dump(mode="json"),
             "created_at": signature.created_at.isoformat(),
         }
-        response = httpx.post(
+        response = _http_client().post(
             self._rest_url("signatures"),
             headers=self._rest_headers("resolution=merge-duplicates,return=minimal"),
             json=payload,
@@ -551,7 +552,7 @@ class SupabasePostgresStore:
         action: str,
         corrected_rule: str | None,
     ) -> int:
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("training_panel_items"),
             headers=self._rest_headers(),
             params={
@@ -618,7 +619,7 @@ class SupabasePostgresStore:
             }
             for item in items
         ]
-        response = httpx.post(
+        response = _http_client().post(
             self._rest_url("training_panel_items"),
             headers=self._rest_headers("resolution=merge-duplicates,return=minimal"),
             json=payload,
@@ -627,14 +628,14 @@ class SupabasePostgresStore:
         response.raise_for_status()
 
     def _save_chat_exchange_rest(self, thread: dict[str, Any], messages: list[dict[str, Any]]) -> None:
-        thread_response = httpx.post(
+        thread_response = _http_client().post(
             self._rest_url("chat_threads"),
             headers=self._rest_headers("resolution=merge-duplicates,return=minimal"),
             json=thread,
             timeout=provider_http_timeout(),
         )
         thread_response.raise_for_status()
-        message_response = httpx.post(
+        message_response = _http_client().post(
             self._rest_url("chat_messages"),
             headers=self._rest_headers("resolution=merge-duplicates,return=minimal"),
             json=messages,
@@ -657,7 +658,7 @@ class SupabasePostgresStore:
             "payload": feedback.get("payload") or {},
             "created_at": feedback.get("created_at"),
         }
-        response = httpx.post(
+        response = _http_client().post(
             self._rest_url("user_feedback"),
             headers=self._rest_headers("resolution=merge-duplicates,return=minimal"),
             json=row,
@@ -674,7 +675,7 @@ class SupabasePostgresStore:
         }
         if workspace_id:
             params["workspace_id"] = f"eq.{workspace_id}"
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("chat_threads"),
             headers=self._rest_headers(),
             params=params,
@@ -684,7 +685,7 @@ class SupabasePostgresStore:
         return response.json()
 
     def _list_chat_messages_rest(self, thread_id: str, user_id: str, limit: int) -> list[dict[str, Any]]:
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("chat_messages"),
             headers=self._rest_headers(),
             params={
@@ -719,7 +720,7 @@ class SupabasePostgresStore:
     def _list_panel_items_rest(self, panel: str, cursor: str | None, limit: int) -> TrainingPanelPage:
         offset = max(int(cursor or "0"), 0)
         page_size = min(max(limit, 1), 100)
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("training_panel_items"),
             headers=self._rest_headers("count=exact"),
             params={
@@ -756,7 +757,7 @@ class SupabasePostgresStore:
         )
 
     def _list_recent_signatures_rest(self, limit: int) -> list[MemorySignature]:
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("signatures"),
             headers=self._rest_headers(),
             params={
@@ -775,7 +776,7 @@ class SupabasePostgresStore:
         return signatures
 
     def _get_signatures_by_ids_rest(self, ids: list[str]) -> list[MemorySignature]:
-        response = httpx.get(
+        response = _http_client().get(
             self._rest_url("signatures"),
             headers=self._rest_headers(),
             params={
@@ -946,7 +947,7 @@ class ExternalMultimodalEncoderAdapter:
         if not self.configured:
             return "missing JIMS_EMBEDDING_SERVICE_URL"
         try:
-            response = httpx.get(
+            response = _http_client().get(
                 f"{self._base_url()}/health",
                 headers=self._headers(),
                 timeout=8,  # Fast check — Modal cold-start handled by retry in _ensure_adapter
@@ -1064,22 +1065,17 @@ class ExternalMultimodalEncoderAdapter:
             timeout = float(os.getenv("JIMS_INTERACTIVE_SERVICE_TIMEOUT_CAP", "8") or "8")
         except ValueError:
             timeout = 8.0
-        url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/baai/bge-base-en-v1.5"
-        try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    url,
-                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                    json={"text": [content[:16000]]},
-                )
-            response.raise_for_status()
-            data = response.json()
-            vectors = (data.get("result") or {}).get("data") or []
-            vec = vectors[0] if isinstance(vectors, list) and vectors else []
-            return vec if isinstance(vec, list) else []
-        except Exception as exc:
-            logger.warning("Cloudflare Workers AI embed failed: %s", exc)
+        # Same model + endpoint as the intent classifier's embeddings, so share its
+        # memo and pooled connection: the query text it already embedded this request
+        # is not fetched again. Run off-loop so the request does not block others.
+        from .semantic_compiler import _cf_embed_texts
+
+        vectors = await asyncio.to_thread(_cf_embed_texts, [content[:16000]], timeout)
+        if not vectors:
+            logger.warning("Cloudflare Workers AI embed failed (no vector)")
             return []
+        vec = vectors[0]
+        return vec if isinstance(vec, list) else []
 
     def embed_batch(
         self,
@@ -1115,7 +1111,7 @@ class ExternalMultimodalEncoderAdapter:
             for attempt in range(2):
                 try:
                     timeout = target_timeout if attempt == 0 else 45.0
-                    response = httpx.post(
+                    response = _http_client().post(
                         f"{base}/embed",
                         headers=headers,
                         json={
