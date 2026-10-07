@@ -27,12 +27,13 @@ import json
 import logging
 import os
 import threading
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-SNAPSHOT_FORMAT = 1
+SNAPSHOT_FORMAT = 2  # 2: + original surface forms per single-word key
 
 _lock = threading.Lock()
 _snapshot: dict[str, Any] | None = None
@@ -85,6 +86,7 @@ def compile_snapshot(lexicon_path: Path, common_path: Path | None) -> dict[str, 
     from .surface_realizer import _surface_key
 
     surfaces: dict[str, list[str]] = {}
+    forms: dict[str, list[list[str]]] = {}  # single-word key -> [[original surface, concept], ...]
     by_concept: dict[str, dict[str, list[str]]] = {}
     langs: dict[str, set[str]] = {}
     with lexicon_path.open(encoding="utf-8") as fh:
@@ -96,9 +98,14 @@ def compile_snapshot(lexicon_path: Path, common_path: Path | None) -> dict[str, 
                 concepts = surfaces.setdefault(key, [])
                 if concept not in concepts:
                     concepts.append(concept)
-            forms = by_concept.setdefault(concept, {}).setdefault(lang, [])
-            if surface not in forms:
-                forms.append(surface)
+                if " " not in key:
+                    pair = [unicodedata.normalize("NFC", surface), concept]
+                    seen_forms = forms.setdefault(key, [])
+                    if pair not in seen_forms:
+                        seen_forms.append(pair)
+            lang_forms = by_concept.setdefault(concept, {}).setdefault(lang, [])
+            if surface not in lang_forms:
+                lang_forms.append(surface)
             rkey = _surface_key(surface)
             if rkey and " " not in rkey:
                 langs.setdefault(rkey, set()).add(lang)
@@ -125,6 +132,7 @@ def compile_snapshot(lexicon_path: Path, common_path: Path | None) -> dict[str, 
     return {
         "format": SNAPSHOT_FORMAT,
         "surfaces": surfaces,
+        "forms": forms,
         "common_keys": sorted(common_keys),
         "by_concept": by_concept,
         "langs_of_surface": {k: sorted(v) for k, v in langs.items()},

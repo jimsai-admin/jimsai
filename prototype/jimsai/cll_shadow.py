@@ -29,6 +29,8 @@ logger = logging.getLogger("jimsai.cll_shadow")
 
 _CJK_RUN = re.compile(r"[一-鿿]+")
 _TOKEN = re.compile(r"[^\W_]+")
+# Same tokenisation, but combining marks stay inside the word (Yoruba ọ̀, decomposed é).
+_TOKEN_MARKED = re.compile(r"[^\W_](?:[^\W_]|[̀-ͯ])*")
 
 
 def _oov_names_enabled() -> bool:
@@ -91,9 +93,14 @@ class ConceptShadowIndex:
         #     the boundary characters. Both require a UNIQUE candidate.
         self._skeleton: dict[tuple[str, str, str], set[str]] = defaultdict(set)
         self._anagram: dict[str, set[str]] = defaultdict(set)
+        # Original surface forms per single-word key (case + marks intact): what the
+        # exact-form rule for common words checks against (see _exact_concepts).
+        self._forms: dict[str, list[list[str]]] = {}
+        self._closed: set[str] | None = None
         if snapshot is not None or path.exists():
             if snapshot is not None:
                 self.surfaces = defaultdict(list, snapshot["surfaces"])
+                self._forms = snapshot.get("forms", {})
             else:
                 with path.open(encoding="utf-8") as fh:
                     for line in fh:
@@ -101,6 +108,10 @@ class ConceptShadowIndex:
                         key = surface_key(row["surface"])
                         if key and row["concept"] not in self.surfaces[key]:
                             self.surfaces[key].append(row["concept"])
+                        if key and " " not in key:
+                            pair = [unicodedata.normalize("NFC", row["surface"]), row["concept"]]
+                            if pair not in self._forms.setdefault(key, []):
+                                self._forms[key].append(pair)
             for key in self.surfaces:
                 if " " in key or _CJK_RUN.search(key):
                     continue
@@ -152,19 +163,72 @@ class ConceptShadowIndex:
         self._name_evidence: set[str] = set()
         self._doc_count = 0
         # LEARNED common vocabulary — for languages no external frequency list
-        # covers (low-resource: Yoruba, Pidgin, …). Background document frequency
-        # of each OOV literal across ALL indexed documents: a token recurring in
-        # many DISTINCT documents is common vocabulary (Zipf), not a name — the
-        # same distributional signal ELE uses, language-universal, no word list.
+        # covers (low-resource: Yoruba, Pidgin, …). Background spread of each OOV
+        # literal across DISTINCT SCOPES (workspaces/users): a token many separate
+        # people use is common vocabulary (Zipf), not a name — the same
+        # distributional signal ELE uses, language-universal, no word list.
         # Cold-start honest: a brand-new language must be SEEN before its common
-        # words are learned (you cannot know them a priori). Threshold is a
-        # document count; a real entity rarely appears in this many separate docs.
+        # words are learned (you cannot know them a priori). Threshold is a scope
+        # count; one team's entity never spreads across this many workspaces.
         # Distributionally-learned common vocabulary (any language). Cloud-backed so
         # it SURVIVES Lambda cold starts and accumulates over time instead of
         # resetting each invocation; degrades to in-memory if Redis is unavailable.
         from .cloud_counter import CloudCounter
-        self._bg_df = CloudCounter(os.getenv("JIMS_BG_DF_NS", "jims:cll:bg_df"))
+        # Counted per DISTINCT SCOPE (workspace, else user), not per document: a word
+        # common to a language spreads across many people's workspaces, while an entity
+        # one team discusses over and over stays inside theirs. Per-document counting
+        # made a frequently-discussed name ("zorvenqia", taught then asked about 3x)
+        # turn "common" and stop being a name — the more you talked about something,
+        # the more JimsAI forgot it was a name. New namespace: the old per-document
+        # counts carried exactly that pollution.
+        self._bg_df = CloudCounter(os.getenv("JIMS_BG_DF_NS", "jims:cll:bg_scopes"))
+        self._bg_seen = CloudCounter(os.getenv("JIMS_BG_SEEN_NS", "jims:cll:bg_seen"))
         self._common_df_threshold = int(os.getenv("JIMS_COMMON_DF", "4"))
+
+    def _closed_words(self) -> set[str]:
+        """Sourced closed-class words (pronouns of any person, possessives,
+        determiners — grammar.jsonl, every language)."""
+        if self._closed is None:
+            try:
+                from .surface_realizer import get_grammar
+
+                g = get_grammar()
+                # Noun-phrase grammar only. Interrogatives are applied per detected
+                # language by speech-act detection, never across languages here (the
+                # scraped French set includes "audit", an English content word).
+                self._closed = {
+                    w for per_lang in getattr(g, "closed", {}).values()
+                    for w, roles in per_lang.items() if set(roles) - {"interrogative"}
+                }
+            except Exception:
+                self._closed = set()
+        return self._closed
+
+    def _single_word_concepts(self, key: str, raw: str, orig: str | None, mid_sentence: bool) -> list[str]:
+        """Concepts a single word may evoke. Case/diacritic folding is how the index
+        recovers variants of CONTENT words, but it also lets grammar words collide
+        with unrelated entries: "as" -> arsenic (symbol "As"), "the" -> tea (French
+        "thé"), "at" -> Appalachian Trail ("AT"). Those false concepts then poisoned
+        tone ("I'm sorry to hear that" for "…as a data engineer"), relevance and
+        speech-act detection. Two data-driven rules, no word list:
+          * a sourced closed-class word is grammar, never a concept;
+          * a COMMON word (sourced frequency data) evokes a concept only through an
+            exact surface form — same diacritics, and a capitalised-only form
+            (symbol/name) only when the token itself is capitalised mid-sentence,
+            the same name-evidence rule the index already uses."""
+        cands = self.surfaces.get(key, [])
+        if raw.lower() in self._closed_words():
+            return []
+        if orig is None or not self._forms or surface_key(raw) not in self._common_words:
+            return cands[:3]
+        allowed = set()
+        for form, concept in self._forms.get(key, ()):
+            if form.lower() != orig.lower():
+                continue  # differs in diacritics: a different word ("thé" is not "the")
+            if form != form.lower() and not (mid_sentence and form == orig):
+                continue  # symbol/name form, but the token is not a mid-sentence capital
+            allowed.add(concept)
+        return [c for c in cands if c in allowed][:3]
 
     def _typo_repair(self, word: str) -> str | None:
         """O(1) recovery of a misspelled CONTENT word from its letter anchors.
@@ -239,13 +303,24 @@ class ConceptShadowIndex:
                         sentence_initial.add(pos)
                     pos += len(_TOKEN.findall(sentence_match.group(0)))
                 words = _TOKEN.findall(stripped)
+                # The same tokens with case and diacritics intact (aligned 1:1), for
+                # the exact-form rule; None if alignment is not certain.
+                orig_words = _TOKEN_MARKED.findall(unicodedata.normalize("NFC", chunk))
+                if len(orig_words) != len(words):
+                    orig_words = None
                 i = 0
                 while i < len(words):
                     matched = False
                     for size in range(min(self._max_phrase, len(words) - i), 0, -1):
                         phrase = " ".join(w.lower() for w in words[i : i + size])
                         if phrase in self.surfaces:
-                            concepts.update(self.surfaces[phrase][:3])
+                            if size == 1:
+                                concepts.update(self._single_word_concepts(
+                                    phrase, words[i], orig_words[i] if orig_words else None,
+                                    mid_sentence=i not in sentence_initial,
+                                ))
+                            else:
+                                concepts.update(self.surfaces[phrase][:3])
                             i += size
                             matched = True
                             break
@@ -359,12 +434,18 @@ class ConceptShadowIndex:
                 self._assertive[ent_key].add(sig_id)
                 self._name_evidence.add(ent_key)
             self._sig_concepts[sig_id] = frozenset(all_keys)
+            scope = getattr(sig, "workspace_id", None) or getattr(sig, "user_id", None) or "global"
             for key in all_keys:
                 self._postings[key].add(sig_id)
                 if key.startswith("L:"):
-                    self._bg_df.incr(key)   # learn common vocabulary distributionally
+                    # learn common vocabulary distributionally: +1 per new scope using it
+                    seen_key = f"{scope}{key}"
+                    if self._bg_seen.get(seen_key, 0) == 0:
+                        self._bg_seen.incr(seen_key)
+                        self._bg_df.incr(key)
             self._doc_count += 1
             self._bg_df.flush()   # write-behind the learned df to cloud (cold-start durable)
+            self._bg_seen.flush()
 
     def known_query_literals(self, query: str) -> int:
         """How many of the query's hard literals the corpus already knows.

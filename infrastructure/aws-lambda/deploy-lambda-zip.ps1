@@ -102,7 +102,14 @@ if ($unzipMB -ge 250) { throw "Unzipped build ${unzipMB} MB exceeds Lambda 250 M
 # ── Step 4: Zip everything ────────────────────────────────────────────────────
 Write-Host "[4/6] Creating zip package..." -ForegroundColor Yellow
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
-Compress-Archive -Path "$BuildDir\*" -DestinationPath $ZipPath -CompressionLevel Optimal
+# Zip with Python's zipfile: PowerShell 5.1's Compress-Archive took over an hour on
+# this ~140 MB tree of small files (measured 2026-10-07); zipfile takes about a minute.
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& "$RootDir\.venv\Scripts\python.exe" -c "import os, sys, zipfile; root, out = sys.argv[1], sys.argv[2]; z = zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6); [z.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), root)) for d, _, fs in os.walk(root) for f in fs]; z.close()" $BuildDir $ZipPath
+$zipExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEAP
+if ($zipExit -ne 0 -or -not (Test-Path $ZipPath)) { throw "python zip failed (exit $zipExit)" }
 $ZipSize = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 Write-Host "    Package size: ${ZipSize} MB"
 

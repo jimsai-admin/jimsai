@@ -143,17 +143,23 @@ class ConstrainedSemanticSynthesisEngine:
         if not steps:
             return steps
         try:
+            from .answer_focus import focus_answer
             from .cll_shadow import get_shadow
             from .construction_realizer import guard_realization
             from .surface_realizer import flip_person, realize_in_language
             shadow = get_shadow()
+            question = (getattr(obj, "raw_query", "") or "").strip()
             realized = []
             for s in steps:
+                # Answer the question asked: a multi-fact self-claim is narrowed to the
+                # clause the question is about ("Where do I work?" -> "At Kovrinth Labs
+                # as a data engineer."). A sub-span of the verified claim — no new words.
+                focused = focus_answer(s.claim, question, lang) if question else s.claim
                 # The person-flip is a TRUSTED deixis transform (it only swaps a
                 # 1st-person function word for a 2nd-person one and preserves the
                 # entity), so it is not subject to the fidelity guard — guarding it
                 # against the original would revert "Your" back to "My".
-                flipped = flip_person(s.claim, lang)
+                flipped = flip_person(focused, lang)
                 new_claim = flipped
                 if lang != "en":
                     realized_claim = realize_in_language(flipped, lang, shadow)

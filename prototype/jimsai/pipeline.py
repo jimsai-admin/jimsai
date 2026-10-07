@@ -5,6 +5,8 @@ import logging
 import os
 import re
 import asyncio
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +112,10 @@ TRAINING_PANEL_IDS = {
 }
 
 
+# Shared by all requests: concurrent cloud reads during retrieval hydration.
+_HYDRATION_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="jims-hydrate")
+
+
 class JimsAIPipeline:
     def __init__(self) -> None:
         self.production = ProductionRuntime()
@@ -166,6 +172,7 @@ class JimsAIPipeline:
         # durable panels on first admin-facing access after a cold start (below).
         self._working_sets_hydrated = False
         self.retrieval_misses = 0
+        self._recent_cache: tuple[float, int, list] | None = None
         self.cloud_authoritative = self.production.settings.cloud_authoritative
         # Defer memory hydration when cloud_authoritative but providers not yet
         # initialized (common on Lambda cold start). Hydration will run on first query.
@@ -203,7 +210,12 @@ class JimsAIPipeline:
     def _hydrate_persistent_retrieval(self, request: PipelineRequest, input_signature_id: str, latent_embedding: list[float]) -> int:
         if os.getenv("JIMS_ENABLE_QUERY_CLOUD_HYDRATION", "true").lower() not in {"1", "true", "yes", "on"}:
             return 0
-        signatures = self.production.retrieve_similar(
+        # The vector path (Vectorize + Supabase by id) and the lexical path (recent
+        # signatures) are independent network round trips: run them concurrently.
+        # Measured in prod (2026-10-07): run back to back they were 1.47 s of a
+        # 1.7 s query; every other stage is milliseconds.
+        vec_future = _HYDRATION_POOL.submit(
+            self.production.retrieve_similar,
             latent_embedding,
             limit=12,
             workspace_id=request.workspace_id,
@@ -211,7 +223,12 @@ class JimsAIPipeline:
             exclude_ids={input_signature_id},
             vector_context_id=input_signature_id,
         )
-        signatures.extend(self._lexical_persistent_hydration(request, exclude_ids={input_signature_id, *[signature.id for signature in signatures]}))
+        recent_future = _HYDRATION_POOL.submit(self._recent_signatures, 150)
+        signatures = vec_future.result()
+        recent = recent_future.result()
+        signatures.extend(self._lexical_persistent_hydration(
+            request, exclude_ids={input_signature_id, *[signature.id for signature in signatures]}, recent=recent,
+        ))
         count = 0
         for signature in signatures:
             if self.memory.get(signature.id):
@@ -222,8 +239,24 @@ class JimsAIPipeline:
         self.hydrated_signatures += count
         return count
 
-    def _lexical_persistent_hydration(self, request: PipelineRequest, exclude_ids: set[str], limit: int = 150) -> list:
+    def _recent_signatures(self, limit: int) -> list:
+        """Recent cloud signatures, cached briefly per warm container. Hydration exists
+        to pull in what OTHER containers wrote — this container's own writes are
+        already in its local memory — so a short TTL loses nothing a user just taught
+        here, and saves a 150-row Supabase read on every query."""
+        ttl = float(os.getenv("JIMS_RECENT_SIGNATURES_TTL", "20") or "20")
+        now = time.monotonic()
+        cached = self._recent_cache
+        if cached and cached[1] >= limit and now - cached[0] < ttl:
+            return cached[2][:limit]
         recent = self.production.load_recent_signatures(limit=limit)
+        self._recent_cache = (now, limit, recent)
+        return recent
+
+    def _lexical_persistent_hydration(self, request: PipelineRequest, exclude_ids: set[str], limit: int = 150,
+                                      recent: list | None = None) -> list:
+        if recent is None:
+            recent = self._recent_signatures(limit)
         if not recent:
             return []
         query_terms = self._lexical_query_terms(request.query)
@@ -381,6 +414,14 @@ class JimsAIPipeline:
                 simulation_results=[],
                 trace=[],
             )
+
+        # Real-time learning from every message: which words open questions (any language).
+        try:
+            from .question_openers import get_question_openers
+
+            get_question_openers().observe(request.query)
+        except Exception:
+            logger.debug("question-opener learning skipped", exc_info=True)
 
         cache_key = self._query_cache_key(request)
         cached = self.result_cache.get(cache_key)
@@ -2351,9 +2392,22 @@ class JimsAIPipeline:
         # interrogatives are closed-class grammar (finite per language, like the person
         # deixis in grammar.jsonl) — English inline here, to be sourced for full
         # multilinguality. The '?'/question_intent checks above already cover most.
-        _WH = {"what", "which", "who", "whom", "whose", "where", "when", "why", "how"}
-        if toks[0] in _WH:
-            return False  # a question, not a statement
+        # A QUESTION OPENER marks a question even without "?": a sourced interrogative
+        # (grammar.jsonl, any language Wiktionary documents) or one LEARNED from the
+        # messages people send that did end in "?" (question_openers — real-time, per
+        # language, covers Pidgin/Yoruba as users write them). No word list in code.
+        try:
+            if g is not None and "interrogative" in (g.closed_roles(lang, toks[0]) | g.closed_roles_any(toks[0])):
+                return False
+        except Exception:
+            pass
+        try:
+            from .question_openers import get_question_openers
+
+            if get_question_openers().is_question_opener(toks[0]):
+                return False
+        except Exception:
+            pass
         # A math EXPRESSION/equation ("solve 2x+5=11", "differentiate x^3+2x") is a
         # computation for the solver, not a prose fact to store — it carries math
         # operators an assertion never does. This keeps the solver route intact.

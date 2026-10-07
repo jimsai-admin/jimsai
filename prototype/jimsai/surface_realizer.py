@@ -333,6 +333,16 @@ class GrammarParadigm:
             roles = self.closed.get("en", {}).get(s)
         return set(roles or ())
 
+    def closed_roles_any(self, surface: str) -> set[str]:
+        """Roles of `surface` in ANY language's sourced closed class. For a message's
+        opening word, where language detection is least reliable (a Pidgin question
+        often reads as English to the vote) yet a question word is a question word."""
+        s = (surface or "").lower()
+        roles: set[str] = set()
+        for per_lang in self.closed.values():
+            roles |= per_lang.get(s, set())
+        return roles
+
     def second_person(self, lang: str, role: str, number: str) -> str | None:
         cands = self.second.get(lang, {}).get(role, {})
         # Prefer the UNMARKED, single-word determiner (modern "your" / "votre") over

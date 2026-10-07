@@ -63,3 +63,4 @@ experiments/concept_model/data/
 experiments/ele/results/
 # M-DB experiment corpora + count stores (large, rebuilt by scripts)
 experiments/dbmodel/data/
+experiments/dbmodel/results/

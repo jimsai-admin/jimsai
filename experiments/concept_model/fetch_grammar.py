@@ -65,6 +65,12 @@ ROLE_CATS = {
     },
 }
 DETERMINER_CATS = ["articles", "determiners"]
+INTERROGATIVE_CATS = ["interrogative pronouns", "interrogative adverbs", "interrogative determiners"]
+# English interrogatives, harvested from English Wiktionary's own interrogative categories
+# at fetch time (never typed here). They are the gloss anchor for languages whose
+# Wiktionary has no interrogative category (Nigerian Pidgin "wetin" is glossed "what"),
+# exactly as GLOSS_P1/GLOSS_P2 anchor grammatical person.
+GLOSS_INTERROGATIVE: set[str] = set()
 # If the specific categories yield at least this many members, skip the broad
 # fallback — the language is well-resourced enough not to need the expensive scan.
 SPECIFIC_ENOUGH = 3
@@ -126,7 +132,7 @@ def _gloss_person(defs: str) -> tuple[bool, bool]:
     return bool(words & GLOSS_P1), bool(words & GLOSS_P2)
 
 
-def person_number(word: str, lang_name: str) -> tuple[int | None, str, bool]:
+def person_number(word: str, lang_name: str) -> tuple[int | None, str, bool, bool]:
     """Return (person, number, is_possessive) for `word` in its `lang_name` section —
     parsed from Wiktionary, never guessed. Uses explicit person tags AND English-gloss
     deixis (the gloss NAMES the English person word: "my"/"the speaker" -> 1st,
@@ -139,7 +145,7 @@ def person_number(word: str, lang_name: str) -> tuple[int | None, str, bool]:
     # Isolate the target language's own == section == (stop at the next L2 header).
     m = re.search(r"^==\s*" + re.escape(lang_name) + r"\s*==\s*$(.*?)(?=^==[^=]|\Z)", wt, re.S | re.M)
     if not m:
-        return None, "", False
+        return None, "", False, False
     sec = m.group(1)
     low = sec.lower()
     # Restrict to the CLOSED-CLASS POS subsections (Pronoun / Determiner /
@@ -187,7 +193,14 @@ def person_number(word: str, lang_name: str) -> tuple[int | None, str, bool]:
     has_p = "plural" in pos_text or "more owners" in defs
     number = "s" if (has_s and not has_p) else "p" if (has_p and not has_s) else ""
     is_possessive = "possessive" in pos_text
-    return person, number, is_possessive
+    # Interrogative: an explicit "interrogative" label on the definition lines, or a
+    # gloss that OPENS with an English interrogative (the sourced anchor) — but not a
+    # relative ("wey" = "which, that" introducing a clause is not a question word).
+    first_gloss = (re.findall(r"[a-z]+", defs) or [""])[0]
+    is_interrogative = ("interrogative" in defs_raw) or (
+        first_gloss in GLOSS_INTERROGATIVE and "relative" not in defs_raw
+    )
+    return person, number, is_possessive, is_interrogative
 
 
 def main(argv: list[str]) -> int:
@@ -197,6 +210,12 @@ def main(argv: list[str]) -> int:
     now = datetime.now(timezone.utc).isoformat()
 
     rows: list[dict] = []
+    for cat in INTERROGATIVE_CATS:
+        try:
+            GLOSS_INTERROGATIVE.update(w.lower() for w in category_members("English", cat) if " " not in w)
+        except Exception as exc:
+            print(f"  en anchor/{cat}: {exc}")
+    print(f"  interrogative gloss anchor: {len(GLOSS_INTERROGATIVE)} English forms")
     seen: set[tuple] = set()
     for lang in langs:
         name = LANG_NAME.get(lang)
@@ -221,15 +240,24 @@ def main(argv: list[str]) -> int:
             kept = 0
             for w in sorted(words):
                 try:
-                    person, number, is_poss = person_number(w, name)
+                    person, number, is_poss, is_q = person_number(w, name)
                 except Exception:
-                    person, number, is_poss = None, "", False
+                    person, number, is_poss, is_q = None, "", False, False
                 time.sleep(0.05)
                 # The broad "determiners" category sweeps in non-possessive words
                 # ("you" as a determiner); a possessive-role form must actually be
                 # DOCUMENTED possessive in its own entry — else "your" loses to "you".
                 if role == "possessive" and not is_poss:
                     continue
+                if is_q and " " not in w:
+                    qkey = (lang, "interrogative", None, "", w)
+                    if qkey not in seen:
+                        seen.add(qkey)
+                        rows.append({
+                            "lang": lang, "role": "interrogative", "person": None, "number": "",
+                            "surface": w, "source": "wiktionary", "license": LICENSE,
+                            "retrieved_at": now,
+                        })
                 # Other personal pronouns ("they", "he", "il") are kept as person 3:
                 # not deixis, but closed-class subjects (see schema note above).
                 if role == "pronoun" and person not in (1, 2) and " " not in w:
@@ -269,6 +297,25 @@ def main(argv: list[str]) -> int:
                 })
                 kept += 1
         print(f"  {lang}/determiner: {kept} forms")
+        kept = 0
+        for cat in INTERROGATIVE_CATS:
+            try:
+                members = category_members(name, cat)
+            except Exception as exc:
+                print(f"  {lang}/{cat}: {exc}")
+                continue
+            for w in sorted(members):
+                key = (lang, "interrogative", None, "", w)
+                if " " in w or key in seen:
+                    continue
+                seen.add(key)
+                rows.append({
+                    "lang": lang, "role": "interrogative", "person": None, "number": "",
+                    "surface": w, "source": "wiktionary", "license": LICENSE,
+                    "retrieved_at": now,
+                })
+                kept += 1
+        print(f"  {lang}/interrogative (category): {kept} forms")
 
     out = data / "grammar.jsonl"
     with out.open("w", encoding="utf-8") as fh:

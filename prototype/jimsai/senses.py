@@ -106,6 +106,12 @@ class SenseIndex:
             if not v:
                 continue
             for e in EMOTIONS:
+                # A negative emotion tag counts only when the SAME concept's valence
+                # also reads negative (below the scale midpoint): two independent
+                # sourced signals must agree. EmoLex tags "need" with sadness at a
+                # neutral valence (0.55) — "the team needs two days" is not sad news.
+                if e in ("anger", "fear", "sadness", "disgust") and v.get("valence", 0.0) >= 0.5:
+                    continue
                 if e in v and v[e] > peak_emo.get(e, 0.0):
                     peak_emo[e] = v[e]
         if not valences and not peak_emo:
