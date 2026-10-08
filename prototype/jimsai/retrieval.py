@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import unicodedata
 import os
 import re
 
@@ -41,9 +42,27 @@ def cosine(left: list[float], right: list[float]) -> float:
     return dot / (lnorm * rnorm)
 
 
+def _similarity_on() -> bool:
+    return os.getenv("JIMS_SIMILARITY", "on").strip().lower() not in {"0", "off", "false", "no"}
+
+
+def _similarity():
+    from .similarity import get_similarity
+
+    return get_similarity()
+
+
+def fold_marks(text: str) -> str:
+    """Lowercase with combining marks removed — the CLL surface-key normalisation.
+    Real text marks accents/tones inconsistently ("Mọ̀gájì" / "mọ́gàjí", "ingenieur"
+    / "ingénieur"); every term comparison must see one form or accented words never
+    match (measured: native Yoruba reading comprehension found 0 sources)."""
+    return "".join(ch for ch in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(ch))
+
+
 def term_matches(left: str, right: str) -> bool:
-    left = left.lower()
-    right = right.lower()
+    left = fold_marks(left)
+    right = fold_marks(right)
     return left == right or left.startswith(f"{right}.") or right.startswith(f"{left}.")
 
 
@@ -129,13 +148,23 @@ class MultiIndexRetrievalEngine:
                 matched_terms.update(tag_matches)
                 score += 0.18
                 reasons.append("abstraction_tag_index")
-            raw_excerpt = self._content_excerpt(sig.raw_excerpt).lower()
-            phrase_matches = {phrase for phrase in query_phrases if phrase in raw_excerpt}
+            raw_excerpt = fold_marks(self._content_excerpt(sig.raw_excerpt))
+            phrase_matches = {phrase for phrase in query_phrases if fold_marks(phrase) in raw_excerpt}
             if phrase_matches:
                 matched_terms.update(term for phrase in phrase_matches for term in phrase.split())
                 score += min(0.5, 0.28 * len(phrase_matches))
                 reasons.append("phrase_index")
-            excerpt_matches = {term for term in query_terms if len(term) >= 3 and term in raw_excerpt}
+            excerpt_matches = {term for term in query_terms if len(term) >= 3 and fold_marks(term) in raw_excerpt}
+            # Paraphrase: a question word the document does not contain still counts
+            # when the document has a word LEARNED to be related to it (similarity.py,
+            # distributional vectors; JIMS_SIMILARITY=off disables).
+            if _similarity_on():
+                sim = _similarity()
+                if sim.loaded:
+                    excerpt_words = re.findall(r"\w+", raw_excerpt)
+                    for term in query_terms:
+                        if len(term) >= 4 and term not in excerpt_matches and sim.best(term, excerpt_words) > 0:
+                            excerpt_matches.add(term)
             if len(excerpt_matches) >= 2:
                 matched_terms.update(excerpt_matches)
                 score += min(0.28, 0.06 * len(excerpt_matches))

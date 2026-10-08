@@ -1032,11 +1032,27 @@ class ReasoningBridgeLayer:
         if not sentences:
             sentences = [cleaned]
         scored: list[tuple[int, int, str]] = []
-        for index, sentence in enumerate(sentences[:12]):
+        # Every sentence of the document is a candidate — a cap of 12 made answers in a
+        # longer document invisible (measured: native Yoruba stories run ~22 sentences).
+        for index, sentence in enumerate(sentences):
             lower = sentence.lower()
             if self._is_provenance_sentence(lower):
                 continue
-            score = sum(1 for term in query_terms if term and term in lower)
+            from .retrieval import fold_marks
+
+            folded = fold_marks(sentence)
+            exact = {term for term in query_terms if term and fold_marks(term) in folded}
+            score = len(exact)
+            # Learned relatedness credits paraphrase, weighted by similarity (< 1, so an
+            # exact word always counts more than a related one).
+            if os.getenv("JIMS_SIMILARITY", "on").strip().lower() not in {"0", "off", "false", "no"}:
+                from .similarity import get_similarity
+
+                sim = get_similarity()
+                if sim.loaded:
+                    words = re.findall(r"\w+", folded)
+                    score += sum(sim.best(term, words) for term in query_terms
+                                 if term and len(term) >= 4 and term not in exact)
             # Causal/dependency claim — boost if the sentence structure indicates
             # a causal relationship (predicate phrase, not a specific language word)
             if include_causal and self._is_causal_sentence(lower):
