@@ -163,3 +163,64 @@ def _join(tokens: list[str]) -> str:
             out += " "
         out += t
     return out
+
+
+def focus_general(claim: str, question: str) -> str | None:
+    """Direct answer for a question about ANY fact (not just self-facts): the part of
+    the best sentence the question does not already contain. "What are the points of
+    algebro-geometric objects?" vs "Prime ideals are the points of algebro-geometric
+    objects, …" -> "Prime ideals". The classic reading-comprehension cue, language-
+    independent: word overlap + the CLL's own notion of content (concept / name / digit).
+
+    Returns a short span (sub-span of the verified claim — never new words) or None
+    when there is no clear one (then the sentence alone is the answer, as before)."""
+    try:
+        from .cll_shadow import get_shadow
+
+        shadow = get_shadow()
+        if not getattr(shadow, "loaded", False) or not _is_question(question):
+            return None
+        toks = _TOK.findall(claim)
+        q_keys = {_key(t) for t in _TOK.findall(question) if t[:1].isalnum()}
+        common = getattr(shadow, "_common_words", set())
+
+        def content(t: str) -> bool:
+            if not t[:1].isalnum():
+                return False
+            if any(ch.isdigit() for ch in t):
+                return True
+            c, l = shadow.encode(t, mode="document")
+            return bool(c or l) and _key(t) not in common or (bool(l) and len(t) >= 3)
+
+        new = [t[:1].isalnum() and _key(t) not in q_keys for t in toks]
+        # Runs of NEW words (any word the question lacks — "Prime" in "Prime ideals"
+        # is common vocabulary but still part of the answer); one shared word may
+        # bridge two new parts ("integers OF quadratic number fields"). A run is
+        # scored by how much CONTENT it carries.
+        runs, i = [], 0
+        while i < len(toks):
+            if new[i]:
+                j, last_new = i, i
+                while j + 1 < len(toks) and toks[j + 1][:1].isalnum():
+                    if new[j + 1]:
+                        last_new = j + 1
+                    elif j + 2 < len(toks) and new[j + 2] and toks[j + 2][:1].isalnum():
+                        pass  # bridge a single shared word
+                    else:
+                        break
+                    j += 1
+                runs.append((i, last_new))
+                i = last_new + 1
+            else:
+                i += 1
+        if not runs:
+            return None
+        scored = [(sum(content(t) for t in toks[a:b + 1]), a, b) for a, b in runs]
+        score, a, b = max(scored, key=lambda x: (x[0], -(x[2] - x[1])))
+        span = toks[a:b + 1]
+        if score == 0 or len(span) > 12 or len(span) >= len([t for t in toks if t[:1].isalnum()]) - 1:
+            return None
+        text = _join(span).strip(" ,;:")
+        return text[:1].upper() + text[1:] if text else None
+    except Exception:
+        return None

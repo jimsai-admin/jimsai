@@ -158,12 +158,32 @@ class ConstrainedSemanticSynthesisEngine:
             from .surface_realizer import flip_person, realize_in_language
             shadow = get_shadow()
             question = (getattr(obj, "raw_query", "") or "").strip()
+            single_fact = (
+                len(steps) == 1 and bool(question)
+                and steps[0].relation not in {"CALCULATION_TRACE", "TEACH_ACK"}
+                and not steps[0].claim.startswith("Verified ")
+            )
+            if single_fact:
+                try:
+                    from .response_format import detect_format
+
+                    single_fact = not detect_format(question)  # formats keep their own shape
+                except Exception:
+                    pass
             realized = []
             for s in steps:
                 # Answer the question asked: a multi-fact self-claim is narrowed to the
                 # clause the question is about ("Where do I work?" -> "At Kovrinth Labs
                 # as a data engineer."). A sub-span of the verified claim — no new words.
                 focused = focus_answer(s.claim, question, lang) if question else s.claim
+                if single_fact and focused == s.claim:
+                    # A question about any fact gets a DIRECT answer first, then the
+                    # verified sentence it comes from as the evidence.
+                    from .answer_focus import focus_general
+
+                    direct = focus_general(s.claim, question)
+                    if direct:
+                        focused = f"{direct}.\n\n{s.claim}"
                 # The person-flip is a TRUSTED deixis transform (it only swaps a
                 # 1st-person function word for a 2nd-person one and preserves the
                 # entity), so it is not subject to the fidelity guard — guarding it

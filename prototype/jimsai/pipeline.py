@@ -2410,7 +2410,11 @@ class JimsAIPipeline:
         # messages people send that did end in "?" (question_openers — real-time, per
         # language, covers Pidgin/Yoruba as users write them). No word list in code.
         try:
-            if g is not None and "interrogative" in (g.closed_roles(lang, toks[0]) | g.closed_roles_any(toks[0])):
+            # The question word may follow a discourse marker or adverb ("strictly
+            # speaking WHO was …", "ok so WHAT …"): check the opening few words.
+            if g is not None and any(
+                "interrogative" in (g.closed_roles(lang, t) | g.closed_roles_any(t)) for t in toks[:3]
+            ):
                 return False
         except Exception:
             pass

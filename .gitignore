@@ -64,3 +64,4 @@ experiments/ele/results/
 # M-DB experiment corpora + count stores (large, rebuilt by scripts)
 experiments/dbmodel/data/
 experiments/dbmodel/results/
+benchmarks/data/
