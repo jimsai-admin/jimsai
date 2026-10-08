@@ -70,11 +70,12 @@ def kmeans(x: np.ndarray, k: int, iters: int = 15, seed: int = 0) -> np.ndarray:
 
 
 class AssemblyModel:
-    def __init__(self, vectors_stem: str, k: int):
+    def __init__(self, vectors_stem: str, k: int, order: int = 3):
         meta = json.loads((DATA / f"{vectors_stem}.json").read_text(encoding="utf-8"))
         vecs = np.load(DATA / f"{vectors_stem}.npy").astype(np.float32)
         assign = kmeans(vecs, k)
         self.k = k
+        self.order = order  # assembly n-gram order: order-1 previous assemblies of context
         self.RARE = k  # words the vectors never saw share one assembly
         self.of = {w: int(a) for w, a in zip(meta["vocab"], assign)}
         self.members: dict[int, set[str]] = defaultdict(set)
@@ -93,11 +94,12 @@ class AssemblyModel:
     def train(self, sentences) -> int:
         n = 0
         for s in sentences:
-            toks = [BOS, BOS] + tokenize(s) + [EOS]
+            pad = self.order - 1
+            toks = [BOS] * pad + tokenize(s) + [EOS]
             ids = [self.a(t) for t in toks]
-            for i in range(2, len(toks)):
+            for i in range(pad, len(toks)):
                 c = ids[i]
-                for order in range(3):  # unigram, bigram, trigram assembly contexts
+                for order in range(self.order):  # 0 .. order-1 previous assemblies
                     self.ctx[tuple(ids[i - order:i])][c] += 1
                 self.word[toks[i]] += 1
                 self.total[c] += 1
@@ -107,7 +109,7 @@ class AssemblyModel:
 
     def _p_assembly(self, hist_ids: tuple, c: int) -> float:
         p = 1.0 / (self.k + 3)
-        for order in range(3):
+        for order in range(self.order):
             row = self.ctx.get(tuple(hist_ids[len(hist_ids) - order:]) if order else ())
             if not row:
                 continue
@@ -117,7 +119,7 @@ class AssemblyModel:
 
     def prob(self, hist: tuple, tok: str) -> float:
         c = self.a(tok)
-        hist_ids = tuple(self.a(t) for t in hist[-2:])
+        hist_ids = tuple(self.a(t) for t in hist[-(self.order - 1):])
         size = len(self.members[c]) if c >= 0 and c != self.RARE else self.vocab_size
         p_word_in = (self.word[tok] + 0.5) / (self.total[c] + 0.5 * max(size, 1))
         return self._p_assembly(hist_ids, c) * min(p_word_in, 1.0)
@@ -135,12 +137,15 @@ class AssemblyModel:
         db.close()
 
 
+HIST = 8  # history kept during scoring (each model reads the part it needs)
+
+
 def sentence_logprob(prob, text: str) -> float:
-    hist = (BOS,) * (ORDER - 1)
+    hist = (BOS,) * HIST
     s = 0.0
     for tok in tokenize(text) + [EOS]:
         s += math.log(max(prob(hist, tok), 1e-12))
-        hist = (hist + (tok,))[-(ORDER - 1):]
+        hist = (hist + (tok,))[-HIST:]
     return s
 
 
@@ -150,10 +155,10 @@ def evaluate(store: LanguageStore, model: AssemblyModel, held: list[str], seen_t
     def token_probs(sentences):
         out = []
         for s in sentences:
-            hist = (BOS,) * (ORDER - 1)
+            hist = (BOS,) * HIST
             for tok in tokenize(s) + [EOS]:
                 out.append((store.prob(hist[-(ORDER - 1):], tok), model.prob(hist, tok), (hist[-2], hist[-1], tok) in seen_trigrams))
-                hist = (hist + (tok,))[-(ORDER - 1):]
+                hist = (hist + (tok,))[-HIST:]
         return out
 
     dev_p = token_probs(dev)
@@ -187,6 +192,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--k", type=int, default=512)
     ap.add_argument("--blimp-per-phenomenon", type=int, default=150)
+    ap.add_argument("--order", type=int, default=3, help="assembly n-gram order (3 = 2 previous assemblies)")
+    ap.add_argument("--scales", default="en_1M,en_4M,en_16M")
     args = ap.parse_args()
     train, held = run_mdb.load("en")
     blimp = []
@@ -195,10 +202,10 @@ def main() -> int:
         blimp += [(r["sentence_good"], r["sentence_bad"]) for r in rows]
     print(f"held-out {len(held)} sentences | BLiMP {len(blimp)} pairs | assemblies k={args.k}", flush=True)
     results = {}
-    for budget, store_name, vec in SCALES:
+    for budget, store_name, vec in [sc for sc in SCALES if sc[1] in args.scales.split(",")]:
         t0 = time.perf_counter()
         store = LanguageStore(DATA / f"store_{store_name}.sqlite")
-        model = AssemblyModel(vec, args.k)
+        model = AssemblyModel(vec, args.k, args.order)
 
         def take():
             used = 0
@@ -214,7 +221,8 @@ def main() -> int:
             toks = [BOS, BOS] + tokenize(s) + [EOS]
             seen_trigrams.update(zip(toks, toks[1:], toks[2:]))
         n = model.train(sents)
-        model.save_rows(DATA / f"assemblies_{store_name}.sqlite")
+        if args.order == 3:
+            model.save_rows(DATA / f"assemblies_{store_name}.sqlite")
         r = evaluate(store, model, held, seen_trigrams, blimp)
         r.update({"train_tokens": n, "secs": round(time.perf_counter() - t0)})
         results[store_name] = r
@@ -224,7 +232,7 @@ def main() -> int:
             if probe is not None:
                 sample = sorted(model.members[probe], key=lambda w: -model.word[w])[:12]
                 print(f"    assembly with 'cat': {sample}", flush=True)
-    out = HERE / "results" / f"assemblies_k{args.k}.json"
+    out = HERE / "results" / f"assemblies_k{args.k}_o{args.order}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")
     return 0
