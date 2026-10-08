@@ -9,7 +9,11 @@ next word when the data supports it, e.g. "how many"), the features of the gold 
   len_med  median answer length in words
 Any language's QA data teaches its own question words the same way.
 
-Source: SQuAD v2 train (Rajpurkar et al., CC-BY-SA-4.0), 130k questions (87k answerable).
+Sources: SQuAD v2 train (Rajpurkar et al., CC-BY-SA-4.0), 130k questions (87k answerable);
+plus any extra (question, answer) CSV given with --extra (e.g. NaijaRC Yoruba train:
+the correct option text is the answer). Openers are also LEARNED from the data itself —
+the first word(s) that recur at the start of real questions — so a language whose
+question words Wiktionary does not document ("Kí ni …") still gets its own types.
 Output: experiments/concept_model/data/answer_types.json (+ provenance). Publish to R2 with
 the other CLL artifacts.
 
@@ -29,11 +33,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "experiments" / "concept_model" / "data"
 URL = "https://huggingface.co/datasets/rajpurkar/squad_v2/resolve/main/squad_v2/train-00000-of-00001.parquet"
-MIN_SPECIFIC = 200  # an opener+next-word key is kept only with this much evidence
+MIN_SPECIFIC = 200  # an opener+next-word key is kept only with this much evidence...
+MIN_SMALL_LANG = 5  # ...or this much, so a low-resource language's few examples still count
 
 
-def main() -> int:
+def _pairs_from_extra(path: Path):
+    """(question, answer) from a CSV: NaijaRC-style (options_A..D + Answer letter) or
+    plain (question, answer) columns."""
+    import csv
+
+    for row in csv.DictReader(path.open(encoding="utf-8")):
+        if "Answer" in row and f"options_{row['Answer'].strip()}" in row:
+            yield row["question"], row[f"options_{row['Answer'].strip()}"]
+        elif "answer" in row:
+            yield row["question"], row["answer"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
     import pyarrow.parquet as pq
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--extra", action="append", default=[], help="CSV of (question, answer) pairs")
+    args = ap.parse_args(argv)
 
     raw = DATA / "squad_v2_train.parquet"
     if not raw.exists():
@@ -47,25 +70,35 @@ def main() -> int:
     }
     feats: dict[str, list[tuple[int, int, int]]] = defaultdict(list)
     n = 0
-    for row in pq.read_table(raw, columns=["question", "answers"]).to_pylist():
-        answers = row["answers"]["text"]
-        if not answers:
+    def pairs():
+        for row in pq.read_table(raw, columns=["question", "answers"]).to_pylist():
+            if row["answers"]["text"]:
+                yield row["question"], row["answers"]["text"][0]
+        for extra in args.extra:
+            yield from _pairs_from_extra(Path(extra))
+
+    for question, answer in pairs():
+        words = re.findall(r"[\w']+", question.lower())
+        if not words:
             continue
-        words = re.findall(r"[\w']+", row["question"].lower())
-        idx = next((i for i, w in enumerate(words[:3]) if w in interrogatives), None)
-        if idx is None:
-            continue
-        a = answers[0].strip()
+        a = answer.strip()
         f = (int(any(c.isdigit() for c in a)), int(a[:1].isupper()), len(a.split()))
-        feats[words[idx]].append(f)
-        if idx + 1 < len(words):
-            feats[f"{words[idx]} {words[idx + 1]}"].append(f)
+        keys = {words[0]}  # learned opener: whatever word starts real questions
+        if len(words) > 1:
+            keys.add(f"{words[0]} {words[1]}")
+        idx = next((i for i, w in enumerate(words[:3]) if w in interrogatives), None)
+        if idx is not None:  # sourced interrogative after a discourse marker
+            keys.add(words[idx])
+            if idx + 1 < len(words):
+                keys.add(f"{words[idx]} {words[idx + 1]}")
+        for k in keys:
+            feats[k].append(f)
         n += 1
     table = {}
     for key, fs in feats.items():
-        if " " in key and len(fs) < MIN_SPECIFIC:
+        if " " in key and len(fs) < MIN_SPECIFIC and len(fs) < MIN_SMALL_LANG:
             continue
-        if len(fs) < 50:
+        if len(fs) < MIN_SMALL_LANG:
             continue
         table[key] = {
             "n": len(fs),
@@ -84,4 +117,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main())  # argv from sys.argv

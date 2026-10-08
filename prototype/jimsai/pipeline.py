@@ -6,6 +6,7 @@ import os
 import re
 import asyncio
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -385,6 +386,11 @@ class JimsAIPipeline:
         # by trace_id, so run_stream() can stream the bounded render separately
         # without paying for the render twice.
         self._reset_request_cache()
+        # One Unicode form for everything downstream: decomposed input ("Ṣubúọlá" typed
+        # as base letters + combining marks) never matched the precomposed form of the
+        # same word (measured: native Yoruba reading comprehension). NFC, any language.
+        if request.query and unicodedata.normalize("NFC", request.query) != request.query:
+            request = request.model_copy(update={"query": unicodedata.normalize("NFC", request.query)})
 
         # Safety gate â€” check before any processing
         safety_refusal = self._safety_check(request.query)
@@ -2001,6 +2007,8 @@ class JimsAIPipeline:
         return any(re.search(rf"(?<!\w){re.escape(term)}(?!\w)", haystack) for term in review_terms)
 
     async def ingest_training(self, request: TrainingIngestRequest) -> TrainingIngestResponse:
+        if request.content and unicodedata.normalize("NFC", request.content) != request.content:
+            request = request.model_copy(update={"content": unicodedata.normalize("NFC", request.content)})
         tracer = ExecutionTracer()
         intent_type = request.domain_hint or "training_ingestion"
         signature = await self.encoder.encode(

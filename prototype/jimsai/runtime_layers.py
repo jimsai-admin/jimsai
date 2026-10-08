@@ -870,6 +870,10 @@ class ReasoningBridgeLayer:
         def _key_in(key: str, sentence_lower: str, sentence_skeletons: set) -> bool:
             return key in sentence_lower or (len(key) >= 4 and _skeleton(key) in sentence_skeletons)
 
+        def _fold_marks(text: str) -> str:
+            import unicodedata as _ud
+            return "".join(ch for ch in _ud.normalize("NFD", text) if not _ud.combining(ch))
+
         def _entity_scoped(sentence_lower: str, also: set[str] = frozenset()) -> bool:
             """Exact containment, or letter-anchor (skeleton) equality with a
             sentence token — the same first/last/interior-set principle as the
@@ -929,7 +933,10 @@ class ReasoningBridgeLayer:
                         str(e).lower()
                         for e in (getattr(result.signature, "metadata", {}) or {}).get("about_entities", [])
                     }
-                    if not _entity_scoped(sentence.lower(), also=coref & entity_keys):
+                    # Entity keys are mark-stripped (CLL surface keys), so compare them with
+                    # the mark-stripped sentence: "Mọ̀gájì" and "mọ́gàjí" are one name, and
+                    # any accented entity (é, ọ́) failed the check against the raw text.
+                    if not _entity_scoped(_fold_marks(sentence.lower()), also=coref & entity_keys):
                         continue
                     anchored = True
                 elif query_concepts:

@@ -65,3 +65,7 @@ experiments/ele/results/
 experiments/dbmodel/data/
 experiments/dbmodel/results/
 benchmarks/data/
+
+# Reading-comprehension eval data (NaijaRC is CC-BY-NC: research eval only, never shipped)
+experiments/qa/data/
+experiments/qa/results/
