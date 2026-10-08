@@ -158,10 +158,12 @@ class ConstrainedSemanticSynthesisEngine:
             from .surface_realizer import flip_person, realize_in_language
             shadow = get_shadow()
             question = (getattr(obj, "raw_query", "") or "").strip()
+            # The direct answer comes from the TOP-ranked claim (whether or not other
+            # supporting claims follow); math, teach acks and formats keep their shape.
             single_fact = (
-                len(steps) == 1 and bool(question)
+                bool(steps) and bool(question)
                 and steps[0].relation not in {"CALCULATION_TRACE", "TEACH_ACK"}
-                and not steps[0].claim.startswith("Verified ")
+                and not any(s.claim.startswith("Verified ") for s in steps)
             )
             if single_fact:
                 try:
@@ -176,7 +178,7 @@ class ConstrainedSemanticSynthesisEngine:
                 # clause the question is about ("Where do I work?" -> "At Kovrinth Labs
                 # as a data engineer."). A sub-span of the verified claim — no new words.
                 focused = focus_answer(s.claim, question, lang) if question else s.claim
-                if single_fact and focused == s.claim:
+                if single_fact and s is steps[0] and focused == s.claim:
                     # A question about any fact gets a DIRECT answer first, then the
                     # verified sentence it comes from as the evidence.
                     from .answer_focus import focus_general

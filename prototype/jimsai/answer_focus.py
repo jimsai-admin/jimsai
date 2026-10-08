@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import re
 
-_TOK = re.compile(r"[\w'’]+|[^\w\s]")
+# Numbers with separators stay whole ("300,000", "2.7%", "1,500.25"); hyphenated words
+# stay whole ("oxygen-18", "algebro-geometric"); otherwise words or single marks.
+_TOK = re.compile(r"\d+(?:[.,]\d+)+%?|\d+%|[\w'’]+(?:-[\w'’]+)*|[^\w\s]")
 _QMARKS = ("?", "？", "؟")
 
 
@@ -165,6 +167,39 @@ def _join(tokens: list[str]) -> str:
     return out
 
 
+_answer_types: dict | None = None
+
+
+def _expected_type(question: str) -> dict | None:
+    """Answer-type prior for the question's opener, LEARNED from real QA data
+    (experiments/qa/learn_answer_types.py -> answer_types.json): e.g. "what year" ->
+    digit 1.00, "who was" -> capitalised 0.91. None when no learned opener applies."""
+    global _answer_types
+    if _answer_types is None:
+        _answer_types = {}
+        try:
+            import json
+            import os
+            from pathlib import Path
+
+            from .cloud_artifact import artifact_path
+
+            repo = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data" / "answer_types.json"
+            path = artifact_path(f"{os.getenv('JIMS_LEXICON_R2_PREFIX', 'concept-model')}/answer_types.json",
+                                 local_fallback=repo)
+            if path and path.exists():
+                _answer_types = json.loads(path.read_text(encoding="utf-8")).get("openers", {})
+        except Exception:
+            _answer_types = {}
+    words = re.findall(r"[\w']+", (question or "").lower())
+    for i, w in enumerate(words[:3]):
+        if i + 1 < len(words) and f"{w} {words[i + 1]}" in _answer_types:
+            return _answer_types[f"{w} {words[i + 1]}"]
+        if w in _answer_types:
+            return _answer_types[w]
+    return None
+
+
 def focus_general(claim: str, question: str) -> str | None:
     """Direct answer for a question about ANY fact (not just self-facts): the part of
     the best sentence the question does not already contain. "What are the points of
@@ -215,8 +250,32 @@ def focus_general(claim: str, question: str) -> str | None:
                 i += 1
         if not runs:
             return None
-        scored = [(sum(content(t) for t in toks[a:b + 1]), a, b) for a, b in runs]
-        score, a, b = max(scored, key=lambda x: (x[0], -(x[2] - x[1])))
+        expect = _expected_type(question)
+
+        def fit(a: int, b: int) -> float:
+            """Likelihood of the run under the learned answer type for this opener."""
+            if not expect:
+                return 1.0
+            words = [t for t in toks[a:b + 1] if t[:1].isalnum()]
+            has_digit = any(any(ch.isdigit() for ch in t) for t in words)
+            starts_cap = bool(words) and words[0][:1].isupper()
+            p = expect["p_digit"] if has_digit else 1 - expect["p_digit"]
+            p *= expect["p_cap"] if starts_cap else 1 - expect["p_cap"]
+            med = float(expect.get("len_med") or 2)
+            return p / (1.0 + abs(len(words) - med) / (med + 1.0))
+
+        shared_content = [
+            (not new[k]) and toks[k][:1].isalnum() and _key(toks[k]) not in common for k in range(len(toks))
+        ]
+
+        def near(a: int, b: int, window: int = 4) -> int:
+            """Question CONTENT words right beside the run — the answer sits next to
+            what the question asks about ("PRIME IDEALS [are the points of …]")."""
+            return sum(shared_content[k] for k in range(max(0, a - window), min(len(toks), b + 1 + window))
+                       if not a <= k <= b)
+
+        scored = [(sum(content(t) for t in toks[a:b + 1]), fit(a, b) * (1 + near(a, b)), a, b) for a, b in runs]
+        score, _, a, b = max(scored, key=lambda x: (x[1] if x[0] else -1.0, x[0], -(x[3] - x[2])))
         span = toks[a:b + 1]
         if score == 0 or len(span) > 12 or len(span) >= len([t for t in toks if t[:1].isalnum()]) - 1:
             return None
