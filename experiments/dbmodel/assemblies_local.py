@@ -45,11 +45,13 @@ def xlogx(n: float) -> float:
 class ExchangeClustering:
     """Word assemblies learned by local likelihood-improving moves."""
 
-    def __init__(self, sentences, k: int, vocab_cap: int = 30000):
+    def __init__(self, sentences, k: int, vocab_cap: int = 30000, sequences=None):
+        """`sentences` (text) or `sequences` (already-unit lists, e.g. level-1 assembly
+        ids for a hierarchy level) — the same local learning at any level."""
         words = Counter()
         bigrams = Counter()
-        for s in sentences:
-            toks = [BOS] + tokenize(s) + [EOS]
+        seqs = sequences if sequences is not None else ([BOS] + tokenize(s) + [EOS] for s in sentences)
+        for toks in seqs:
             words.update(toks)
             bigrams.update(zip(toks, toks[1:]))
         self.vocab = [w for w, _ in words.most_common(vocab_cap)]
