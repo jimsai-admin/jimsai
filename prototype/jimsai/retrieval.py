@@ -43,7 +43,9 @@ def cosine(left: list[float], right: list[float]) -> float:
 
 
 def _similarity_on() -> bool:
-    return os.getenv("JIMS_SIMILARITY", "on").strip().lower() not in {"0", "off", "false", "no"}
+    # Default OFF: measured on SQuAD v2 with vectors learned from 1.6M-21M tokens, it
+    # did not help (77.8% lenient without vs 76.9% with). Kept for re-testing.
+    return os.getenv("JIMS_SIMILARITY", "off").strip().lower() not in {"0", "off", "false", "no"}
 
 
 def _similarity():

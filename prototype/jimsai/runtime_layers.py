@@ -846,6 +846,18 @@ class ReasoningBridgeLayer:
             str(entity).lower() for entity in ir.scope_constraints.get("entities", [])
             if len(str(entity)) >= 2
         } | entity_literals
+        # Learned ordinary vocabulary is never a required entity: "amounts", "acquire",
+        # "climatic" are words people write lowercase, not names (measured: 25 of 26
+        # SQuAD gaps were ordinary words demanded as entities).
+        soft_keys: set[str] = set()
+        if (shadow is not None and getattr(shadow, "_ordinary", None)
+                and os.getenv("JIMS_ORDINARY_GATE", "on").lower() not in {"0", "off", "false", "no"}):
+            # Ordinary words ("amounts", "trustees") become SOFT anchors: a sentence that
+            # carries one is anchored, but one that does not is not rejected for it.
+            # Measured (SQuAD v2): as hard requirements they caused 25 of 26 gaps; dropped
+            # entirely they cost 16 answers they had been correctly anchoring.
+            soft_keys = {k for k in entity_keys if shadow.is_ordinary(k)}
+            entity_keys = entity_keys - soft_keys
         if not (shadow and shadow.loaded):
             entity_keys |= {
                 token.lower().strip(".,:;!?") for token in ir.tokens
@@ -866,6 +878,7 @@ class ReasoningBridgeLayer:
         # sides share ("replacing") counted as an entity (measured: P2 leak, prod).
         # Lowercase name evidence keeps any-match, so messy lowercase recall is unchanged.
         required_keys = {key for key in entity_keys if key in _mid_caps}
+
 
         def _key_in(key: str, sentence_lower: str, sentence_skeletons: set) -> bool:
             return key in sentence_lower or (len(key) >= 4 and _skeleton(key) in sentence_skeletons)
@@ -893,7 +906,9 @@ class ReasoningBridgeLayer:
         # concept anchoring. Such a question wants ONE precise answer, and a fact
         # DILUTED by concepts it did not ask about ("my brother's name" for "my name")
         # is a worse match — both handled below (single best claim + specificity).
-        concept_only_query = not entity_keys and bool(query_concepts)
+        # Soft anchors (ordinary words the question names) mean it asks about something
+        # specific — not a self-attribute question, so no specificity penalty / single claim.
+        concept_only_query = not (entity_keys or soft_keys) and bool(query_concepts)
         for result_index, result in enumerate(retrieved):
             raw = result.signature.raw_excerpt
             excerpt = (raw or "").strip()
@@ -938,6 +953,8 @@ class ReasoningBridgeLayer:
                     # any accented entity (é, ọ́) failed the check against the raw text.
                     if not _entity_scoped(_fold_marks(sentence.lower()), also=coref & entity_keys):
                         continue
+                    anchored = True
+                elif soft_keys and any(k in _fold_marks(sentence.lower()) for k in soft_keys):
                     anchored = True
                 elif query_concepts:
                     # Self-attribute question: the query names NO entity (e.g. "what
@@ -1045,7 +1062,7 @@ class ReasoningBridgeLayer:
             score = len(exact)
             # Learned relatedness credits paraphrase, weighted by similarity (< 1, so an
             # exact word always counts more than a related one).
-            if os.getenv("JIMS_SIMILARITY", "on").strip().lower() not in {"0", "off", "false", "no"}:
+            if os.getenv("JIMS_SIMILARITY", "off").strip().lower() not in {"0", "off", "false", "no"}:  # default off: measured no gain
                 from .similarity import get_similarity
 
                 sim = get_similarity()

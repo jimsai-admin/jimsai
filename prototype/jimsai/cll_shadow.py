@@ -144,6 +144,20 @@ class ConceptShadowIndex:
                 f"{prefix}/common_words.jsonl",
                 local_fallback=repo_data / "common_words.jsonl",
             ) or (repo_data / "common_words.jsonl")
+        # Ordinary words LEARNED from casing (not names) — used only by the entity gate
+        # (is_ordinary), never to drop a word's literal/ranking role.
+        self._ordinary: set[str] = set(snapshot.get("ordinary_keys", [])) if snapshot is not None else set()
+        if snapshot is None:
+            learned_path = (path.parent / "learned_common.jsonl") if explicit else (repo_data / "learned_common.jsonl")
+            if learned_path.exists():
+                with learned_path.open(encoding="utf-8") as fh:
+                    for line in fh:
+                        try:
+                            k = surface_key(json.loads(line)["surface"])
+                        except Exception:
+                            continue
+                        if k:
+                            self._ordinary.add(k)
         if common_path is not None and common_path.exists():
             with common_path.open(encoding="utf-8") as fh:
                 for line in fh:
@@ -386,6 +400,12 @@ class ConceptShadowIndex:
         return concepts, literals
 
     # ── shadow observation / concept retrieval ──
+
+    def is_ordinary(self, surface: str) -> bool:
+        """True when people write this word lowercase mid-sentence (learned from
+        corpora): ordinary vocabulary, never a name — whatever the lexicon lacks."""
+        s = surface.lower()
+        return surface_key(s[2:] if s.startswith("l:") else s) in self._ordinary
 
     def is_name_evidence(self, surface: str) -> bool:
         """True if the corpus has ever seen `surface` as a NAME (capitalized

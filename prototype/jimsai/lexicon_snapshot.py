@@ -33,7 +33,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-SNAPSHOT_FORMAT = 2  # 2: + original surface forms per single-word key
+SNAPSHOT_FORMAT = 3  # 2: + surface forms per single-word key; 3: + learned ordinary_keys
 
 _lock = threading.Lock()
 _snapshot: dict[str, Any] | None = None
@@ -64,14 +64,17 @@ def _fingerprint() -> str | None:
     prefix = _prefix()
     lex_tag = remote_etag(f"{prefix}/lexicon.jsonl")
     common_tag = remote_etag(f"{prefix}/common_words.jsonl")
+    learned_tag = remote_etag(f"{prefix}/learned_common.jsonl")
     if lex_tag:
-        basis = f"r2:{lex_tag}:{common_tag or '-'}"
+        basis = f"r2:{lex_tag}:{common_tag or '-'}:{learned_tag or '-'}"
     else:
         lex = _repo_data() / "lexicon.jsonl"
         if not lex.exists():
             return None
         common = _repo_data() / "common_words.jsonl"
-        basis = f"local:{_file_digest(lex)}:{_file_digest(common) if common.exists() else '-'}"
+        learned = _repo_data() / "learned_common.jsonl"
+        basis = (f"local:{_file_digest(lex)}:{_file_digest(common) if common.exists() else '-'}"
+                 f":{_file_digest(learned) if learned.exists() else '-'}")
     return hashlib.blake2b(f"{SNAPSHOT_FORMAT}|{basis}".encode(), digest_size=10).hexdigest()
 
 
@@ -79,7 +82,7 @@ def _snapshot_key(fp: str) -> str:
     return f"{_prefix()}/compiled/lexicon-snapshot-{fp}.json.gz"
 
 
-def compile_snapshot(lexicon_path: Path, common_path: Path | None) -> dict[str, Any]:
+def compile_snapshot(lexicon_path: Path, common_path: Path | None, learned_path: Path | None = None) -> dict[str, Any]:
     """One pass over the sources, producing exactly the tables both consumers
     built before (same key functions, same first-seen ordering)."""
     from .cll_shadow import surface_key
@@ -129,11 +132,28 @@ def compile_snapshot(lexicon_path: Path, common_path: Path | None) -> dict[str, 
                 if lang and rkey and " " not in rkey:
                     langs.setdefault(rkey, set()).add(lang)
 
+    # Ordinary vocabulary LEARNED from how words are written (learn_common_from_casing.py):
+    # answers "is this word a NAME?" for the entity gate only. Kept separate from
+    # common_keys on purpose — rare-but-ordinary words ("trustees", "chairman") still
+    # matter as distinctive RANKING signals (measured: folding them into common_keys
+    # lost 16 SQuAD answers for 4 gained). It does not vote on language either.
+    ordinary_keys: set[str] = set()
+    if learned_path is not None and learned_path.exists():
+        with learned_path.open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    k = surface_key(json.loads(line)["surface"])
+                except Exception:
+                    k = ""
+                if k:
+                    ordinary_keys.add(k)
+
     return {
         "format": SNAPSHOT_FORMAT,
         "surfaces": surfaces,
         "forms": forms,
         "common_keys": sorted(common_keys),
+        "ordinary_keys": sorted(ordinary_keys),
         "by_concept": by_concept,
         "langs_of_surface": {k: sorted(v) for k, v in langs.items()},
     }
@@ -169,7 +189,8 @@ def build_and_cache(publish: bool | None = None) -> tuple[dict[str, Any] | None,
     if lex is None or not lex.exists():
         return None, None, None
     common = artifact_path(f"{prefix}/common_words.jsonl", local_fallback=data_dir / "common_words.jsonl")
-    data = compile_snapshot(lex, common)
+    learned = artifact_path(f"{prefix}/learned_common.jsonl", local_fallback=data_dir / "learned_common.jsonl")
+    data = compile_snapshot(lex, common, learned)
     key = _snapshot_key(fp)
     local = cache_dir() / key.replace("/", "__")
     _write(local, data)
