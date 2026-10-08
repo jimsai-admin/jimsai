@@ -126,6 +126,8 @@ Each stage: **Research** (established findings) · **JimsAI has** · **Gap** · 
 - **Learned similarity (PPMI+SVD, 1.6M–21M tokens): flat to slightly negative on SQuAD.** Default off. The blocker was the entity gate, not paraphrase. *(Stage 2)*
 - **Content-word anchoring:** no effect, removed. *(Stage 6)*
 - **Unicode NFC + accent folding** were the main Yoruba blockers (2.6→11.5%). *(Stage 0)*
+- **BLiMP, count-only M-DB (2026-10-08):** 53.1% / 54.0% / 55.7% at 1M / 4M / 16M tokens (chance 50%; published 5-gram on ~3B words 61.2%). Pure counts at child-scale data barely know grammar. *(Stage 1)*
+- **Assembly network v0 (shared word assemblies as rows, `experiments/dbmodel/assemblies.py`, k=512):** held-out perplexity −10.3% / −13.1% / −14.0% vs counts at 1M / 4M / 16M; on contexts never seen in training −20.4% / −29.3% / −35.2%. The gain GROWS with data and the per-4x slope steepens (x0.741/x0.723 vs x0.764/x0.731) — shared representation, the core LLM ingredient, works in inspectable row form. BLiMP unchanged (56.1→56.1 at 16M): 2-word assembly context cannot capture long-range structure. Next: longer assembly context; online local (Hebbian) learning of assemblies; hierarchy. *(Stages 1–3)*
 
 ---
 
