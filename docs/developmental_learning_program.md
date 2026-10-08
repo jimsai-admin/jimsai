@@ -1,0 +1,143 @@
+# JimsAI Developmental Learning Program
+
+Status: living research plan — started 2026-10-08. Companion to `docs/ele_cll_grounding_review.md` (milestone ledger) and `docs/jimsai_llm_free_architecture.md`.
+
+**Decision recorded (2026-10-08):** JimsAI stays a pure, LLM-free system, pursued as a long research program with an honest narrow product (a trustworthy, editable, multilingual memory assistant) shipping along the way.
+
+**Why a developmental frame.** Humans do not learn everything at once. They start with a few innate priors, learn statistics of their input, map words, build constructions, learn whom to trust, consolidate memories, read, reason, and eventually do research — each stage building on the last, with evidence and correction throughout. Decades of developmental and cognitive research describe *how* each stage works and how much input it takes. This program uses that research as the blueprint: each stage names the established findings, what JimsAI already has, what is missing, a falsifiable test with a kill criterion, and the hard constraints that bind it.
+
+---
+
+## 0. Rules of the program (non-negotiable)
+
+1. **Freeze code, grow by data.** Code changes only for genuine bugs or a genuinely missing general mechanism. Capability improves by adding data (corpora, QA pairs, corrections) with code frozen. *(User directive 2026-10-08.)*
+2. **Every claim is a learning curve.** Frozen code, data in stages, a fixed held-out set. The curve must rise; a flat curve is a recorded negative result, not something to patch around.
+3. **Real, messy, unseen, multilingual data.** Held-out sets nobody on the project wrote (SQuAD v2, NaijaRC Yoruba, BLiMP, …) in at least two languages, one of them low-resource. Templated harnesses (`genuine_eval.py`) guard regressions; they do not prove capability.
+4. **Developmentally fair baselines.** Compare at human-scale input (≤100M words, the BabyLM budget) and against published equal-resource baselines (n-gram, small neural) — not against frontier LLMs trained on trillions of tokens.
+5. **Learn and unlearn with evidence.** Every learned item keeps provenance; any of it can be inspected, corrected, or removed exactly. Base + workspace + user layers.
+6. **Fail-safe.** Unknown ⇒ honest gap, never fabrication. A stage that raises capability but opens a fabrication path does not ship.
+7. **No hand-written vocabulary or per-language rules.** Sourced data (Wiktionary, Wikidata, corpora) and learned statistics only.
+8. **Record negative results** in this file so they are not re-tried blindly.
+
+---
+
+## 1. The stages
+
+Each stage: **Research** (established findings) · **JimsAI has** · **Gap** · **Test & kill criterion** · **Hard constraints**.
+
+### Stage 0 — Innate priors ("core knowledge")
+
+- **Research.** Infants start with a few core systems — objects, agents, number (approximate magnitude), space/geometry (Spelke & Kinzler, 2007). Exact counting and arithmetic come later, scaffolded by language (Carey, 2009). Everything else is learned.
+- **JimsAI has.** The *base* layer: Unicode/orthography handling (NFC, mark folding), symbolic math/physics solver (`math_extract.py`, sympy), physical-consistency checks (M12, `experiments/media`), concept IDs from Wikidata (CLL), sourced grammatical paradigms (`grammar.jsonl`).
+- **Gap.** Exact math exists without the earlier layer — mapping quantities in prose to the solver (the "car accelerates from 0 to 20 m/s" word problem still fails).
+- **Test.** Word-problem set with locally computed ground truth (generated + real, e.g. GSM8K-style items), ≥2 languages. Kill: if parsing quantities from prose needs per-domain rules, re-scope.
+- **Constraints.** Priors must be *few and universal* (the base is shared by every tenant); domain knowledge belongs in later, learned stages.
+
+### Stage 1 — Statistical learning of the input (infancy, 0–12 months)
+
+- **Research.** 8-month-olds segment words from a continuous stream using transitional probabilities alone (Saffran, Aslin & Newport, 1996). Learning is driven by input statistics long before meaning.
+- **JimsAI has.** M-DB: the language model as database rows (`experiments/dbmodel/store.py`) — counts, real-time `observe()`, exact `forget()`, per-layer evidence. **Measured:** scales log-linearly (1M→16M English tokens: hard-gap fluency 35.6%→52.4%); a new language learned live with no rebuild (Pidgin 25%→47.5%, Yoruba 12%→50%); unlearning exact. Learned vocabulary signals: question openers from usage (`question_openers.py`), names-vs-ordinary words from casing (`learn_common_from_casing.py`, SQuAD +7.7 pts, log-linear 70.1→77.8% over 0→16M tokens).
+- **Gap.** No standard grammatical-knowledge benchmark yet; M-DB not wired into production.
+- **Test.** **BLiMP** (Warstadt et al., 2020): 67k grammatical/ungrammatical minimal pairs. Score each pair by M-DB sentence probability. Published references: 5-gram ≈ 61%, LSTM ≈ 70%, GPT-2 ≈ 82%, humans ≈ 89%. Curve over 1M/4M/16M/80M tokens. Kill: if the curve is flat below the n-gram reference, count statistics alone have hit their ceiling — move capacity to Stage 3 constructions.
+- **Constraints.** Count models plateau (data sparsity); expect n-gram-level ceilings without generalisation from Stages 2–3. Storage grows ~23 MB per million tokens — production needs a database store, not Lambda `/tmp`.
+
+### Stage 2 — Word learning (12–24 months)
+
+- **Research.** *Fast mapping*: a word's meaning from one or two exposures (Carey & Bartlett, 1978). *Cross-situational learning*: word→referent mappings from co-occurrence across ambiguous scenes (Smith & Yu, 2008). *Mutual exclusivity*: a novel word goes to a novel referent (Markman & Wachtel, 1988). *Incidental learning from context* drives most later vocabulary growth (Nagy, Herman & Anderson, 1985).
+- **JimsAI has.** Fast mapping = inline teach (one statement is enough). Mutual exclusivity ≈ "unknown word ⇒ new entity" in CLL. Concepts sourced from Wikidata (CLL lexicon, 41k concepts, en/fr/yo/zh/sw).
+- **Gap.** Concepts are *sourced*, not *learned*: a new word's meaning is never inferred from context. Learned similarity (PPMI+SVD) was measured **flat** on SQuAD (see §3) — distributional context alone did not help answer questions.
+- **Test.** Few-shot word learning: nonce words introduced in context (1, 2, 4, 8 exposures); probe meaning by category/relation questions; curve over exposures. Cross-lingual: same probe in Yoruba/Pidgin.
+- **Constraints.** No embodiment: JimsAI's "scenes" are text and structured data only (symbol-grounding problem, Harnad, 1990). Meaning must ground in Wikidata structure + co-occurrence, which is weaker than perception.
+
+### Stage 3 — Constructions and grammar (2–4 years)
+
+- **Research.** Children learn item-based constructions ("where's the X", "more X") and generalise slowly to abstract ones (Tomasello, 2003; Goldberg, 2006). Sentence frames constrain verb meaning (*syntactic bootstrapping*, Gleitman, 1990). Over-regularisation ("goed") shows rules induced from data (Marcus et al., 1992).
+- **JimsAI has.** ELE (`experiments/ele`): construction discovery from raw text without a parser (proven on controlled corpora); construction-based relation extraction at 100% precision on clean frames, abstaining on passive/negated ones (`grammar_relations.py`); M4b realizer that decodes only licensed content.
+- **Gap.** Real-corpus construction discovery with self-supervised labels (same relation stated many ways) not yet run at scale; recall on messy prose is 37%.
+- **Test.** Relation extraction on real prose with gold relations (Wikidata facts aligned to Wikipedia sentences, already fetched in `experiments/ele/data`); curve over corpus size; precision must stay ≥85% (fabrication guard). Plus BLiMP subsets for argument structure.
+- **Constraints.** Construction inventories must be discovered, never hand-listed; every construction keeps its evidence count and can be unlearned.
+
+### Stage 4 — Social learning and trust (3–5 years)
+
+- **Research.** Children track informant reliability and prefer accurate sources (Koenig & Harris, 2005); *epistemic vigilance* filters testimony (Sperber et al., 2010). Theory of mind — modelling what others believe — emerges around age 4 (Wellman, Cross & Watson, 2001). Learning is scaffolded by others within the zone of proximal development (Vygotsky; Wood, Bruner & Ross, 1976).
+- **JimsAI has.** Provenance on every signature, `source_trust` at ingest, workspace/user layers, user corrections, contradiction latest-wins, exact unlearning (`forget`, memory delete).
+- **Gap.** Trust is *declared* per ingest, not *learned* from each source's track record; no model of what the user already knows.
+- **Test.** Conflicting-sources benchmark: sources with known accuracy (generated + real conflicting claims); JimsAI must learn per-source reliability from corrections and prefer reliable sources on held-out conflicts. Curve over number of corrections.
+- **Constraints.** Learned trust is per workspace/user (a tenant's corrections must not bias another tenant). Corrections are evidence, not overrides.
+
+### Stage 5 — Memory over a lifetime
+
+- **Research.** Multi-store memory (Atkinson & Shiffrin, 1968). *Complementary learning systems*: fast hippocampal episodic learning + slow neocortical consolidation through interleaved replay, which avoids catastrophic interference (McClelland, McNaughton & O'Reilly, 1995; Kumaran, Hassabis & McClelland, 2016). Retrieval strengthens memory (testing effect, Roediger & Karpicke, 2006); spaced exposure beats massed (Cepeda et al., 2006); forgetting follows a curve (Ebbinghaus, 1885). Learning is driven by prediction error (Rescorla & Wagner, 1972).
+- **JimsAI has.** `memory.py` FourLayerMemoryStore (sensory / working / episodic / semantic), world-model promotion of repeated causal patterns (`world_model_promotion.py`), novelty tag at ingest (`senses.py`).
+- **Gap.** Layers are assigned once, by a confidence threshold at insert — there is no consolidation over time, no replay, no strengthening on retrieval, no decay. Learning is not weighted by surprise.
+- **Test.** Lifelong stream: facts taught, re-taught, contradicted, and left unused over simulated time; measure retention of useful facts, interference between similar facts, and generalisation of repeated patterns into semantic structure. Kill: if consolidation adds fabrication or interference, keep episodic-only.
+- **Constraints.** Real-time: consolidation must run incrementally (projection pattern), never as a batch retrain. Everything stays deletable — consolidated structure keeps links to the episodes it came from.
+
+### Stage 6 — Reading comprehension (school age)
+
+- **Research.** *Simple view of reading*: comprehension = decoding × language comprehension (Gough & Tunmer, 1986). Background knowledge is a dominant predictor: weak readers with domain knowledge outperform strong readers without it (Recht & Leslie, 1988).
+- **JimsAI has.** Document ingestion, retrieval, claim selection, answer focusing with answer types learned from 75k QA pairs. **Measured (real data):** SQuAD v2 — finds the answer sentence 77.8%, direct answer 31.6%; NaijaRC Yoruba — 11.5% (below the 25% chance rate; 70% abstain).
+- **Gap.** Almost no background knowledge (only what users teach); no inference beyond the text ("alájọ" never appears in its story); direct-answer extraction has plateaued at 31.6% regardless of data.
+- **Test.** Same boards, plus knowledge-breadth curve: ingest Wikidata/Wikipedia background knowledge in stages (0 → 10k → 100k → 1M facts), frozen code, measure comprehension on held-out passages. This tests Recht & Leslie's finding on JimsAI directly.
+- **Constraints.** World knowledge is base-layer, provenance-stamped, licence-clean (CC-BY-SA / CC0); evaluation-only data (NaijaRC, CC-BY-NC) never ships.
+
+### Stage 7 — Reasoning and abstraction (adolescence)
+
+- **Research.** Children learn causal structure from interventions like scientists (Gopnik et al., 2004; the "blicket detector", Gopnik & Sobel, 2000). Abstract knowledge can be learned quickly from structured priors plus evidence — the "blessing of abstraction" (Tenenbaum, Kemp, Griffiths & Goodman, 2011). Analogy is structure mapping between domains (Gentner, 1983). Piaget's assimilation / accommodation: new evidence is fitted to schemas or forces them to change.
+- **JimsAI has.** Graph traversal reasoner — sound (0 fabrications) but recall-limited; symbolic solver; projection engine (views over an append-only ledger); verifier-first synthesis (M8 code, M12 physics).
+- **Gap.** No causal learning from interventions; analogy (M11 projection + verifier) is roadmap; abstraction from repeated episodes into rules is shallow.
+- **Test.** Causal-structure learning tasks with ground truth (blicket-style, generated); analogy with structural-alignment acceptance; each with held-out structures never seen in training.
+- **Constraints.** The verifier must gate every projection — novelty without verification is noise.
+
+### Stage 8 — Research and projects (adulthood)
+
+- **Research.** Curiosity and information seeking drive learning toward what is learnable next (Gottlieb, Oudeyer, Lopes & Baranes, 2013; Kidd & Hayden, 2015). Metacognition — knowing what you do not know — improves with age. Curriculum (easy before hard) helps humans; in machine learning its benefit is mixed (Bengio et al., 2009; reported limited gains in the BabyLM challenge, Warstadt et al., 2023).
+- **JimsAI has.** Honest gaps with typed gap reports; `autonomous_training_agent.py` and the de-LLM training loop; the GROW policy (a gap becomes a coverage backlog item).
+- **Gap.** JimsAI does not yet *choose* what to learn next by expected gain.
+- **Test.** Active vs random data selection on the same learning curve (e.g. Stage 6 knowledge ingestion): curiosity-driven selection must reach a target score with less data. Kill: if not better than random, keep random (simpler).
+- **Constraints.** Autonomous learning may only add evidence; promotion to shared base knowledge stays human-reviewed.
+
+---
+
+## 2. Hard constraints across all stages
+
+| Constraint | Source |
+|---|---|
+| No hand-written vocabulary, rule tables, or per-language branches | project directive |
+| Any language, incl. low-resource (Yoruba, Pidgin) — sourced or learned data only | project directive |
+| Real-time learn + exact unlearn, with provenance; base / workspace / user layers | project directive |
+| Fail-safe: gap, never fabricate (P2 must stay 100%) | project directive |
+| Freeze code, grow by data; curves on unseen messy data | user directive 2026-10-08 |
+| Production latency: median ≤ ~2 s (currently 1.5 s live) | product |
+| Lambda: 250 MB unzipped package, 512 MB `/tmp`, 120 s timeout, ~15 s cold start | infrastructure |
+| Large learned stores (M-DB ~23 MB / M tokens) need a database tier, not the package | infrastructure |
+| Licences: CC0 / CC-BY-SA for shipped data; CC-BY-NC research data evaluation-only | legal |
+| No perception or embodiment — meaning grounds in text + Wikidata only | physical limit |
+| Count-based models hit data-sparsity ceilings; generalisation must come from learned structure (Stages 2–3) | measured + literature |
+| Human-scale input is ~10–100M words by adolescence (Gilkerson et al., 2017; BabyLM); JimsAI already has 80M English tokens on disk | literature |
+
+---
+
+## 3. Measured results and negative results (do not re-try blindly)
+
+- **M-DB fluency scales** (log-linear, 1M→16M) and learns new languages live; unlearning exact. *(Stage 1)*
+- **Names vs ordinary words learned from casing** scales log-linearly on SQuAD (70.1→77.8% over 0→16M tokens). Must be *soft* anchors: folding them into common words or dropping them from entity keys each cost ~10 pts. *(Stage 1)*
+- **Answer types learned from 75k QA pairs:** direct answers 12.8→29.9% (with proximity). Adding 50 Yoruba pairs: no change. Direct answers plateau at 31.6% from 1M tokens on. *(Stage 6)*
+- **Learned similarity (PPMI+SVD, 1.6M–21M tokens): flat to slightly negative on SQuAD.** Default off. The blocker was the entity gate, not paraphrase. *(Stage 2)*
+- **Content-word anchoring:** no effect, removed. *(Stage 6)*
+- **Unicode NFC + accent folding** were the main Yoruba blockers (2.6→11.5%). *(Stage 0)*
+
+---
+
+## 4. Order of work
+
+1. **Stage 1 grounding — BLiMP** on M-DB at 1M / 4M / 16M / 80M tokens against published n-gram and neural references. Cheap, standard, tells us where count statistics top out.
+2. **Stage 6 — background-knowledge curve** (Recht & Leslie on JimsAI): Wikidata/Wikipedia knowledge in stages, frozen code, SQuAD + NaijaRC.
+3. **Stage 4 — learned source trust** from corrections.
+4. **Stage 5 — consolidation over time** (replay, strengthening on retrieval, decay).
+5. **Stage 3 — construction discovery on real corpora** with self-supervised labels.
+6. Stages 2, 7, 8 as the earlier stages' curves show where generalisation must come from.
+
+## References
+
+Atkinson & Shiffrin (1968). Human memory: a proposed system. · Bengio, Louradour, Collobert & Weston (2009). Curriculum learning. *ICML*. · Carey (2009). *The Origin of Concepts*. · Carey & Bartlett (1978). Acquiring a single new word. · Cepeda et al. (2006). Distributed practice in verbal recall tasks. *Psych. Bulletin*. · Ebbinghaus (1885). *Über das Gedächtnis*. · Gentner (1983). Structure-mapping. *Cognitive Science*. · Gilkerson et al. (2017). Mapping the early language environment using all-day recordings. *AJSLP*. · Gleitman (1990). The structural sources of verb meanings. *Language Acquisition*. · Goldberg (2006). *Constructions at Work*. · Gopnik & Sobel (2000). Detecting blickets. *Child Development*. · Gopnik et al. (2004). A theory of causal learning in children. *Psych. Review*. · Gottlieb, Oudeyer, Lopes & Baranes (2013). Information-seeking, curiosity, and attention. *TiCS*. · Gough & Tunmer (1986). Decoding, reading, and reading disability. · Harnad (1990). The symbol grounding problem. *Physica D*. · Kidd & Hayden (2015). The psychology and neuroscience of curiosity. *Neuron*. · Koenig & Harris (2005). Preschoolers mistrust ignorant and inaccurate speakers. *Child Development*. · Kumaran, Hassabis & McClelland (2016). What learning systems do intelligent agents need? *TiCS*. · Marcus et al. (1992). Overregularization in language acquisition. *Monographs SRCD*. · Markman & Wachtel (1988). Children's use of mutual exclusivity. · McClelland, McNaughton & O'Reilly (1995). Why there are complementary learning systems. *Psych. Review*. · Nagy, Herman & Anderson (1985). Learning words from context. *Reading Research Quarterly*. · Recht & Leslie (1988). Effect of prior knowledge on good and poor readers' memory of text. *J. Educ. Psych*. · Rescorla & Wagner (1972). A theory of Pavlovian conditioning. · Roediger & Karpicke (2006). Test-enhanced learning. *Psych. Science*. · Saffran, Aslin & Newport (1996). Statistical learning by 8-month-old infants. *Science*. · Smith & Yu (2008). Infants rapidly learn word-referent mappings via cross-situational statistics. *Cognition*. · Spelke & Kinzler (2007). Core knowledge. *Developmental Science*. · Sperber et al. (2010). Epistemic vigilance. *Mind & Language*. · Tenenbaum, Kemp, Griffiths & Goodman (2011). How to grow a mind. *Science*. · Tomasello (2003). *Constructing a Language*. · Warstadt et al. (2020). BLiMP. *TACL*. · Warstadt et al. (2023). Findings of the BabyLM Challenge. *CoNLL*. · Wellman, Cross & Watson (2001). Meta-analysis of theory-of-mind development. *Child Development*. · Wood, Bruner & Ross (1976). The role of tutoring in problem solving.
