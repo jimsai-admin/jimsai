@@ -155,6 +155,9 @@ class ConceptShadowIndex:
                         self._common_words.add(k)
             logger.info("CLL shadow: %d common words loaded", len(self._common_words))
         self._sig_concepts: dict[str, frozenset[str]] = {}
+        # Owner scope per indexed signature (workspace_id, user_id): routing evidence
+        # must only count what the asking workspace/user can see.
+        self._sig_scope: dict[str, tuple[str | None, str | None]] = {}
         self._postings: dict[str, set[str]] = defaultdict(set)
         self._assertive: dict[str, set[str]] = defaultdict(set)
         # Corpus name-memory: tokens seen capitalized MID-sentence anywhere in
@@ -434,6 +437,7 @@ class ConceptShadowIndex:
                 self._assertive[ent_key].add(sig_id)
                 self._name_evidence.add(ent_key)
             self._sig_concepts[sig_id] = frozenset(all_keys)
+            self._sig_scope[sig_id] = (getattr(sig, "workspace_id", None), getattr(sig, "user_id", None))
             scope = getattr(sig, "workspace_id", None) or getattr(sig, "user_id", None) or "global"
             for key in all_keys:
                 self._postings[key].add(sig_id)
@@ -447,16 +451,36 @@ class ConceptShadowIndex:
             self._bg_df.flush()   # write-behind the learned df to cloud (cold-start durable)
             self._bg_seen.flush()
 
-    def known_query_literals(self, query: str) -> int:
-        """How many of the query's hard literals the corpus already knows.
-        Used as ROUTING evidence: a query naming known workspace entities is
-        a memory question regardless of what its wording resembles."""
+    def _visible(self, sig_id: str, workspace_id: str | None, user_id: str | None) -> bool:
+        """Same rule as ProductionRuntime._visible_to_scope: a workspace sees its own
+        signatures, a user their own personal ones, everyone the unscoped ones."""
+        ws, user = self._sig_scope.get(sig_id, (None, None))
+        if ws:
+            return bool(workspace_id) and ws == workspace_id
+        if user:
+            return bool(user_id) and user == user_id
+        return True
+
+    def _known(self, key: str, workspace_id: str | None, user_id: str | None, scoped: bool) -> bool:
+        postings = self._postings.get(key, ())
+        if not scoped:
+            return len(postings) > 0
+        return any(self._visible(sid, workspace_id, user_id) for sid in postings)
+
+    def known_query_literals(self, query: str, workspace_id: str | None = None,
+                             user_id: str | None = None) -> int:
+        """How many of the query's hard literals the corpus already knows — counted
+        only over signatures the asking workspace/user can SEE. Used as ROUTING
+        evidence: a query naming known workspace entities is a memory question
+        regardless of what its wording resembles. (Unscoped, one tenant's taught
+        words re-routed another tenant's messages — measured 2026-10-08.)"""
         if not self.loaded:
             return 0
         _, literals = self.encode(query)
-        return sum(1 for lit in literals if len(self._postings.get(lit, ())) > 0)
+        scoped = workspace_id is not None or user_id is not None
+        return sum(1 for lit in literals if self._known(lit, workspace_id, user_id, scoped))
 
-    def known_terms(self, terms: list[str]) -> int:
+    def known_terms(self, terms: list[str], workspace_id: str | None = None, user_id: str | None = None) -> int:
         """How many of the given terms (already-normalized entity strings,
         e.g. inherited dialogue focus) the corpus knows as indexed literals.
         Case-insensitive; checks postings directly rather than re-encoding —
@@ -465,7 +489,7 @@ class ConceptShadowIndex:
         if not self.loaded:
             return 0
         return sum(1 for t in terms
-                   if t and len(self._postings.get(f"L:{t.lower()}", ())) > 0)
+                   if t and self._known(f"L:{t.lower()}", workspace_id, user_id, workspace_id is not None or user_id is not None))
 
     def concept_hits(self, query: str, visible_signatures: list,
                      limit: int = 8) -> list[str]:

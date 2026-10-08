@@ -37,6 +37,7 @@ class SenseIndex:
     def __init__(self) -> None:
         self.by_concept: dict[str, dict[str, float]] = {}
         self.loaded = False
+        self.negative_valence = 0.5
         repo_data = Path(__file__).resolve().parents[2] / "experiments" / "concept_model" / "data"
         path: Path | None = None
         try:
@@ -64,6 +65,13 @@ class SenseIndex:
                         k: float(row[k]) for k in ALL_DIMS if k in row and isinstance(row[k], (int, float))
                     }
             self.loaded = bool(self.by_concept)
+            # Data-derived "clearly negative" valence: one standard deviation below
+            # the mean of the sourced valences (not a hand-picked number).
+            vals = [v["valence"] for v in self.by_concept.values() if "valence" in v]
+            if vals:
+                mean = sum(vals) / len(vals)
+                sd = (sum((x - mean) ** 2 for x in vals) / len(vals)) ** 0.5
+                self.negative_valence = mean - sd
         except Exception:
             self.loaded = False
 
@@ -106,11 +114,13 @@ class SenseIndex:
             if not v:
                 continue
             for e in EMOTIONS:
-                # A negative emotion tag counts only when the SAME concept's valence
-                # also reads negative (below the scale midpoint): two independent
-                # sourced signals must agree. EmoLex tags "need" with sadness at a
-                # neutral valence (0.55) — "the team needs two days" is not sad news.
-                if e in ("anger", "fear", "sadness", "disgust") and v.get("valence", 0.0) >= 0.5:
+                # A negative emotion tag counts only when the SAME concept's valence is
+                # also clearly negative (> 1 sd below the mean sourced valence): two
+                # independent sourced signals must agree. EmoLex tags "need" with
+                # sadness at a neutral valence (0.55), and the concept "sentence" (a
+                # line of text, 0.497) carries the punishment sense's anger/fear —
+                # neither "the team needs two days" nor "the Zezepu line" is sad news.
+                if e in ("anger", "fear", "sadness", "disgust") and v.get("valence", 0.0) > self.negative_valence:
                     continue
                 if e in v and v[e] > peak_emo.get(e, 0.0):
                     peak_emo[e] = v[e]

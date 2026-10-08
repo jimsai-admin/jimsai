@@ -695,6 +695,7 @@ class ReasoningBridgeLayer:
         abstraction: AbstractionResult,
         world_model: list[WorldModelActivation],
         prior_layers: list[LayerResult],
+        raw_query: str = "",
     ) -> tuple[VerifiedCognitiveObject, list[SimulationResult], LayerResult]:
         simulations = self.simulation.run(ir)
         checks, gaps = self.validator.validate(ir, retrieved, simulations)
@@ -703,7 +704,7 @@ class ReasoningBridgeLayer:
         plan = self._plan_with_layer_names(ir)
         reasoning_chain = self._direct_reasoning_steps(ir, retrieved)
         if not reasoning_chain:
-            reasoning_chain = self._memory_excerpt_steps(ir, retrieved)
+            reasoning_chain = self._memory_excerpt_steps(ir, retrieved, raw_query)
         if not reasoning_chain:
             # Independence Policy: no assertive evidence matched the query's
             # entities — that is a GAP, never a fabricated "supports intent"
@@ -751,7 +752,7 @@ class ReasoningBridgeLayer:
             {"confidence": confidence, "sources": sources, "gaps": gaps, "simulation_count": len(simulations)},
         )
 
-    def _memory_excerpt_steps(self, ir: SemanticIR, retrieved: list[RetrievalResult]) -> list[ReasoningStep]:
+    def _memory_excerpt_steps(self, ir: SemanticIR, retrieved: list[RetrievalResult], raw_text: str = "") -> list[ReasoningStep]:
         # Build query terms from IR tokens — include any token with 2+ chars
         # (no hardcoded short-term whitelist; short tokens like "ai", "db" naturally
         # appear as IR tokens when the model extracts them).
@@ -808,12 +809,35 @@ class ReasoningBridgeLayer:
         # merely fell out of the noun lexicon — "where", "quel", "do" — from flipping
         # a self-attribute question out of concept-anchoring and demanding a stored
         # fact contain the word "where" (which no fact does → false gap).
-        raw_query = getattr(ir, "raw_query", "") or " ".join(ir.tokens)
+        raw_query = raw_text or getattr(ir, "raw_query", "") or " ".join(ir.tokens)
         _mid_caps: set[str] = set()
-        for _i, _w in enumerate(re.findall(r"\S+", raw_query)):
-            _c = _w.strip(".,:;!?\"'()")
-            if _i > 0 and _c[:1].isupper() and not _c.isupper():
-                _mid_caps.add(_c.lower())
+        # Names count as asked-about only within the sentence(s) that ASK — a question
+        # buried in noise ("<120 random words> … anyway, What database does Gomite use?
+        # …") must not turn every capitalised noise word into a required anchor.
+        _asking = [
+            seg for seg in re.findall(r"[^.!?？؟]*[?？؟]", raw_query)
+            if len(re.findall(r"[\w']+", seg)) >= 3
+        ] or [raw_query]
+        try:
+            from .cll_shadow import surface_key as _sk
+            from .surface_realizer import get_grammar as _gg
+            _grammar = _gg()
+        except Exception:
+            _sk, _grammar = None, None
+
+        def _ordinary(word: str) -> bool:
+            """A common or closed-class word is never a name, however it is cased
+            ("…anyway, What database…": "What" is capitalised but not a name)."""
+            low = word.lower()
+            if shadow is not None and _sk is not None and _sk(low) in getattr(shadow, "_common_words", ()):
+                return True
+            return bool(_grammar is not None and getattr(_grammar, "closed", None) and _grammar.closed_roles_any(low))
+
+        for _segment in _asking:
+            for _i, _w in enumerate(re.findall(r"\S+", _segment.strip())):
+                _c = _w.strip(".,:;!?\"'()")
+                if _i > 0 and _c[:1].isupper() and not _c.isupper() and not _ordinary(_c):
+                    _mid_caps.add(_c.lower())
         entity_literals = {
             lit for lit in query_literals
             if (shadow and shadow.loaded and shadow.is_name_evidence(lit)) or lit in _mid_caps
@@ -835,17 +859,30 @@ class ReasoningBridgeLayer:
 
         entity_skeletons = {_skeleton(key) for key in entity_keys if len(key) >= 4}
 
-        def _entity_scoped(sentence_lower: str) -> bool:
+        # REQUIRED anchors: names the asker capitalised mid-sentence are explicit
+        # proper-name mentions — a voiced sentence must carry EVERY one of them. With
+        # any-match alone, a ghost-entity question ("…replacing the Labimuxvu line?")
+        # was answered with another entity's fact because an OOV common word both
+        # sides share ("replacing") counted as an entity (measured: P2 leak, prod).
+        # Lowercase name evidence keeps any-match, so messy lowercase recall is unchanged.
+        required_keys = {key for key in entity_keys if key in _mid_caps}
+
+        def _key_in(key: str, sentence_lower: str, sentence_skeletons: set) -> bool:
+            return key in sentence_lower or (len(key) >= 4 and _skeleton(key) in sentence_skeletons)
+
+        def _entity_scoped(sentence_lower: str, also: set[str] = frozenset()) -> bool:
             """Exact containment, or letter-anchor (skeleton) equality with a
             sentence token — the same first/last/interior-set principle as the
-            lexicon typo repair, so a typo'd entity still finds its fact."""
+            lexicon typo repair, so a typo'd entity still finds its fact. `also` are
+            entities the sentence is linked to by coreference."""
+            skels = {_skeleton(t) for t in re.findall(r"[\w-]{4,}", sentence_lower)} if entity_skeletons else set()
+            if required_keys and not all(k in also or _key_in(k, sentence_lower, skels) for k in required_keys):
+                return False
+            if any(key in also for key in entity_keys):
+                return True
             if any(key in sentence_lower for key in entity_keys):
                 return True
-            if entity_skeletons:
-                for token in re.findall(r"[\w-]{4,}", sentence_lower):
-                    if _skeleton(token) in entity_skeletons:
-                        return True
-            return False
+            return bool(entity_skeletons & skels)
         candidates: list[tuple[int, float, int, str, RetrievalResult]] = []
         minimum_sentence_score = 2 if len(query_terms) >= 3 else 1
         # A self-attribute question ("what is my name?") names no entity and leans on
@@ -892,7 +929,7 @@ class ReasoningBridgeLayer:
                         str(e).lower()
                         for e in (getattr(result.signature, "metadata", {}) or {}).get("about_entities", [])
                     }
-                    if not _entity_scoped(sentence.lower()) and not (coref & entity_keys):
+                    if not _entity_scoped(sentence.lower(), also=coref & entity_keys):
                         continue
                     anchored = True
                 elif query_concepts:

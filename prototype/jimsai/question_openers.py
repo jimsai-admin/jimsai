@@ -59,6 +59,31 @@ class QuestionOpeners:
         return q >= self._min_support and q >= s
 
 
+_SENTENCE = re.compile(r"[^.!?？؟]*[.!?？؟]+")
+
+
+def has_question_sentence(text: str) -> bool:
+    """True if any sentence of 3+ words in the message is closed by a question mark,
+    wherever it sits: "ok so basically um What database does Gomite use? thx" is a
+    question even though it does not END with "?". A bare 1-2 word "X?" is a topic
+    marker ("kwendal? oh we went with pozidb"), not a question."""
+    for m in _SENTENCE.finditer(text or ""):
+        seg = m.group(0).strip()
+        if seg.rstrip(".!").endswith(("?", "？", "؟")) and len(re.findall(r"[\w']+", seg)) >= 3:
+            return True
+    return False
+
+
+def asking_text(text: str) -> str:
+    """The part of a message that ASKS: its question sentences (3+ words, closed by a
+    question mark) when it has any, else the whole message. A question buried in
+    noise or chatter is answered from what it asks, not from every word around it."""
+    asks = [m.group(0).strip() for m in _SENTENCE.finditer(text or "")
+            if m.group(0).strip().rstrip(".!").endswith(("?", "？", "؟"))
+            and len(re.findall(r"[\w']+", m.group(0))) >= 3]
+    return " ".join(asks) if asks else (text or "")
+
+
 _inst: QuestionOpeners | None = None
 _lock = threading.Lock()
 

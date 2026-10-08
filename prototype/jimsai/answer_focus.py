@@ -43,6 +43,13 @@ def _is_question(query: str) -> bool:
         return False
     if q.rstrip(" .").endswith(_QMARKS):
         return True
+    try:
+        from .question_openers import has_question_sentence
+
+        if has_question_sentence(q):
+            return True
+    except Exception:
+        pass
     words = re.findall(r"[^\W\d_]+", q)
     if not words:
         return False
@@ -133,7 +140,15 @@ def focus_answer(claim: str, question: str, lang: str = "en") -> str:
             if last_shared is not None and last_shared + 1 < len(span):
                 rest = span[last_shared + 1:]
                 text = _join(rest)
-                return text[:1].upper() + text[1:] + "."
+                # The fragment must still carry the NEW information — every name the
+                # clause has that the question lacks. A cut that drops it ("what db did
+                # we pick for kwendal" -> "that one, works fine", losing "pozidb") is
+                # not an answer; voice the whole clause instead.
+                _, clause_lits = shadow.encode(_join(span), mode="query")
+                _, q_lits = shadow.encode(question, mode="query")
+                _, rest_lits = shadow.encode(text, mode="query")
+                if (set(clause_lits) - set(q_lits)) <= set(rest_lits):
+                    return text[:1].upper() + text[1:] + "."
         voiced = flip_person(_join(span), lang)
         voiced = voiced[:1].upper() + voiced[1:]
         return voiced if voiced.endswith((".", "!", "?")) else voiced + "."

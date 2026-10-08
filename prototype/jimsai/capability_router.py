@@ -111,7 +111,11 @@ class CapabilityRouter:
         self.prototype_cache_ttl = float(get_env("JIMS_CAPABILITY_PROTOTYPE_CACHE_TTL", "3600") or "3600")
         self._prototype_embedding_cache: dict[CapabilityKind, list[float]] = {}
         self._prototype_embedding_cached_at = 0.0
-        self._outcome_stats: dict[CapabilityKind, RoutingOutcomeStats] = {}
+        # Learned routing reliability, SCOPED per workspace (else user): what one
+        # workspace's traffic teaches the router must never re-route another's
+        # (measured: a run of one user's honest gaps on memory pushed another
+        # user's digit-bearing teach onto the math route). base+workspace+user.
+        self._outcome_stats: dict[str, dict[CapabilityKind, RoutingOutcomeStats]] = {}
 
     def _interactive_timeout(self, env_name: str, default: str) -> float:
         try:
@@ -206,8 +210,8 @@ class CapabilityRouter:
                     shadow = get_shadow()
                     scope_entities = [str(e) for e in ir.scope_constraints.get("entities", [])]
                     known = max(
-                        shadow.known_query_literals(request.query),
-                        shadow.known_terms(scope_entities),
+                        shadow.known_query_literals(request.query, request.workspace_id, request.user_id),
+                        shadow.known_terms(scope_entities, request.workspace_id, request.user_id),
                     )
                     if known:
                         # When a structural signal is dominant, cap the boost so
@@ -279,7 +283,7 @@ class CapabilityRouter:
                     scores.get(CapabilityKind.MEMORY_CHAT, 0.0), 0.30
                 )
 
-        policy_adjustments = self._routing_policy_adjustments()
+        policy_adjustments = self._routing_policy_adjustments(request.workspace_id or request.user_id)
         applied_policy: dict[CapabilityKind, float] = {}
         for score_kind, adjustment in policy_adjustments.items():
             if scores.get(score_kind, 0.0) <= 0.0:
@@ -408,18 +412,19 @@ class CapabilityRouter:
         status: str | None = None,
         success: bool | None = None,
         confidence: float = 1.0,
+        scope: str | None = None,
     ) -> None:
         capability = kind if isinstance(kind, CapabilityKind) else CapabilityKind(str(kind))
         status_value = str(status or "").lower()
         unavailable = status_value in {"unavailable", "blocked", "failed", "error", "timeout"}
         if success is None:
             success = status_value in {"available", "completed", "solved", "not_required", "queued"}
-        stats = self._outcome_stats.setdefault(capability, RoutingOutcomeStats())
+        stats = self._outcome_stats.setdefault(scope or "global", {}).setdefault(capability, RoutingOutcomeStats())
         stats.update(success=bool(success), unavailable=unavailable, weight=confidence)
 
-    def _routing_policy_adjustments(self) -> dict[CapabilityKind, float]:
+    def _routing_policy_adjustments(self, scope: str | None = None) -> dict[CapabilityKind, float]:
         adjustments: dict[CapabilityKind, float] = {}
-        for kind, stats in self._outcome_stats.items():
+        for kind, stats in self._outcome_stats.get(scope or "global", {}).items():
             if stats.observations <= 0:
                 continue
             sample_confidence = min(1.0, stats.observations / 20.0)

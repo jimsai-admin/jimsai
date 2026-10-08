@@ -640,7 +640,11 @@ class JimsAIPipeline:
         # no value-assertion) so "solve 2x+5=11" still falls through to the solver.
         _is_teach = (
             capability_plan.kind in (CapabilityKind.MEMORY_CHAT, CapabilityKind.MATH_SCIENCE)
-            and not capability_plan.secondary_intents
+            # A secondary MEMORY intent alone (the message mentions entities JimsAI
+            # already knows) does not make it multi-intent: teaching an update about a
+            # known entity naturally names it. Real multi-intent prompts are questions,
+            # which the teach detector rejects on its own.
+            and set(capability_plan.secondary_intents or []) <= {CapabilityKind.MEMORY_CHAT}
             and self._detect_inline_teach(request.query, ir)
         )
         logger.info(
@@ -685,6 +689,7 @@ class JimsAIPipeline:
                 capability_result.kind,
                 status=capability_result.status,
                 confidence=max(0.05, min(1.0, capability_result.confidence)),
+                scope=request.workspace_id or request.user_id,
             )
         record(
             LayerResult(
@@ -735,6 +740,7 @@ class JimsAIPipeline:
             abstraction=abstraction_result,
             world_model=world_model_activations,
             prior_layers=layer_results,
+            raw_query=request.query,
         )
         record(reasoning_layer_result)
         obj.capability_plan = capability_plan
@@ -2305,6 +2311,13 @@ class JimsAIPipeline:
         q = (query or "").strip()
         if not q or q.rstrip(" .").endswith(("?", "？", "؟")):
             return False
+        try:
+            from .question_openers import has_question_sentence
+
+            if has_question_sentence(q):  # "… does Gomite use? thx" — a question mid-message
+                return False
+        except Exception:
+            pass
         scope = ir.scope_constraints if isinstance(ir.scope_constraints, dict) else {}
         if scope.get("question_intent"):
             return False
@@ -2474,6 +2487,25 @@ class JimsAIPipeline:
                         (toks.index(s) for s in name_surfaces if s in toks), default=None
                     )
                     subject_is_named = first_name_pos == 0
+                    # TOPIC–COMMENT: "kwendal? oh we went with pozidb, works fine". A bare
+                    # name ending in "?" that OPENS a longer message is the topic the rest
+                    # comments on — question punctuation, but not a question. Without this
+                    # the topic sentence was skipped as interrogative and the comment
+                    # sentence never names the entity, so the fact was unrecallable
+                    # (measured: messy gauntlet). Structural: punctuation + name evidence.
+                    parts = re.split(r"(?<=[?？؟])\s+", request.query.strip())
+                    topics: list[str] = []
+                    for part in parts[:-1]:
+                        if len(re.findall(r"[\w']+", part)) <= 2 and part.rstrip().endswith(("?", "？", "؟")):
+                            _, topic_lits = sh.encode(part, mode="document")
+                            topics += [l.split(":", 1)[-1] for l in topic_lits if any(c.isalpha() for c in l)]
+                    if topics:
+                        about = sig.metadata.setdefault("about_entities", [])
+                        for t in topics:
+                            if t not in about:
+                                about.append(t)
+                        self.memory.insert(sig)
+                        logger.info("inline-teach topic-comment: linked fact to topic=%s", topics)
                     if not subject_is_named:  # anaphoric subject — about the focus
                         sess = self._load_session(request.user_id, request.thread_id)
                         focus = sess.get("ACTIVE_OBJECT")
@@ -2485,6 +2517,21 @@ class JimsAIPipeline:
                                 logger.info("inline-teach coref: linked fact to focus=%s", focus)
         except Exception:
             logger.debug("coref linking skipped", exc_info=True)
+
+        # Learned means usable NOW: index the taught fact into the concept index at
+        # teach time (after its topic/coreference links above are attached). Indexing
+        # used to happen lazily at the next retrieval, so routing right after a teach
+        # could not see the new entity (measured: "what is 58*11+84? and what database
+        # does Gomite use?" lost its recall half on a fresh workspace).
+        try:
+            from .cll_shadow import get_shadow, index_enabled, shadow_enabled
+
+            if getattr(ingest, "signature", None) is not None and (index_enabled() or shadow_enabled()):
+                sh = get_shadow()
+                if sh.loaded:
+                    sh.index_documents([ingest.signature])
+        except Exception:
+            logger.debug("teach-time indexing skipped", exc_info=True)
 
         sig_id = ingest.signature.id if getattr(ingest, "signature", None) else ""
         ack = self._teach_ack_text(request.query)

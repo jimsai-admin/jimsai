@@ -76,7 +76,16 @@ class ConstrainedSemanticSynthesisEngine:
 
         # Route to specialist renderers first
         if self._is_math_result(user_steps):
-            return self._render_math(user_steps, obj, tier, lang)
+            # Multi-intent ("what is 58*11+84? and what database does Gomite use?"):
+            # the math renderer shows only the calculation, so the other answers were
+            # dropped (measured: P5, prod). Render each part with its own renderer.
+            math_steps = [s for s in user_steps if self._is_math_result([s])]
+            other_steps = [s for s in user_steps if not self._is_math_result([s])
+                           and not self._is_internal_claim(s.claim)]
+            math_part = self._render_math(math_steps, obj, tier, lang)
+            if other_steps:
+                return math_part + "\n\n" + self._render_claims(other_steps, obj, tier, lang)
+            return math_part
 
         if self._is_causal_result(user_steps):
             return self._render_causal(user_steps, obj, tier, lang)

@@ -133,8 +133,9 @@ def _bleu(hyps: list[list[str]], refs: list[list[str]]) -> float:
     return round(100 * bp * math.exp(sum(logs) / 4), 2)
 
 
-def evaluate(store: LanguageStore, held: list[str], scopes: tuple[str, ...] = ()) -> dict:
-    F = fillers(store, scopes)
+def evaluate(store: LanguageStore, held: list[str], scopes: tuple[str, ...] = (), F: list[str] | None = None) -> dict:
+    # A fixed F keeps every stage of a curve on the SAME task (same skeletons).
+    F = F if F is not None else fillers(store, scopes)
     fset = set(F)
     g_all = g_ok = ne_all = ne_ok = exact = 0
     base_ok = base_ne_ok = 0
@@ -190,10 +191,12 @@ def _store(name: str, sentences=None, budget_tokens: int | None = None) -> Langu
 
 def stage_scale(results: dict) -> None:
     train, held = load("en")
-    curve = []
+    curve, fixed = [], None
     for budget in (1_000_000, 4_000_000, 16_000_000):
         st = _store(f"en_{budget // 1_000_000}M", train, budget)
-        r = evaluate(st, held)
+        fixed = fixed or fillers(st, ())  # frozen from the smallest base: one task across the curve
+        r = evaluate(st, held, F=fixed)
+        r.update(st.size())
         r["base_tokens"] = budget
         curve.append(r)
         print(f"  scale en {budget // 1_000_000:>3}M: {r}", flush=True)

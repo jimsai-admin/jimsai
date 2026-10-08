@@ -292,10 +292,11 @@ class MultiIndexRetrievalEngine:
         # evidence (relations, trust, prompt-excerpt hazards) still decides.
         try:
             from .cll_shadow import get_shadow, index_enabled
+            from .question_openers import asking_text
             if index_enabled():
                 by_id = {sig.id: sig for sig in visible_signatures}
                 for rank, sid in enumerate(
-                        get_shadow().concept_hits(query, visible_signatures, limit=5)):
+                        get_shadow().concept_hits(asking_text(query), visible_signatures, limit=5)):
                     # Respect exclude_ids (the current query's own input
                     # signature) and skip interaction/result-log records — the
                     # concept index must inject KNOWLEDGE, never the query being
