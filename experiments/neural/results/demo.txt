@@ -1,0 +1,65 @@
+MLM - JimsAI: studied 3,999,101 words once, live, on a laptop CPU.
+For each word only 32 of its 65,536 memory rows fire (0.05%).
+
+=== 1. Guess the next word ===
+
+"the capital of france is ___"
+  studied nothing : developed 0.1%, studies 0.1%, december 0.1%, japanese 0.1%, greater 0.1%
+  after 4M words  : a 10.0%, the 8.5%, located 2.9%, an 2.3%, named 1.3%
+
+"he was born in ___"
+  studied nothing : double 0.1%, steel 0.1%, prime 0.1%, reach 0.1%, harry 0.1%
+  after 4M words  : the 15.5%, a 1.8%, june 1.1%, april 1.0%, september 0.9%
+
+"the band released their first ___"
+  studied nothing : too 0.1%, december 0.1%, features 0.1%, same 0.1%, edge 0.1%
+  after 4M words  : album 6.0%, single 2.6%, - 2.5%, game 2.4%, appearance 2.1%
+
+"she plays the ___"
+  studied nothing : japanese 0.1%, begins 0.1%, fighting 0.1%, musical 0.1%, write 0.1%
+  after 4M words  : song 2.3%, " 1.5%, first 1.3%, album 1.0%, film 0.7%
+
+"the united states and ___"
+  studied nothing : double 0.1%, harry 0.1%, problems 0.1%, stadium 0.1%, % 0.1%
+  after 4M words  : the 9.9%, was 2.3%, early 2.2%, a 1.2%, in 1.1%
+
+=== 2. Writing on its own (same prompt, same random seed) ===
+
+  studied nothing : the city is ... musical double features musical valley reign joined complete test small studies future loss radio proposed hurricane hospital away
+  after 4M words  : the city is ... a " a small - yard line of the city , a second lieutenant of the battle of
+
+  studied nothing : after the war ... japanese musical william developed champion - stand unknown contract 2016 data secretary unknown proposed available own heavily joe
+  after 4M words  : after the war ... , the first season was later on the next one , and later that the season was a
+
+=== 3. Grammar: which sentence is right? ===
+  "Who should Derek hug after shocking Richard?" vs "Who should Derek hug Richard after shocking?"
+      studied nothing: right   after 4M words: wrong
+  "Katherine can't help herself." vs "Katherine can't help himself."
+      studied nothing: wrong   after 4M words: wrong
+  "Susan revealed herself." vs "Susan revealed themselves."
+      studied nothing: right   after 4M words: right
+  "Amanda was respected by some waitresses." vs "Amanda was respected by some picture."
+      studied nothing: wrong   after 4M words: right
+  "Tina revealed Margaret." vs "The horse revealed Margaret."
+      studied nothing: wrong   after 4M words: wrong
+  "Aaron breaks the glass." vs "Aaron appeared the glass."
+      studied nothing: wrong   after 4M words: right
+  Standard grammar test, all 10,050 pairs:  studied nothing 48.8%   after 4M words 58.8%   (chance 50%)
+
+=== 4. Personal memory: one user reads about music ===
+  e.g. "Additionally, many albums have been made available at the iTunes Music Store...."
+  The user reads 1,000 music sentences, one at a time; only this user's rows change (748 of 65,536 rows written).
+  Surprise on NEW music text   : 182.1 -> 174.3  (lower = understands it better)
+  Surprise on general text     : 193.2 -> 191.8  (general knowledge kept)
+  "the song was ___"  before: released, written, a, the, named
+                      after : released 13.3%, written 8.4%, a 5.7%, the 4.4%, named 2.7%
+  "the album was recorded ___"  before: in, on, by, at, ,
+                                after : in 30.9%, on 21.2%, by 9.1%, at 8.0%, , 4.6%
+
+  User deletes their memory -> every probability identical to before, bit for bit: True
+  Other users never had this table, so they were never affected.
+
+  Honest limit (measured): these rows learn by practice, not from being told once. Told
+  "my sister lives in toronto" 50 times, "toronto" rose only from rank 2,822 to rank 19.
+  One-shot facts belong in JimsAI's evidence memory (instant, exact, with sources); the
+  neural rows learn the patterns - like the brain's fast and slow memory systems.
