@@ -1,4 +1,4 @@
-"""memlm.py — JimsAI neural memory model: small core + memory cells as rows (base + personal).
+"""memlm.py — MLM - JimsAI (Memory Large Model): small core + memory cells as rows (base + personal).
 
 The design (decided 2026-10-10): a small neural core does composition (attention); a
 large table of memory ROWS holds knowledge, and for each word only the top-k rows FIRE

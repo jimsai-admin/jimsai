@@ -46,15 +46,20 @@ def main() -> int:
     train, held = L.run_mdb.load("en")
     general = held[len(held) // 2:][:400]
     vocab = L.build_vocab(train, 30000)
-    # Base: live, one pass over the first 1M words of the stream.
     model = MemLM(len(vocab), max_len=128)
-    opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
-    opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
-    t0 = time.perf_counter()
-    for chunk, seen in L.stream_batches(train, vocab, 64, 16, 1_000_000):
-        loss = model.loss(chunk)
-        opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
-    print(f"base learned 1M words live in {(time.perf_counter() - t0) / 60:.1f} min", flush=True)
+    saved = L.CKPT / "base_stream.pt"
+    if saved.exists():  # the base learned live by live_train.py (same vocab, same stream)
+        ck = torch.load(saved)
+        model.load_state_dict(ck["state"])
+        print(f"base loaded: learned live from {ck['words']:,} words", flush=True)
+    else:  # fallback: live, one pass over the first 1M words of the stream
+        opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
+        opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
+        t0 = time.perf_counter()
+        for chunk, seen in L.stream_batches(train, vocab, 64, 16, 1_000_000):
+            loss = model.loss(chunk)
+            opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
+        print(f"base learned 1M words live in {(time.perf_counter() - t0) / 60:.1f} min", flush=True)
     # Subject: music sentences from the far end of the stream (never studied by the base).
     music = re.compile(r"\b(album|song|songs|single|band|singer|chart|music|recorded)\b", re.I)
     pool = [s for s in train[-400000:] if music.search(s)]
