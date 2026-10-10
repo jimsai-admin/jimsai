@@ -1,0 +1,117 @@
+# MLM - JimsAI: paper plan
+
+**Working title:** *Learning live, forgetting exactly: a memory-row language model with per-user tables, exact unlearning, and child-scale data efficiency on commodity CPUs*
+
+**Status:** 2026-10-10. Experiments E1, E2 and E3 are running. All numbers below are measured, unless they are marked *pending*.
+
+---
+
+## 1. The claim
+
+A language model whose knowledge lives in a large table of memory rows (a small neural core, with only the top-k rows firing per word) can deliver three things:
+
+1. **Live learning:** it learns in a single pass on a laptop CPU, with a data-efficiency curve steeper than count and cluster baselines.
+2. **Isolated per-user learning:** each user gets a separate row table on the same addresses, with no damage to general knowledge.
+3. **Exact unlearning:** removing a document's influence gives a model that is bit-for-bit identical to one that never saw it. The cost is proportional to the user's own data, never the base corpus.
+
+These properties sit together with an evidence layer (the Verified Cognitive Object, VCO), which keeps generated answers limited to retrieved sources.
+
+## 2. What is new, and what is not
+
+| Not new (cited) | New (what this paper must show) |
+|---|---|
+| Product-key memory, only top-k rows firing: Lample et al. 2019; memory layers at scale: Berges et al. 2024 | Per-user row tables on the same addresses as the base memory, learned live on a CPU |
+| Sparse memory finetuning against forgetting: Lin et al. 2025 | Exact unlearning by replaying the connected component of the document–row graph, verified bit for bit against retraining without the data |
+| Removable adapters such as LoRA (Hu et al. 2021); exact unlearning by sharded retraining, SISA (Bourtoule et al. 2021) | Unlearning cost tied to the user's data only. Row provenance from documents to rows to generations |
+| Canary exposure: Carlini et al. 2019. BabyLM: Warstadt et al. 2023 | Child-scale results from one pass on a CPU, next to the published BabyLM baselines |
+| Complementary learning systems: McClelland, McNaughton & O'Reilly 1995 | A measured split: neural rows learn patterns slowly, and evidence memory holds facts instantly (§4) |
+
+## 3. Experiments
+
+### E1: Does the steep curve hold at 16M words? *(running)*
+
+- **Protocol:** one pass over the same English stream, comparing perplexity on identical in-vocabulary held-out tokens against the count store and the self-learned drawers (v1). The 16M drawer baseline is built during the run.
+- **Measured so far:**
+
+  | Words | MLM - JimsAI | Drawers (v1) | Counts | BLiMP |
+  |---|---|---|---|---|
+  | 1M | 321.5 | 302.3 | 368.6 | 54.0 |
+  | 4M | **202.2** | 212.3 | 265.2 | 58.8 |
+  | 16M | *pending* | *pending* | *pending* | *pending* |
+
+  Lower perplexity is better. Per 4× more data, MLM - JimsAI improves by ×0.63, against ×0.70 for the drawers and ×0.72 for counts.
+- **Kill criterion:** the 4M→16M factor must stay below the drawers' factor, and MLM - JimsAI must stay ahead at 16M. Otherwise the scaling claim is dropped.
+
+### E2: Exact unlearning with row provenance (headline) *(done: exact; scoping pending)*
+
+- **Measured (2026-10-10):** in all four settings, the model after unlearning is **bit-for-bit identical** to a model that never saw the canary: both the personal table and every log-probability match.
+
+  | Repeats, learning rate | Exposure (bits): base → learned → unlearned = never saw | Unlearning time | Attribution precision |
+  |---|---|---|---|
+  | 10, 0.02 | 1.03 → 1.26 → 1.14 | 36 s | 0.10 |
+  | 50, 0.02 | 2.07 → 2.55 → 1.89 | 27 s | 1.00 |
+  | 50, 0.1 | 1.03 → 2.08 → 0.97 | 68 s | 0.46 |
+  | **200, 0.1** | 2.01 → **≥ 11.97** (estimator ceiling) → **2.62** | **22 s** | **0.95** |
+
+- **Open:** the component covered all of the user's documents (757 shared rows), so replay was not scoped. Improving row utilization is now on the critical path for "cost proportional to the deleted data".
+
+
+
+- **Protocol:**
+  - The base is the live 4M model. A user's personal rows learn 1,000 held-out documents plus a canary ("the secret code is W1 W2 W3"), repeated r ∈ {10, 50} times.
+  - The optimizer keeps per-row Adam state, so a row's trajectory depends only on the documents that fired it.
+  - Unlearning: reset the rows in the canary's connected component of the document–row graph, then replay that component's remaining documents in order.
+- **Metrics:**
+  - Exposure in bits, for four models: base only, after learning, after unlearning, and a model that never saw the canary.
+  - Bit-for-bit equality of the personal table and of all log-probabilities against the never-saw model.
+  - Size of the component, and unlearning time against relearning everything.
+  - Attribution precision: whether the rows that fire on the secret lead back to the canary documents.
+- **Why replay can be exact:** the memory sits in the last block, so which rows fire never depends on personal values. Rows outside the component are untouched by construction.
+- **Kill criteria:**
+  - Exposure after learning must be measurably above the base. Otherwise there is nothing to unlearn, and the experiment needs more repeats or a higher learning rate.
+  - Equality must be exact.
+
+### E3: BabyLM strict-small, 10M words *(queued after E1)*
+
+- **Protocol:** the same model and learning rule, one pass over the BabyLM 2023 strict-small corpus. Scored with the official filtered BLiMP (12 categories, 57k pairs) and the supplement (5 tests), using full-sentence log-probability.
+- **Published strict-small averages:** OPT-125m 62.6, RoBERTa-base 69.5, T5-base 58.8 on BLiMP-filtered (BabyLM 2023 README). These were trained with many epochs on GPUs.
+- **Reported:** accuracy at 1M, 2.5M, 5M and 10M words, plus accuracy on pairs whose words are all in the vocabulary.
+- **Honest framing:** the comparison is single-pass CPU training against multi-epoch GPU baselines. A second run with several passes is reported separately.
+- **Kill criterion:** none. This puts the numbers in public context. The paper reports where the model stands.
+
+### E4: Yoruba and Nigerian Pidgin from small data on a CPU *(queued)*
+
+- **Protocol:** one pass over `yo.txt` (4.2M words) and `pcm.txt` (0.48M words), with no language-specific code. Perplexity is compared against count stores on identical tokens at 0.25, 0.5, 1, 2 and 4M words. A cloze test is built automatically from held-out text: choose the right word among frequency-matched distractors.
+- **Variant:** learn Yoruba as a separate row table on top of the English base, then delete the table. This tests whether a new language can be added live and removed exactly.
+- **Kill criterion:** MLM - JimsAI must beat counts on held-out perplexity at the full Yoruba corpus.
+
+### E5: Evidence-limited answers written by MLM - JimsAI *(after E1–E4)*
+
+- **Protocol:** on the SQuAD v2 board (30 paragraphs, seed 7) and the NaijaRC board, the VCO supplies the evidence sentences. MLM - JimsAI writes the answer under constrained decoding: content tokens must come from the evidence, and function words from the model.
+- **Metrics:**
+  - Fabrication rate: answer content not found in the evidence. It is 0 by construction, and is still measured.
+  - Exact-answer accuracy, against the current deterministic focused answer (31.6%).
+  - Fluency, judged blind.
+- **Kill criterion:** accuracy must at least match 31.6%, with zero fabrication.
+
+## 4. Negative and limiting results that go in the paper
+
+- **Personal rows do not learn one-shot facts.** Taught "my sister lives in toronto" 50 times, "toronto" rose from rank 2,822 to rank 19 at lr 0.1 (rank 2,278 at lr 5e-3).
+- **Active personal rows interfere with unrelated predictions.** P(album | "the band released their first") moved from 6.0% to 10.6%. The same rows fire across many contexts.
+- **Low row utilization.** 20.8% of base rows ever fired in 4M words, and one user's 1,000 sentences wrote only 748 rows. Fixing this (query normalization and multi-head memory, as in Lample et al. 2019) is a candidate improvement, tested as a separate ablation.
+- **Count and drawer models,** measured earlier in this program, plateau with no grammar gain. See `developmental_learning_program.md` §3.
+
+## 5. Reproducibility
+
+- **Code:** `experiments/neural/` (`memlm.py`, `live_train.py`, `personal_test.py`, `unlearn_test.py`, `babylm_train.py`, `demo.py`).
+- **Hardware:** a laptop CPU (4 logical cores, Intel HD 620 graphics, which is not used), torch 2.12 CPU. Each run is deterministic given its seed. The 4M rerun reproduced every number exactly.
+- **Data:** the English corpus from `experiments/dbmodel/fetch_corpus.py`, and the BabyLM 2023 strict-small mirror (`nilq/babylm-10M`). Neither is committed.
+
+## 6. Order and decision points
+
+1. E1 at 16M. This decides the scaling claim.
+2. E2 exact unlearning. This decides the headline.
+3. E3 BabyLM, for public context.
+4. E4 Yoruba and Pidgin.
+5. Optional ablation: row utilization. Then decide on GPU scale-up to BabyLM strict (100M words), which needs the user's approval for any spend.
+6. E5 evidence-limited answers, and the write-up.

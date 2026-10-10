@@ -105,27 +105,26 @@ def blimp_accuracy(model, vocab, pairs):
     return round(100 * ok / max(len(pairs), 1), 1)
 
 
-def baseline_ppl(vocab, held_test, store_name):
-    """Count store and assembly-v1 perplexity on the SAME in-vocabulary tokens."""
-    try:
-        sys.path.insert(0, str(ROOT / "experiments" / "dbmodel"))
-        from assemblies_hier import level1  # noqa: E402
-        from store import LanguageStore  # noqa: E402
+def store_name(lang: str, budget: int) -> str:
+    return f"{lang}_{budget // 1_000_000}M" if budget % 1_000_000 == 0 else f"{lang}_{budget // 1000}k"
 
-        data = ROOT / "experiments" / "dbmodel" / "data"
-        store = LanguageStore(data / f"store_{store_name}.sqlite")
-        cache = data / f"level1_{store_name}_k512.json"
-        l1 = None
-        if cache.exists():
-            train, _ = run_mdb.load("en")
-            budget = {"en_1M": 1_000_000, "en_4M": 4_000_000}[store_name]
-            sents, used = [], 0
-            for s in train:
-                sents.append(s)
-                used += len(s.split())
-                if used >= budget:
-                    break
-            l1 = level1(sents, 512, 4, cache)
+
+def baseline_ppl(vocab, held_test, train, lang: str, budget: int):
+    """Count store and assembly-v1 perplexity on the SAME in-vocabulary tokens.
+
+    Both are built (and cached) from the first `budget` words of the same stream."""
+    try:
+        from assemblies_hier import level1  # noqa: E402
+
+        name = store_name(lang, budget)
+        store = run_mdb._store(name, train, budget)
+        sents, used = [], 0
+        for s in train:
+            sents.append(s)
+            used += len(s.split())
+            if used >= budget:
+                break
+        l1 = level1(sents, 512, 4, ROOT / "experiments" / "dbmodel" / "data" / f"level1_{name}_k512.json")
         lc = lv = n = 0
         for s in held_test:
             hist = (BOS,) * 8
@@ -133,11 +132,10 @@ def baseline_ppl(vocab, held_test, store_name):
                 if tok == EOS or tok in vocab:
                     pc = store.prob(hist[-3:], tok)
                     lc += math.log(pc)
-                    if l1 is not None:
-                        lv += math.log(0.5 * pc + 0.5 * l1.prob(hist, tok))
+                    lv += math.log(0.5 * pc + 0.5 * l1.prob(hist, tok))
                     n += 1
                 hist = (hist + (tok,))[-8:]
-        return {"ppl_count": round(math.exp(-lc / n), 1), "ppl_v1": round(math.exp(-lv / n), 1) if l1 else None}
+        return {"ppl_count": round(math.exp(-lc / n), 1), "ppl_v1": round(math.exp(-lv / n), 1)}
     except Exception as exc:  # baselines are context, never a reason to fail the run
         return {"baseline_error": str(exc)[:120]}
 
@@ -147,7 +145,7 @@ def main() -> int:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget", type=int, default=4_000_000)
-    ap.add_argument("--checkpoints", default="250000,500000,1000000,2000000,4000000")
+    ap.add_argument("--checkpoints", default="250000,500000,1000000,2000000,4000000,8000000,16000000")
     ap.add_argument("--order", choices=["stream", "easy_first"], default="stream")
     ap.add_argument("--vocab", type=int, default=30000)
     ap.add_argument("--seq", type=int, default=64)
@@ -155,9 +153,12 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--smoke", type=int, default=0, help="stop after N steps (speed check)")
     ap.add_argument("--label", default="run")
+    ap.add_argument("--lang", default="en", help="corpus in experiments/dbmodel/data/<lang>.txt")
+    ap.add_argument("--baselines", default="1000000,4000000,16000000",
+                    help="checkpoints that also get count + v1 baselines ('all' = every checkpoint)")
     args = ap.parse_args()
     torch.manual_seed(0)
-    train, held = run_mdb.load("en")
+    train, held = run_mdb.load(args.lang)
     test = held[len(held) // 2:][:800]
     vocab = build_vocab(train, args.vocab)
     if args.order == "easy_first":
@@ -170,8 +171,8 @@ def main() -> int:
             if used >= args.budget:
                 break
         train = sorted(head, key=rarity)
-    blimp = []
-    for path in sorted((ROOT / "experiments" / "dbmodel" / "data" / "blimp").glob("*.parquet")):
+    blimp = []  # English grammar test only
+    for path in [] if args.lang != "en" else sorted((ROOT / "experiments" / "dbmodel" / "data" / "blimp").glob("*.parquet")):
         rows = pq.read_table(path).to_pylist()[:150]
         blimp += [(r["sentence_good"], r["sentence_bad"]) for r in rows]
     model = MemLM(len(vocab), max_len=max(args.seq + 1, 128))
@@ -191,13 +192,14 @@ def main() -> int:
         known = [lp for lp, k in scores if k]
         ms_query = 1000 * (time.perf_counter() - tq) / len(test)
         r = {"words": cp, "ppl": round(math.exp(-sum(known) / len(known)), 1),
-             "blimp": blimp_accuracy(model, vocab, blimp),
+             "blimp": blimp_accuracy(model, vocab, blimp) if blimp else None,
              "rows_ever_fired_pct": round(100 * fired.float().mean().item(), 2),
              "rows_per_word_pct": round(100 * model.memory.k / n_rows, 3),
              "learn_tokens_per_s": round(seen / learn_secs), "ms_per_query": round(ms_query, 1),
              "elapsed_min": round((time.perf_counter() - t0) / 60, 1)}
-        if cp in (1_000_000, 4_000_000) and args.order == "stream":
-            r.update(baseline_ppl(vocab, test, {1_000_000: "en_1M", 4_000_000: "en_4M"}[cp]))
+        wanted = args.baselines == "all" or str(cp) in args.baselines.split(",")
+        if wanted and args.order == "stream":
+            r.update(baseline_ppl(vocab, test, train, args.lang, cp))
         results.append(r)
         print(f"  {r}", flush=True)
         RESULTS.mkdir(exist_ok=True)

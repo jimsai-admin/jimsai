@@ -1,0 +1,137 @@
+"""babylm_train.py — MLM - JimsAI on the public BabyLM strict-small track (10M words).
+
+Same model and live learning rule as live_train.py (one pass, CPU, only fired memory
+rows updated), trained on the BabyLM 2023 strict-small corpus (child-directed speech,
+subtitles, children's books, simple Wikipedia ...) and scored with the official BabyLM
+2023 zero-shot grammar tests so the numbers sit next to published baselines:
+
+  blimp_filtered        12 categories, 57k minimal pairs (per-category accuracy, averaged)
+  supplement_filtered   5 tests (hypernym, QA congruence easy/tricky, subj-aux inversion, turn taking)
+
+Scoring = full-sentence log-probability, good > bad (the "simple LM method" of the
+BabyLM pipeline for causal models). Published strict-small baselines (BabyLM 2023 README,
+trained with many epochs on GPU): OPT-125m BLiMP avg 62.6, RoBERTa-base 69.5, T5-base 58.8.
+
+Caveat recorded with the results: word-level vocabulary (30k from the training data);
+rare words map to <unk>. Accuracy is also reported on pairs whose words are all known.
+
+Data (not committed; experiments/neural/data/ is gitignored):
+  data/babylm10M/{train,validation}.parquet   mirror of the official 2023 strict-small split
+  data/filter-data/{blimp_filtered,supplement_filtered}/*.json   from babylm/evaluation-pipeline-2023
+
+Run: .venv/Scripts/python.exe experiments/neural/babylm_train.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import sys
+import time
+from pathlib import Path
+
+import pyarrow.parquet as pq
+import torch
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+import live_train as L  # noqa: E402
+from memlm import MemLM  # noqa: E402
+from store import tokenize  # noqa: E402
+
+DATA = HERE / "data"
+PUBLISHED = {  # BabyLM 2023 strict-small baselines, BLiMP (filtered) per category
+    "OPT-125m": [63.8, 70.6, 67.1, 66.5, 78.5, 62, 63.8, 67.5, 48.6, 46.7, 59.6, 56.9],
+    "RoBERTa-base": [81.5, 67.1, 67.3, 67.9, 90.8, 76.4, 63.5, 87.4, 39.9, 55.9, 70.5, 65.4],
+    "T5-base": [68.9, 63.8, 60.4, 60.9, 72.2, 34.4, 48.2, 77.6, 45.6, 47.8, 61.2, 65.0],
+}
+
+
+def lines(split: str) -> list[str]:
+    return [t.strip() for t in pq.read_table(DATA / "babylm10M" / f"{split}.parquet").column("text").to_pylist() if t.strip()]
+
+
+def tests(folder: str) -> dict[str, list[tuple[str, str]]]:
+    out = {}
+    for path in sorted((DATA / "filter-data" / folder).glob("*.json")):
+        rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+        out[path.stem] = [(r["sentence_good"], r["sentence_bad"]) for r in rows]
+    return out
+
+
+def score_tests(model, vocab, suite, per_test: int = 0) -> dict:
+    res = {}
+    for name, pairs in suite.items():
+        if per_test:
+            pairs = random.Random(0).sample(pairs, min(per_test, len(pairs)))
+        ok = ok_known = n_known = 0
+        for good, bad in pairs:
+            sg = sum(lp for lp, _ in L.sentence_scores(model, vocab, [good]))
+            sb = sum(lp for lp, _ in L.sentence_scores(model, vocab, [bad]))
+            ok += sg > sb
+            if all(t in vocab for t in tokenize(good) + tokenize(bad)):
+                n_known += 1
+                ok_known += sg > sb
+        res[name] = {"acc": round(100 * ok / len(pairs), 1), "n": len(pairs),
+                     "acc_known": round(100 * ok_known / n_known, 1) if n_known else None, "n_known": n_known}
+    res["_avg"] = round(sum(v["acc"] for k, v in res.items() if not k.startswith("_")) / len(suite), 1)
+    return res
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoints", default="1000000,2500000,5000000,10000000")
+    ap.add_argument("--passes", type=int, default=1)
+    ap.add_argument("--label", default="babylm10M")
+    args = ap.parse_args()
+    torch.manual_seed(0)
+    train, valid = lines("train"), lines("validation")
+    random.Random(7).shuffle(valid)
+    valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
+    vocab = L.build_vocab(train, 30000)
+    blimp, supp = tests("blimp_filtered"), tests("supplement_filtered")
+    model = MemLM(len(vocab), max_len=128)
+    opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
+    opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
+    total = sum(len(tokenize(s)) for s in train)
+    cps = sorted(int(c) for c in args.checkpoints.split(","))
+    print(f"BabyLM strict-small: {total:,} training words | vocab {len(vocab):,} | passes {args.passes}", flush=True)
+    results, t0, learn, next_cp, offset = [], time.perf_counter(), 0.0, 0, 0
+
+    def evaluate(words: int, full: bool) -> None:
+        scores = L.sentence_scores(model, vocab, valid)
+        known = [lp for lp, k in scores if k]
+        r = {"words": words, "valid_ppl": round(math.exp(-sum(known) / len(known)), 1),
+             "blimp": score_tests(model, vocab, blimp, 0 if full else 100),
+             "elapsed_min": round((time.perf_counter() - t0) / 60, 1), "learn_words_per_s": round(words / max(learn, 1e-9))}
+        if full:
+            r["supplement"] = score_tests(model, vocab, supp)
+        results.append(r)
+        print(f"  {words:,} words: valid ppl {r['valid_ppl']}  BLiMP avg {r['blimp']['_avg']}"
+              + (f"  supplement avg {r['supplement']['_avg']}" if full else "  (100/category sample)"), flush=True)
+        L.RESULTS.mkdir(exist_ok=True)
+        out = {"results": results, "published_blimp_avg": {k: round(sum(v) / len(v), 1) for k, v in PUBLISHED.items()}}
+        (L.RESULTS / f"{args.label}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+
+    seen = 0
+    for p in range(args.passes):
+        for chunk, seen_p in L.stream_batches(train, vocab, 64, 16, total):
+            ts = time.perf_counter()
+            loss = model.loss(chunk)
+            opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
+            learn += time.perf_counter() - ts
+            seen = offset + seen_p
+            if next_cp < len(cps) and seen >= cps[next_cp]:
+                evaluate(cps[next_cp], full=False)
+                next_cp += 1
+        offset = seen
+    evaluate(seen, full=True)
+    L.CKPT.mkdir(exist_ok=True)
+    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen}, L.CKPT / f"{args.label}.pt")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

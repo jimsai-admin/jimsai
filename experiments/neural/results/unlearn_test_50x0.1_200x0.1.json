@@ -1,0 +1,53 @@
+{
+  "user_docs": 1000,
+  "runs": [
+    {
+      "repeats": 50,
+      "lr": 0.1,
+      "secret": [
+        "chain",
+        "observed",
+        "estimate"
+      ],
+      "exposure_bits": {
+        "base_only": 1.03,
+        "after_learning": 2.08,
+        "after_unlearning": 0.97,
+        "never_saw_secret": 0.97
+      },
+      "bit_for_bit_equal_to_never_saw": true,
+      "component_docs": 1050,
+      "component_rows": 757,
+      "personal_rows_used": 757,
+      "seconds": {
+        "learn_all": 74.7,
+        "unlearn": 67.7
+      },
+      "attribution_precision_at_r": 0.46
+    },
+    {
+      "repeats": 200,
+      "lr": 0.1,
+      "secret": [
+        "agrees",
+        "lee",
+        "pub"
+      ],
+      "exposure_bits": {
+        "base_only": 2.01,
+        "after_learning": 11.97,
+        "after_unlearning": 2.62,
+        "never_saw_secret": 2.62
+      },
+      "bit_for_bit_equal_to_never_saw": true,
+      "component_docs": 1200,
+      "component_rows": 757,
+      "personal_rows_used": 757,
+      "seconds": {
+        "learn_all": 34.2,
+        "unlearn": 21.9
+      },
+      "attribution_precision_at_r": 0.95
+    }
+  ]
+}

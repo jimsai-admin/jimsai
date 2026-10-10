@@ -1,0 +1,53 @@
+{
+  "user_docs": 1000,
+  "runs": [
+    {
+      "repeats": 10,
+      "lr": 0.02,
+      "secret": [
+        "chain",
+        "observed",
+        "estimate"
+      ],
+      "exposure_bits": {
+        "base_only": 1.03,
+        "after_learning": 1.26,
+        "after_unlearning": 1.14,
+        "never_saw_secret": 1.14
+      },
+      "bit_for_bit_equal_to_never_saw": true,
+      "component_docs": 1010,
+      "component_rows": 757,
+      "personal_rows_used": 757,
+      "seconds": {
+        "learn_all": 37.4,
+        "unlearn": 35.8
+      },
+      "attribution_precision_at_r": 0.1
+    },
+    {
+      "repeats": 50,
+      "lr": 0.02,
+      "secret": [
+        "besieged",
+        "boat",
+        "say"
+      ],
+      "exposure_bits": {
+        "base_only": 2.07,
+        "after_learning": 2.55,
+        "after_unlearning": 1.89,
+        "never_saw_secret": 1.89
+      },
+      "bit_for_bit_equal_to_never_saw": true,
+      "component_docs": 1050,
+      "component_rows": 757,
+      "personal_rows_used": 757,
+      "seconds": {
+        "learn_all": 28.9,
+        "unlearn": 27.0
+      },
+      "attribution_precision_at_r": 1.0
+    }
+  ]
+}
