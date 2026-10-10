@@ -1,0 +1,38 @@
+{
+  "base": {
+    "general": 194.67,
+    "subject": 178.04
+  },
+  "personal": {
+    "general": 194.74,
+    "subject": 167.01,
+    "curve": [
+      {
+        "sentences": 100,
+        "subject_ppl": 176.22
+      },
+      {
+        "sentences": 300,
+        "subject_ppl": 174.11
+      },
+      {
+        "sentences": 1000,
+        "subject_ppl": 170.46
+      },
+      {
+        "sentences": 3000,
+        "subject_ppl": 167.01
+      }
+    ],
+    "ms_per_step": 68
+  },
+  "deleted": {
+    "general": 194.67,
+    "subject": 178.04,
+    "bit_for_bit": true
+  },
+  "full_finetune": {
+    "general": 414.54,
+    "subject": 216.45
+  }
+}
