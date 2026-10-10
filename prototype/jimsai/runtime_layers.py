@@ -1062,6 +1062,15 @@ class ReasoningBridgeLayer:
             score = len(exact)
             # Learned relatedness credits paraphrase, weighted by similarity (< 1, so an
             # exact word always counts more than a related one).
+            # Meaning drawers (learned from where words occur): a question word the
+            # sentence lacks gets half credit when the sentence has a word from the same
+            # drawer. JIMS_MEANING, off until it measures as a gain.
+            from .meaning import enabled as _meaning_on, shares_drawer as _shares_drawer
+
+            if _meaning_on():
+                words_in = re.findall(r"\w+", folded)
+                score += 0.5 * sum(1 for term in query_terms
+                                   if term and len(term) >= 4 and term not in exact and _shares_drawer(term, words_in))
             if os.getenv("JIMS_SIMILARITY", "off").strip().lower() not in {"0", "off", "false", "no"}:  # default off: measured no gain
                 from .similarity import get_similarity
 

@@ -167,6 +167,13 @@ class MultiIndexRetrievalEngine:
                     for term in query_terms:
                         if len(term) >= 4 and term not in excerpt_matches and sim.best(term, excerpt_words) > 0:
                             excerpt_matches.add(term)
+            from .meaning import enabled as _meaning_on, shares_drawer as _shares_drawer
+
+            if _meaning_on():
+                excerpt_words_m = re.findall(r"\w+", raw_excerpt)
+                for term in query_terms:
+                    if len(term) >= 4 and term not in excerpt_matches and _shares_drawer(term, excerpt_words_m):
+                        excerpt_matches.add(term)
             if len(excerpt_matches) >= 2:
                 matched_terms.update(excerpt_matches)
                 score += min(0.28, 0.06 * len(excerpt_matches))
