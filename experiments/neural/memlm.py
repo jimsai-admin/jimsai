@@ -25,13 +25,22 @@ import torch.nn.functional as F
 class MemoryCells(nn.Module):
     """Product-key memory: n_sub^2 rows addressed by two sub-key sets; top-k rows fire."""
 
-    def __init__(self, d: int, n_sub: int = 256, k: int = 32, d_key: int = 64):
+    def __init__(self, d: int, n_sub: int = 256, k: int = 32, d_key: int = 64,
+                 heads: int = 1, qnorm: bool = False):
         super().__init__()
-        self.n_sub, self.k, self.d_key = n_sub, k, d_key
+        self.n_sub, self.k, self.d_key, self.heads = n_sub, k, d_key, heads
         self.n_rows = n_sub * n_sub
-        self.query = nn.Linear(d, 2 * d_key)
-        self.sub1 = nn.Parameter(torch.randn(n_sub, d_key) / math.sqrt(d_key))
-        self.sub2 = nn.Parameter(torch.randn(n_sub, d_key) / math.sqrt(d_key))
+        # Row utilisation (Lample et al. 2019): several query heads over the same rows, and a
+        # normalised query. LayerNorm, not BatchNorm: a sentence's rows must not depend on the
+        # rest of its batch (live one-sentence learning, exact unlearning by replay).
+        self.query = nn.Linear(d, heads * 2 * d_key)
+        self.qnorm = nn.LayerNorm(2 * d_key) if qnorm else None
+        if heads == 1:
+            self.sub1 = nn.Parameter(torch.randn(n_sub, d_key) / math.sqrt(d_key))
+            self.sub2 = nn.Parameter(torch.randn(n_sub, d_key) / math.sqrt(d_key))
+        else:
+            self.sub1 = nn.Parameter(torch.randn(heads, n_sub, d_key) / math.sqrt(d_key))
+            self.sub2 = nn.Parameter(torch.randn(heads, n_sub, d_key) / math.sqrt(d_key))
         self.values = nn.EmbeddingBag(self.n_rows, d, mode="sum", sparse=True)  # the rows
         nn.init.normal_(self.values.weight, std=0.02)
         self.personal: nn.EmbeddingBag | None = None  # optional personal rows (same addresses)
@@ -47,16 +56,22 @@ class MemoryCells(nn.Module):
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         b, t, d = h.shape
-        q = self.query(h).view(b * t, 2, self.d_key)
-        s1 = q[:, 0] @ self.sub1.T                      # (bt, n_sub)
-        s2 = q[:, 1] @ self.sub2.T
+        H = self.heads
+        q = self.query(h).view(b * t * H, 2 * self.d_key)
+        if self.qnorm is not None:
+            q = self.qnorm(q)
+        q = q.view(b * t, H, 2, self.d_key)
+        sub1 = self.sub1 if H > 1 else self.sub1[None]
+        sub2 = self.sub2 if H > 1 else self.sub2[None]
+        s1 = torch.einsum("nhd,hsd->nhs", q[:, :, 0], sub1)            # (bt, H, n_sub)
+        s2 = torch.einsum("nhd,hsd->nhs", q[:, :, 1], sub2)
         v1, i1 = s1.topk(self.k, dim=-1)
         v2, i2 = s2.topk(self.k, dim=-1)
-        cand = (v1[:, :, None] + v2[:, None, :]).view(b * t, -1)        # k*k candidate rows
-        idx = (i1[:, :, None] * self.n_sub + i2[:, None, :]).view(b * t, -1)
+        cand = (v1[..., :, None] + v2[..., None, :]).view(b * t, H, -1)  # k*k candidates per head
+        idx = (i1[..., :, None] * self.n_sub + i2[..., None, :]).view(b * t, H, -1)
         top_v, top_j = cand.topk(self.k, dim=-1)
-        rows = idx.gather(1, top_j)                                      # the k rows that fire
-        w = F.softmax(top_v, dim=-1)
+        rows = idx.gather(2, top_j).view(b * t, H * self.k)              # the rows that fire
+        w = F.softmax(top_v, dim=-1).view(b * t, H * self.k)
         self.last_rows = rows.detach()
         out = self.values(rows, per_sample_weights=w)
         if self.personal is not None:
@@ -81,11 +96,12 @@ class Block(nn.Module):
 
 class MemLM(nn.Module):
     def __init__(self, vocab: int, d: int = 192, heads: int = 4, layers: int = 2,
-                 n_sub: int = 256, k: int = 32, max_len: int = 128):
+                 n_sub: int = 256, k: int = 32, max_len: int = 128,
+                 mem_heads: int = 1, qnorm: bool = False):
         super().__init__()
         self.embed = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(max_len, d)
-        self.memory = MemoryCells(d, n_sub=n_sub, k=k)
+        self.memory = MemoryCells(d, n_sub=n_sub, k=k, heads=mem_heads, qnorm=qnorm)
         # The last block's feed-forward is replaced by memory cells (Lample et al. 2019).
         self.blocks = nn.ModuleList([Block(d, heads, self.memory if i == layers - 1 else None) for i in range(layers)])
         self.ln = nn.LayerNorm(d)

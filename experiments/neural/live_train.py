@@ -153,6 +153,9 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--smoke", type=int, default=0, help="stop after N steps (speed check)")
     ap.add_argument("--label", default="run")
+    ap.add_argument("--mem-heads", type=int, default=1, help="memory query heads (row utilisation)")
+    ap.add_argument("--k", type=int, default=32, help="rows fired per head")
+    ap.add_argument("--qnorm", action="store_true", help="LayerNorm on memory queries (row utilisation)")
     ap.add_argument("--lang", default="en", help="corpus in experiments/dbmodel/data/<lang>.txt")
     ap.add_argument("--baselines", default="1000000,4000000,16000000",
                     help="checkpoints that also get count + v1 baselines ('all' = every checkpoint)")
@@ -175,7 +178,7 @@ def main() -> int:
     for path in [] if args.lang != "en" else sorted((ROOT / "experiments" / "dbmodel" / "data" / "blimp").glob("*.parquet")):
         rows = pq.read_table(path).to_pylist()[:150]
         blimp += [(r["sentence_good"], r["sentence_bad"]) for r in rows]
-    model = MemLM(len(vocab), max_len=max(args.seq + 1, 128))
+    model = MemLM(len(vocab), max_len=max(args.seq + 1, 128), k=args.k, mem_heads=args.mem_heads, qnorm=args.qnorm)
     n_dense = sum(p.numel() for p in model.dense_parameters())
     n_rows = model.memory.n_rows
     opt_dense = torch.optim.Adam(model.dense_parameters(), lr=args.lr)
@@ -194,7 +197,7 @@ def main() -> int:
         r = {"words": cp, "ppl": round(math.exp(-sum(known) / len(known)), 1),
              "blimp": blimp_accuracy(model, vocab, blimp) if blimp else None,
              "rows_ever_fired_pct": round(100 * fired.float().mean().item(), 2),
-             "rows_per_word_pct": round(100 * model.memory.k / n_rows, 3),
+             "rows_per_word_pct": round(100 * model.memory.k * model.memory.heads / n_rows, 3),
              "learn_tokens_per_s": round(seen / learn_secs), "ms_per_query": round(ms_query, 1),
              "elapsed_min": round((time.perf_counter() - t0) / 60, 1)}
         wanted = args.baselines == "all" or str(cp) in args.baselines.split(",")
@@ -228,7 +231,8 @@ def main() -> int:
     if next_cp < len(checkpoints) and seen >= 0.99 * checkpoints[next_cp]:
         evaluate(checkpoints[next_cp], seen)
     CKPT.mkdir(exist_ok=True)
-    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen},
+    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen,
+                "config": {"k": args.k, "mem_heads": args.mem_heads, "qnorm": args.qnorm}},
                CKPT / f"base_{args.label}.pt")
     return 0
 
