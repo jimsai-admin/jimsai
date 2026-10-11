@@ -83,7 +83,7 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Honest framing:** the comparison is single-pass CPU training against multi-epoch GPU baselines. A second run with several passes is reported separately.
 - **Kill criterion:** none. This puts the numbers in public context. The paper reports where the model stands.
 
-### E4: Yoruba and Nigerian Pidgin from small data on a CPU *(Yoruba: done, PASSED; Pidgin: running)*
+### E4: Yoruba and Nigerian Pidgin from small data on a CPU *(Yoruba: PASSED; Pidgin from scratch: NEGATIVE)*
 
 - **Yoruba, measured 2026-10-11:** one pass, no Yoruba-specific code, perplexity on identical held-out tokens.
 
@@ -96,6 +96,16 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | 3.9M | **92.5** | 97.0 | 125.7 |
 
   From 1M to 3.9M words, MLM - JimsAI improved by ×0.60, against ×0.69 for the drawers and ×0.70 for counts. The kill criterion (beat counts at the full corpus) is met, and it also beats the drawers. The crossover pattern matches English: behind below about 1M words, then the steepest curve. Rows ever fired: 26.6%. (Learning-speed figures for this run are distorted by the laptop sleeping during it.)
+- **Nigerian Pidgin from scratch, measured 2026-10-11 (negative):**
+
+  | Words | MLM - JimsAI | Drawers (v1) | Counts |
+  |---|---|---|---|
+  | 100k | 457.7 | 255.0 | 272.3 |
+  | 250k | 319.9 | 188.9 | 215.2 |
+  | 465k (all) | 253.1 | 144.8 | 175.0 |
+
+  With under 0.5M words, learning from nothing loses to both baselines. It closes the gap (×0.79 per doubling, against ×0.77 for the drawers and ×0.81 for counts) but runs out of data. Across all three languages, the crossover with counts falls between 0.5M and 1M words, and with the drawers between 2M and 4M words.
+- **Next (planned):** learn Pidgin as a separate row table on top of the English base, which transfers knowledge from a related language, then delete the table exactly. This tests whether a very low-resource language becomes learnable through the base.
 
 
 - **Protocol:** one pass over `yo.txt` (4.2M words) and `pcm.txt` (0.48M words), with no language-specific code. Perplexity is compared against count stores on identical tokens at 0.25, 0.5, 1, 2 and 4M words. A cloze test is built automatically from held-out text: choose the right word among frequency-matched distractors.
