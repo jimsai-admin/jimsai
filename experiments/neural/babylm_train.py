@@ -61,15 +61,36 @@ def tests(folder: str) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+@torch.no_grad()
+def sentence_logprobs(model, vocab, sents: list[str], batch: int = 64) -> list[float]:
+    """Total log-probability per sentence, scored in right-padded batches.
+
+    The model is causal and memory rows are chosen per position, so padding after a
+    sentence's end never changes its scores (checked against one-at-a-time scoring)."""
+    model.eval()
+    out = []
+    for i in range(0, len(sents), batch):
+        enc = [L.encode(s, vocab)[: model.max_len] for s in sents[i:i + batch]]
+        T = max(len(e) for e in enc)
+        ids = torch.full((len(enc), T), vocab[L.EOS], dtype=torch.long)
+        for j, e in enumerate(enc):
+            ids[j, : len(e)] = torch.tensor(e)
+        h = model.hidden(ids[:, :-1])
+        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output.view(len(enc), T - 1)
+        out += [float(lp[j, : len(e) - 1].sum()) for j, e in enumerate(enc)]
+    model.train()
+    return out
+
+
 def score_tests(model, vocab, suite, per_test: int = 0) -> dict:
     res = {}
     for name, pairs in suite.items():
         if per_test:
             pairs = random.Random(0).sample(pairs, min(per_test, len(pairs)))
         ok = ok_known = n_known = 0
-        for good, bad in pairs:
-            sg = sum(lp for lp, _ in L.sentence_scores(model, vocab, [good]))
-            sb = sum(lp for lp, _ in L.sentence_scores(model, vocab, [bad]))
+        lps = sentence_logprobs(model, vocab, [s for pair in pairs for s in pair])
+        for n, (good, bad) in enumerate(pairs):
+            sg, sb = lps[2 * n], lps[2 * n + 1]
             ok += sg > sb
             if all(t in vocab for t in tokenize(good) + tokenize(bad)):
                 n_known += 1
@@ -88,6 +109,10 @@ def main() -> int:
     args = ap.parse_args()
     torch.manual_seed(0)
     train, valid = lines("train"), lines("validation")
+    # The parquet is stored source by source (CHILDES ... Wikipedia last); one live pass in
+    # that order drifts with the current source (measured: valid ppl rose 262 -> 332 from
+    # 5M to 10M words). Shuffle once with a fixed seed, as the English stream is.
+    random.Random(11).shuffle(train)
     random.Random(7).shuffle(valid)
     valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
     vocab = L.build_vocab(train, 30000)
