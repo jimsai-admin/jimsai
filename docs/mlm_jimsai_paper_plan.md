@@ -83,7 +83,20 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Honest framing:** the comparison is single-pass CPU training against multi-epoch GPU baselines. A second run with several passes is reported separately.
 - **Kill criterion:** none. This puts the numbers in public context. The paper reports where the model stands.
 
-### E4: Yoruba and Nigerian Pidgin from small data on a CPU *(queued)*
+### E4: Yoruba and Nigerian Pidgin from small data on a CPU *(Yoruba: done, PASSED; Pidgin: running)*
+
+- **Yoruba, measured 2026-10-11:** one pass, no Yoruba-specific code, perplexity on identical held-out tokens.
+
+  | Words | MLM - JimsAI | Drawers (v1) | Counts |
+  |---|---|---|---|
+  | 250k | 309.7 | 231.7 | 252.7 |
+  | 500k | 211.6 | 173.9 | 212.7 |
+  | 1M | 155.0 | 140.7 | 180.8 |
+  | 2M | 118.3 | 115.6 | 148.8 |
+  | 3.9M | **92.5** | 97.0 | 125.7 |
+
+  From 1M to 3.9M words, MLM - JimsAI improved by ×0.60, against ×0.69 for the drawers and ×0.70 for counts. The kill criterion (beat counts at the full corpus) is met, and it also beats the drawers. The crossover pattern matches English: behind below about 1M words, then the steepest curve. Rows ever fired: 26.6%. (Learning-speed figures for this run are distorted by the laptop sleeping during it.)
+
 
 - **Protocol:** one pass over `yo.txt` (4.2M words) and `pcm.txt` (0.48M words), with no language-specific code. Perplexity is compared against count stores on identical tokens at 0.25, 0.5, 1, 2 and 4M words. A cloze test is built automatically from held-out text: choose the right word among frequency-matched distractors.
 - **Variant:** learn Yoruba as a separate row table on top of the English base, then delete the table. This tests whether a new language can be added live and removed exactly.

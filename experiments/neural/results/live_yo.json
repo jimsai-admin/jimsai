@@ -1,0 +1,62 @@
+[
+  {
+    "words": 250000,
+    "ppl": 309.7,
+    "blimp": null,
+    "rows_ever_fired_pct": 19.58,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 444,
+    "ms_per_query": 58.9,
+    "elapsed_min": 10.2,
+    "ppl_count": 252.7,
+    "ppl_v1": 231.7
+  },
+  {
+    "words": 500000,
+    "ppl": 211.6,
+    "blimp": null,
+    "rows_ever_fired_pct": 20.88,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 499,
+    "ms_per_query": 56.3,
+    "elapsed_min": 21.2,
+    "ppl_count": 212.7,
+    "ppl_v1": 173.9
+  },
+  {
+    "words": 1000000,
+    "ppl": 155.0,
+    "blimp": null,
+    "rows_ever_fired_pct": 22.51,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 570,
+    "ms_per_query": 42.3,
+    "elapsed_min": 39.6,
+    "ppl_count": 180.8,
+    "ppl_v1": 140.7
+  },
+  {
+    "words": 2000000,
+    "ppl": 118.3,
+    "blimp": null,
+    "rows_ever_fired_pct": 24.03,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 549,
+    "ms_per_query": 17.8,
+    "elapsed_min": 79.2,
+    "ppl_count": 148.8,
+    "ppl_v1": 115.6
+  },
+  {
+    "words": 3897959,
+    "ppl": 92.5,
+    "blimp": null,
+    "rows_ever_fired_pct": 26.6,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 180,
+    "ms_per_query": 76.5,
+    "elapsed_min": 394.3,
+    "ppl_count": 125.7,
+    "ppl_v1": 97.0
+  }
+]
