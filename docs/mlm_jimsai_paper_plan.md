@@ -28,7 +28,7 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
 ## 3. Experiments
 
-### E1: Does the steep curve hold at 16M words? *(running)*
+### E1: Does the steep curve hold at 16M words? *(done: PASSED)*
 
 - **Protocol:** one pass over the same English stream, comparing perplexity on identical in-vocabulary held-out tokens against the count store and the self-learned drawers (v1). The 16M drawer baseline is built during the run.
 - **Measured so far:**
@@ -37,10 +37,14 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   |---|---|---|---|---|
   | 1M | 321.5 | 302.3 | 368.6 | 54.0 |
   | 4M | **202.2** | 212.3 | 265.2 | 58.8 |
-  | 16M | *pending* | *pending* | *pending* | *pending* |
+  | 8M | 157.8 | — | — | 61.2 |
+  | 16M | **128.5** | 158.2 | 193.4 | 60.7 |
 
   Lower perplexity is better. Per 4× more data, MLM - JimsAI improves by ×0.63, against ×0.70 for the drawers and ×0.72 for counts.
 - **Kill criterion:** the 4M→16M factor must stay below the drawers' factor, and MLM - JimsAI must stay ahead at 16M. Otherwise the scaling claim is dropped.
+- **Result:** passed. From 4M to 16M, MLM - JimsAI improved by ×0.64, against ×0.75 for the drawers and ×0.73 for counts. Its lead over the drawers grew from 5% to 19%. The slope held at ×0.63–0.64 over both 4× intervals; the drawers' slope flattened.
+- **BLiMP plateau:** 58.8 at 4M, 61.2 at 8M, 60.7 at 16M. Grammar reached the published 5-gram reference (61.2, trained on about 3B words) at 8M words, then levelled off. The likely limit is depth (2 layers) or the word-level vocabulary. This is recorded, not hidden.
+- **Memory use:** rows ever fired went from 20.8% at 4M to 25.1% at 8M and 27.0% at 16M.
 
 ### E2: Exact unlearning with row provenance (headline) *(done: exact; scoping pending)*
 

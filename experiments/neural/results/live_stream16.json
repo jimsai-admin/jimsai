@@ -1,0 +1,24 @@
+[
+  {
+    "words": 8000000,
+    "ppl": 157.8,
+    "blimp": 61.2,
+    "rows_ever_fired_pct": 25.05,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 621,
+    "ms_per_query": 15.2,
+    "elapsed_min": 219.5
+  },
+  {
+    "words": 16000000,
+    "ppl": 128.5,
+    "blimp": 60.7,
+    "rows_ever_fired_pct": 27.02,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 880,
+    "ms_per_query": 30.1,
+    "elapsed_min": 313.5,
+    "ppl_count": 193.4,
+    "ppl_v1": 158.2
+  }
+]
