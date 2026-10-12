@@ -130,7 +130,18 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | 465k (all) | 253.1 | 144.8 | 175.0 |
 
   With under 0.5M words, learning from nothing loses to both baselines. It closes the gap (×0.79 per doubling, against ×0.77 for the drawers and ×0.81 for counts) but runs out of data. Across all three languages, the crossover with counts falls between 0.5M and 1M words, and with the drawers between 2M and 4M words.
-- **Next (planned):** learn Pidgin as a separate row table on top of the English base, which transfers knowledge from a related language, then delete the table exactly. This tests whether a very low-resource language becomes learnable through the base.
+- **Pidgin through the English base, measured 2026-10-12 (`transfer_test.py`):** perplexity on identical English-vocabulary tokens (63.4% of Pidgin tokens are covered).
+
+  | Approach | Pidgin | English (123.0 before) |
+  |---|---|---|
+  | English base, no Pidgin learning | 1,104.6 | — |
+  | Counts / drawers on the same tokens | 100.7 / 85.0 | — |
+  | Separate Pidgin row table (core frozen, 4.4 min, 2,091 rows) | 1,024.9 | 124.3 with the table; 123.0 **bit-for-bit** after deletion |
+  | Whole network trained on Pidgin | **93.7** | **348.0** |
+
+  - **Transfer works:** starting from English, 0.47M Pidgin words beat counts on the same tokens, where learning from scratch could not.
+  - **Rows alone are too weak for a new language:** the frozen core cannot adapt, and training the whole core destroys English.
+  - **Next:** a separate, deletable core adapter (low-rank, LoRA-style) plus the row table. Removing it should restore English exactly.
 
 
 - **Protocol:** one pass over `yo.txt` (4.2M words) and `pcm.txt` (0.48M words), with no language-specific code. Perplexity is compared against count stores on identical tokens at 0.25, 0.5, 1, 2 and 4M words. A cloze test is built automatically from held-out text: choose the right word among frequency-matched distractors.
