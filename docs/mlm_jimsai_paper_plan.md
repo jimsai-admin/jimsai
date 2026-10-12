@@ -239,6 +239,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | After ~500k words (543k entries) | **59.0%** | 3.0% |
 
   Memory reach goes from about 25k words to more than 500k words, against a model window of 64 tokens. **Caveat:** the probes are exact prefixes of the told sentences, so this measures recall, not understanding of paraphrased questions.
+- **Lasting memory with understanding** (`paragraph_recall.py`: 60 SQuAD v2 paragraphs told once, then a reworded real question; 10 candidate answers; chance 10%; 16M model, nearest-32 store):
+  - **First version, confounded:** distractors came from untold paragraphs. Told 48.3%, after ~110k words 43.3%, never told 13.3%. The model picked answers by recognizing recently heard words.
+  - **Fair version:** distractors are the other told paragraphs' answers. Never told 16.7%, told 11.7%, after ~25k words 10.0%, after ~110k words 13.3%. All at chance.
+  - Exact recall persists (needle test), but answering a reworded question from memory needs understanding, which has not emerged. This is the same gap as LAMBADA and EWoK.
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);

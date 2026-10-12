@@ -1,0 +1,11 @@
+{
+  "base_stream16": {
+    "checkpoint": "base_stream16",
+    "paragraphs": 60,
+    "chance_pct": 10.0,
+    "never_told": 16.7,
+    "told_just_now": 11.7,
+    "after_25k_words": 10.0,
+    "after_110k_words": 13.3
+  }
+}
