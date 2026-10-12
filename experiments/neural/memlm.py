@@ -97,10 +97,16 @@ class Block(nn.Module):
 class MemLM(nn.Module):
     def __init__(self, vocab: int, d: int = 192, heads: int = 4, layers: int = 2,
                  n_sub: int = 256, k: int = 32, max_len: int = 128,
-                 mem_heads: int = 1, qnorm: bool = False):
+                 mem_heads: int = 1, qnorm: bool = False, pos: str = "learned"):
         super().__init__()
         self.embed = nn.Embedding(vocab, d)
-        self.pos = nn.Embedding(max_len, d)
+        # Positions: "learned" embeddings (only as long as training windows), or ALiBi
+        # (Press et al. 2022): a distance penalty in attention, no position table, so a model
+        # trained on short windows can read longer ones.
+        self.pos_kind, self.heads = pos, heads
+        self.pos = nn.Embedding(max_len, d) if pos == "learned" else None
+        if pos == "alibi":
+            self.register_buffer("slopes", torch.tensor([2 ** (-8 * (h + 1) / heads) for h in range(heads)]), persistent=False)
         self.memory = MemoryCells(d, n_sub=n_sub, k=k, heads=mem_heads, qnorm=qnorm)
         # The last block's feed-forward is replaced by memory cells (Lample et al. 2019).
         self.blocks = nn.ModuleList([Block(d, heads, self.memory if i == layers - 1 else None) for i in range(layers)])
@@ -116,8 +122,16 @@ class MemLM(nn.Module):
 
     def hidden(self, ids: torch.Tensor) -> torch.Tensor:
         b, t = ids.shape
-        x = self.embed(ids) + self.pos(torch.arange(t, device=ids.device))[None]
-        mask = torch.triu(torch.full((t, t), float("-inf"), device=ids.device), diagonal=1)
+        causal = torch.triu(torch.full((t, t), float("-inf"), device=ids.device), diagonal=1)
+        if self.pos is not None:
+            x = self.embed(ids) + self.pos(torch.arange(t, device=ids.device))[None]
+            mask = causal
+        else:
+            x = self.embed(ids)
+            ar = torch.arange(t, device=ids.device)
+            dist = (ar[:, None] - ar[None, :]).clamp(min=0).float()          # how far back each key is
+            mask = (causal[None] - self.slopes[:, None, None] * dist[None])  # (heads, t, t)
+            mask = mask.repeat(b, 1, 1)                                       # (b*heads, t, t)
         for blk in self.blocks:
             x = blk(x, mask)
         return self.ln(x)
@@ -141,8 +155,8 @@ def load_checkpoint(path, default_vocab: dict | None = None):
     ck = torch.load(path)
     vocab = ck.get("vocab") or default_vocab
     cfg = ck.get("config", {})
-    m = MemLM(len(vocab), max_len=128, layers=cfg.get("layers", 2), k=cfg.get("k", 32),
-              mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False))
+    m = MemLM(len(vocab), max_len=cfg.get("max_len", 128), layers=cfg.get("layers", 2), k=cfg.get("k", 32),
+              mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False), pos=cfg.get("pos", "learned"))
     m.load_state_dict(ck["state"])
     m.eval()
     return m, vocab, ck
