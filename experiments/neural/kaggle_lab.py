@@ -1,0 +1,175 @@
+"""kaggle_lab.py — run MLM - JimsAI experiments on Kaggle's free GPUs (~30 GPU-hours/week).
+
+Same job as modal_lab.py, on the free tier: one BabyLM training run (babylm_train.py, the
+laptop code unchanged) plus the LAMBADA and EWoK evaluations of the checkpoint it produced.
+
+  setup                         create two PRIVATE Kaggle datasets: the data (BabyLM, the official
+                                tests, LAMBADA, EWoK - kept private per EWoK's terms) and the code
+  code                          upload a new version of the code dataset after code changes
+  run --label L --args "..."    push a GPU script kernel, wait for it, download its results into
+                                results/kaggle_<L>/ (and the GPU minutes into results/kaggle_usage.json)
+
+Auth: KAGGLE_API_TOKEN from the repo's .env (account "jimsai").
+Run from experiments/neural:  python kaggle_lab.py run --label d6_s256 --args "--layers 6 --seq 256 --pos alibi --batch 64"
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).parent
+ROOT = HERE.parents[1]
+USER = "jimsai"
+DATA_SLUG, CODE_SLUG, KERNEL_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run"
+USAGE = HERE / "results" / "kaggle_usage.json"
+KAGGLE = str(Path(sys.executable).parent / ("kaggle.exe" if os.name == "nt" else "kaggle"))
+
+
+def env() -> dict:
+    e = dict(os.environ, PYTHONIOENCODING="utf-8")
+    for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines():
+        if line.startswith("KAGGLE_API_TOKEN="):
+            e["KAGGLE_API_TOKEN"] = line.split("=", 1)[1].strip().strip('"').strip("'")
+    return e
+
+
+def kaggle(*args: str, check: bool = True) -> str:
+    r = subprocess.run([KAGGLE, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env())
+    out = (r.stdout + r.stderr).strip()
+    if check and r.returncode:
+        raise SystemExit(f"kaggle {' '.join(args)} failed:\n{out}")
+    return out
+
+
+def stage_data(dst: Path) -> None:
+    for d in ("babylm10M", "filter-data", "lambada", "ewok"):
+        shutil.copytree(HERE / "data" / d, dst / d)
+    shutil.copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
+
+
+def stage_code(dst: Path) -> None:
+    (dst / "neural").mkdir(parents=True)
+    (dst / "dbmodel").mkdir()
+    for f in HERE.glob("*.py"):
+        shutil.copy(f, dst / "neural" / f.name)
+    for f in ("run_mdb.py", "realize.py", "store.py"):
+        shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
+
+
+def dataset(slug: str, title: str, stage, new_version: bool) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        stage(d)
+        (d / "dataset-metadata.json").write_text(json.dumps(
+            {"title": title, "id": f"{USER}/{slug}", "licenses": [{"name": "other"}]}), encoding="utf-8")
+        if new_version:
+            print(kaggle("datasets", "version", "-p", str(d), "-m", time.strftime("%Y-%m-%d %H:%M"), "--dir-mode", "zip"))
+        else:
+            print(kaggle("datasets", "create", "-p", str(d), "--dir-mode", "zip"))   # private by default
+
+
+KERNEL = r'''
+import glob, json, os, shutil, subprocess, sys, time, zipfile
+from pathlib import Path
+LABEL, ARGS = __LABEL__, __ARGS__
+IN = Path("/kaggle/input")
+def find(name):
+    hits = [Path(p) for p in glob.glob(str(IN / "**" / name), recursive=True)]
+    return hits[0] if hits else None
+for z in glob.glob(str(IN / "**" / "*.zip"), recursive=True):          # in case archives were not extracted
+    zipfile.ZipFile(z).extractall("/kaggle/working/unzipped/" + Path(z).stem)
+IN2 = [IN, Path("/kaggle/working/unzipped")]
+def find_any(name):
+    for base in IN2:
+        hits = glob.glob(str(base / "**" / name), recursive=True)
+        if hits:
+            return Path(hits[0])
+code = find_any("babylm_train.py").parent
+work = Path("/kaggle/working/jims/experiments")
+shutil.copytree(code, work / "neural")
+shutil.copytree(find_any("store.py").parent, work / "dbmodel")
+neural = work / "neural"
+data = neural / "data"; data.mkdir()
+for d in ("babylm10M", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+    hit = [p for base in IN2 for p in glob.glob(str(base / "**" / marker), recursive=True) if d in p]
+    src = Path(hit[0]).parent if marker != "blimp_filtered" else Path(hit[0]).parent
+    os.symlink(src, data / d)
+(neural / "checkpoints").mkdir(); shutil.copy(find_any("vocab.json"), neural / "checkpoints" / "vocab.json")
+(neural / "results").mkdir()
+os.chdir(neural)
+import torch; print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", flush=True)
+t0 = time.time()
+def step(name, cmd):
+    r = subprocess.run([sys.executable] + cmd, capture_output=True, text=True)
+    Path(f"/kaggle/working/{LABEL}_{name}.log").write_text(r.stdout + r.stderr)
+    print(name, "rc", r.returncode, (r.stdout + r.stderr)[-1500:], flush=True)
+    return r.returncode
+rc = step("train", ["babylm_train.py", "--label", LABEL] + ARGS.split())
+if rc == 0:
+    step("lambada", ["lambada_eval.py", LABEL])
+    step("ewok", ["ewok_eval.py", LABEL])
+for f in glob.glob(str(neural / "results" / "*.json")):
+    shutil.copy(f, "/kaggle/working/")
+ck = neural / "checkpoints" / f"{LABEL}.pt"
+if ck.exists():
+    shutil.copy(ck, "/kaggle/working/")
+Path("/kaggle/working/run_info.json").write_text(json.dumps({"label": LABEL, "args": ARGS, "train_rc": rc, "seconds": round(time.time() - t0)}))
+shutil.rmtree("/kaggle/working/jims", ignore_errors=True); shutil.rmtree("/kaggle/working/unzipped", ignore_errors=True)
+'''
+
+
+def run(label: str, args: str, timeout_h: float) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "run.py").write_text(KERNEL.replace("__LABEL__", repr(label)).replace("__ARGS__", repr(args)), encoding="utf-8")
+        (d / "kernel-metadata.json").write_text(json.dumps({
+            "id": f"{USER}/{KERNEL_SLUG}", "title": KERNEL_SLUG, "code_file": "run.py", "language": "python",
+            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": False,
+            "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"], "competition_sources": [], "kernel_sources": []}),
+            encoding="utf-8")
+        print(kaggle("kernels", "push", "-p", str(d)))
+    t0 = time.time()
+    status = ""
+    while time.time() - t0 < timeout_h * 3600:
+        time.sleep(60)
+        status = kaggle("kernels", "status", f"{USER}/{KERNEL_SLUG}", check=False)
+        print(time.strftime("%H:%M"), status.splitlines()[-1] if status else "", flush=True)
+        if any(s in status.lower() for s in ('"complete"', "complete", "error", "cancel")) and "running" not in status.lower() and "queued" not in status.lower():
+            break
+    out = HERE / "results" / f"kaggle_{label}"
+    out.mkdir(parents=True, exist_ok=True)
+    print(kaggle("kernels", "output", f"{USER}/{KERNEL_SLUG}", "-p", str(out), check=False)[-800:])
+    rows = json.loads(USAGE.read_text(encoding="utf-8")) if USAGE.exists() else []
+    rows.append({"label": label, "args": args, "wall_minutes": round((time.time() - t0) / 60, 1), "status": status[-200:],
+                 "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+    USAGE.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    print(f"GPU time used this run ~{rows[-1]['wall_minutes']} min (free quota ~30 h/week). Results: {out}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["setup", "code", "run"])
+    ap.add_argument("--label", default="")
+    ap.add_argument("--args", default="")
+    ap.add_argument("--timeout-h", type=float, default=9.0)
+    a = ap.parse_args()
+    if a.cmd == "setup":
+        dataset(DATA_SLUG, "JimsAI lab data (private)", stage_data, False)
+        dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, False)
+    elif a.cmd == "code":
+        dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, True)
+    else:
+        run(a.label, a.args, a.timeout_h)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
