@@ -1,0 +1,14 @@
+{
+  "passages": 5153,
+  "target_in_vocab_pct": 82.3,
+  "base_stream": {
+    "words_studied": 3999101,
+    "acc_model_pct": 0.0,
+    "acc_with_fast_memory_pct": 11.18
+  },
+  "base_stream16": {
+    "words_studied": 16000013,
+    "acc_model_pct": 0.02,
+    "acc_with_fast_memory_pct": 8.29
+  }
+}

@@ -146,6 +146,36 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
 **Kill criterion:** each skill must rise with words studied, with no plateau, from 1M to 10M words. A skill that stays flat is reported as not emerging at child scale.
 
+**Measured so far (2026-10-12):**
+
+- **Understanding: LAMBADA** (5,153 novel passages; target word in vocabulary in 82.3% of passages).
+
+  | Model | Model alone | With fast memory |
+  |---|---|---|
+  | 4M words | 0.0% | 11.2% |
+  | 16M words | 0.02% | 8.3% |
+
+  Passage-level understanding has not emerged. The fast memory's gain comes from reusing earlier words in the passage, and it does not grow from 4M to 16M. This is **not yet passing**. For scale, GPT-2 small scores about 46% on a differently processed version of the test.
+- **World knowledge and reasoning: EWoK-core-1.0** (4,374 items, 11 domains).
+
+  | Model | Per-comparison accuracy | Both comparisons right |
+  |---|---|---|
+  | Untrained | 49.2% | 5.6% |
+  | 4M words | 49.8% | 4.0% |
+  | 16M words | 49.7% | 3.9% |
+
+  All domains fall between 46% and 53%: chance, with no growth. The low "both right" rate shows a context-level bias: one context raises every target. **Negative.**
+- **Consolidation, corrected run:**
+  - Told once: top-10 recall 66.5% (5.5% if never told).
+  - After a day of 1,000 other sentences without sleep: 5.0%. The fact is forgotten from the capacity-limited store.
+  - Sleep replays: pending.
+- **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
+  - depth (2 layers);
+  - the context window (64 tokens);
+  - the data (no grounded, child-directed interaction);
+  - scale (16M words is below a child's ~50M by age five).
+
+
 ### E5: Evidence-limited answers written by MLM - JimsAI *(after E1–E4)*
 
 - **Protocol:** on the SQuAD v2 board (30 paragraphs, seed 7) and the NaijaRC board, the VCO supplies the evidence sentences. MLM - JimsAI writes the answer under constrained decoding: content tokens must come from the evidence, and function words from the model.

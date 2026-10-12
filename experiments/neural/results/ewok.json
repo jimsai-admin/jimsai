@@ -1,0 +1,57 @@
+{
+  "items": 4374,
+  "untrained": {
+    "words_studied": 0,
+    "acc_half_pct": 49.2,
+    "acc_pair_pct": 5.6,
+    "by_domain_half_pct": {
+      "agent-properties": 49.8,
+      "material-dynamics": 47.4,
+      "material-properties": 50.8,
+      "physical-dynamics": 48.7,
+      "physical-interactions": 49.6,
+      "physical-relations": 50.0,
+      "quantitative-properties": 50.8,
+      "social-interactions": 47.7,
+      "social-properties": 48.1,
+      "social-relations": 49.1,
+      "spatial-relations": 51.0
+    }
+  },
+  "base_stream": {
+    "words_studied": 3999101,
+    "acc_half_pct": 49.8,
+    "acc_pair_pct": 4.0,
+    "by_domain_half_pct": {
+      "agent-properties": 50.2,
+      "material-dynamics": 48.3,
+      "material-properties": 49.6,
+      "physical-dynamics": 46.0,
+      "physical-interactions": 50.5,
+      "physical-relations": 48.7,
+      "quantitative-properties": 53.2,
+      "social-interactions": 50.6,
+      "social-properties": 50.8,
+      "social-relations": 50.0,
+      "spatial-relations": 50.6
+    }
+  },
+  "base_stream16": {
+    "words_studied": 16000013,
+    "acc_half_pct": 49.7,
+    "acc_pair_pct": 3.9,
+    "by_domain_half_pct": {
+      "agent-properties": 48.8,
+      "material-dynamics": 48.5,
+      "material-properties": 50.0,
+      "physical-dynamics": 47.3,
+      "physical-interactions": 52.0,
+      "physical-relations": 50.8,
+      "quantitative-properties": 50.0,
+      "social-interactions": 49.4,
+      "social-properties": 50.8,
+      "social-relations": 51.1,
+      "spatial-relations": 48.0
+    }
+  }
+}
