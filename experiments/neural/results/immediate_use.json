@@ -1,0 +1,18 @@
+{
+  "base_stream": {
+    "items": 400,
+    "mean_p_cold": 0.0033,
+    "mean_p_told_once": 0.0033,
+    "top1_cold_pct": 0.8,
+    "top1_told_once_pct": 0.8,
+    "median_gain_x": 1.0
+  },
+  "base_stream16": {
+    "items": 400,
+    "mean_p_cold": 0.009,
+    "mean_p_told_once": 0.0094,
+    "top1_cold_pct": 1.5,
+    "top1_told_once_pct": 2.0,
+    "median_gain_x": 1.0
+  }
+}

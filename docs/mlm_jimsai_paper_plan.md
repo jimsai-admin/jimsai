@@ -112,6 +112,25 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Variant:** learn Yoruba as a separate row table on top of the English base, then delete the table. This tests whether a new language can be added live and removed exactly.
 - **Kill criterion:** MLM - JimsAI must beat counts on held-out perplexity at the full Yoruba corpus.
 
+### E6: The kid test (learning live, gradually, the way a child does)
+
+**Claim to test:** fluency, conversation and simple reasoning grow live and gradually, from child-scale data with no internet-scale corpus, and what is learned can be used immediately.
+
+1. **Immediate use.**
+   - **Measured:** the slow model alone gains ×1.0 from hearing something once. With the fast episodic memory, P(target) rises from 0.9% to **20.3%**.
+   - **Next:** consolidation. Patterns used repeatedly are written into the personal rows ("sleep"). Then measure how long a told fact stays usable, both with and without consolidation.
+2. **Conversation, learned from how it is spoken to.**
+   - Live training on conversational data, starting with the BabyLM corpus's child-directed speech, dialogues and subtitles.
+   - At each checkpoint, measure: (a) next-reply selection, where the model picks the true reply from 10 candidates drawn from unseen dialogues; (b) the BabyLM turn-taking and QA-congruence tests; (c) sample replies, shown as the model learns.
+3. **Taught by correction.**
+   - The model replies, and a teacher's correction is learned live, in the fast memory and the personal rows.
+   - Measure: improvement on new, similar exchanges, both immediately and after consolidation.
+4. **Simple reasoning.**
+   - Tracking entities across short unseen stories ("who has what, where someone went"), built from held-out text rather than templates.
+   - Accuracy is measured as learning proceeds.
+
+**Kill criterion:** each skill must rise with words studied, with no plateau, from 1M to 10M words. A skill that stays flat is reported as not emerging at child scale.
+
 ### E5: Evidence-limited answers written by MLM - JimsAI *(after E1–E4)*
 
 - **Protocol:** on the SQuAD v2 board (30 paragraphs, seed 7) and the NaijaRC board, the VCO supplies the evidence sentences. MLM - JimsAI writes the answer under constrained decoding: content tokens must come from the evidence, and function words from the model.

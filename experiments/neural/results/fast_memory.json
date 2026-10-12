@@ -1,0 +1,13 @@
+{
+  "theta": 0.3,
+  "lambda": 0.3,
+  "conversation_ppl": {
+    "model": 3122.0,
+    "with_fast_memory": 487.0
+  },
+  "told_once_mean_p": {
+    "never_told": 0.009,
+    "told_once_model_only": 0.0094,
+    "told_once_with_fast_memory": 0.2031
+  }
+}
