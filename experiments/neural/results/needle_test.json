@@ -1,0 +1,30 @@
+{
+  "never_told": {
+    "mean_p": 0.0037,
+    "top1_pct": 1.0,
+    "top10_pct": 5.5
+  },
+  "told_once": {
+    "mean_p": 0.0376,
+    "top1_pct": 12.5,
+    "top10_pct": 66.5
+  },
+  "after_1000_other_sentences": {
+    "mean_p": 0.0116,
+    "top1_pct": 2.5,
+    "top10_pct": 19.0,
+    "store_entries": 30442
+  },
+  "after_5000_other_sentences": {
+    "mean_p": 0.0053,
+    "top1_pct": 1.0,
+    "top10_pct": 8.5,
+    "store_entries": 137608
+  },
+  "after_20000_other_sentences": {
+    "mean_p": 0.0036,
+    "top1_pct": 1.0,
+    "top10_pct": 6.0,
+    "store_entries": 543166
+  }
+}

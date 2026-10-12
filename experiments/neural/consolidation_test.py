@@ -34,6 +34,7 @@ from unlearn_test import RowAdam  # noqa: E402
 
 torch.set_num_threads(2)
 THETA, LAM, CAPACITY = 0.3, 0.3, 5000   # capacity ~ 200 sentences of entries
+TOPK = 0   # 0 = blend all entries; k > 0 = only the k nearest (kNN-LM, Khandelwal et al. 2020)
 
 
 class Episodic:
@@ -52,8 +53,13 @@ class Episodic:
     def dist(self, h: torch.Tensor, vocab_size: int) -> torch.Tensor | None:
         if self.keys is None:
             return None
-        w = torch.softmax(THETA * (self.keys @ h), dim=0)
-        return torch.zeros(vocab_size).index_add_(0, self.vals, w)
+        sims = self.keys @ h
+        vals = self.vals
+        if TOPK and sims.numel() > TOPK:
+            sims, idx = sims.topk(TOPK)
+            vals = vals[idx]
+        w = torch.softmax(THETA * sims, dim=0)
+        return torch.zeros(vocab_size).index_add_(0, vals, w)
 
 
 @torch.no_grad()

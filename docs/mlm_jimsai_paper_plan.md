@@ -194,8 +194,20 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | 1M | 12.2% | 288.2 |
   | 2.5M | 15.2% | 228.1 |
   | 5M | **21.0%** | 183.3 |
+  | 10M | 20.8% | 166.2 |
 
-  This is the first kid-test skill that rises with words studied. The block shuffle also removed the drift seen earlier (perplexity 183 at 5M, against 262 unshuffled).
+  This is the first kid-test skill that rises with words studied, but it **levels off from 5M to 10M** (21.0% → 20.8%) while perplexity and BLiMP keep improving. The block shuffle also removed the drift seen earlier (perplexity 183 at 5M, against 262 unshuffled).
+- **Needle test: how far a told fact reaches** (permanent episodic store blending all entries; `needle_test.py`).
+
+  | Condition | Top-10 recall | Store entries |
+  |---|---|---|
+  | Never told | 5.5% | — |
+  | Told once | 66.5% | — |
+  | After 1,000 other sentences (~25k words) | 19.0% | 30k |
+  | After 5,000 (~110k words) | 8.5% | 138k |
+  | After 20,000 (~500k words) | 6.0% | 543k |
+
+  Nothing is deleted. Recall fades because blending every entry lets many weak matches crowd out the right one. **Next:** nearest-k lookup (kNN-LM).
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);
