@@ -67,10 +67,12 @@ def main() -> int:
     vocab = json.loads((L.CKPT / "vocab.json").read_text(encoding="utf-8"))
     out = {"items": len(rows)}
     for name in sys.argv[1:] or ["base_stream16"]:
-        ck = torch.load(L.CKPT / f"{name}.pt")
+        torch.manual_seed(0)
+        ck = {"words": 0} if name == "untrained" else torch.load(L.CKPT / f"{name}.pt")
         cfg = ck.get("config", {})
         m = MemLM(len(vocab), max_len=128, k=cfg.get("k", 32), mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False))
-        m.load_state_dict(ck["state"])
+        if name != "untrained":                          # "untrained" = same model, studied nothing (control)
+            m.load_state_dict(ck["state"])
         ctxs = [r[c1] for r in rows] + [r[c2] for r in rows] + [r[c2] for r in rows] + [r[c1] for r in rows]
         tgts = [r[t1] for r in rows] + [r[t1] for r in rows] + [r[t2] for r in rows] + [r[t2] for r in rows]
         lp = reply_logprobs(m, vocab, ctxs, tgts)
