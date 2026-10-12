@@ -7,6 +7,7 @@ subtitles, children's books, simple Wikipedia ...) and scored with the official 
 
   blimp_filtered        12 categories, 57k minimal pairs (per-category accuracy, averaged)
   supplement_filtered   5 tests (hypernym, QA congruence easy/tricky, subj-aux inversion, turn taking)
+  next_reply_acc        pick the true next line of an unseen conversation among 10 (PMI scoring; chance 10%)
 
 Scoring = full-sentence log-probability, good > bad (the "simple LM method" of the
 BabyLM pipeline for causal models). Published strict-small baselines (BabyLM 2023 README,
@@ -82,6 +83,58 @@ def sentence_logprobs(model, vocab, sents: list[str], batch: int = 64) -> list[f
     return out
 
 
+def reply_test_items(lines_in_order: list[str], n: int = 500, k: int = 10) -> list[tuple[str, list[str]]]:
+    """Next-reply selection from unseen dialogue: context = 2 previous lines, the true reply
+    first among k candidates, the rest random lines from elsewhere (chance = 1/k)."""
+    rng = random.Random(3)
+    items = []
+    idx = [i for i in range(2, len(lines_in_order)) if len(tokenize(lines_in_order[i])) >= 2]
+    for i in rng.sample(idx, n):
+        others = [lines_in_order[j] for j in rng.sample(range(len(lines_in_order)), k - 1)]
+        items.append((lines_in_order[i - 2] + " " + lines_in_order[i - 1], [lines_in_order[i]] + others))
+    return items
+
+
+@torch.no_grad()
+def reply_logprobs(model, vocab, contexts: list[str], replies: list[str], batch: int = 64) -> list[float]:
+    """Sum of log p(reply tokens | context) per pair; empty context = unconditional."""
+    model.eval()
+    out = []
+    for i in range(0, len(replies), batch):
+        enc, starts = [], []
+        for c, r in zip(contexts[i:i + batch], replies[i:i + batch]):
+            ctx = [vocab[L.BOS]] + [vocab.get(t, vocab[L.UNK]) for t in tokenize(c)]
+            rep = [vocab.get(t, vocab[L.UNK]) for t in tokenize(r)] + [vocab[L.EOS]]
+            e = (ctx + rep)[-model.max_len:]
+            enc.append(e)
+            starts.append(len(e) - len(rep))
+        T = max(len(e) for e in enc)
+        ids = torch.full((len(enc), T), vocab[L.EOS], dtype=torch.long)
+        for j, e in enumerate(enc):
+            ids[j, : len(e)] = torch.tensor(e)
+        h = model.hidden(ids[:, :-1])
+        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output.view(len(enc), T - 1)
+        out += [float(lp[j, max(st - 1, 0): len(e) - 1].sum()) for j, (e, st) in enumerate(zip(enc, starts))]
+    model.train()
+    return out
+
+
+def reply_accuracy(model, vocab, items) -> float:
+    """PMI scoring: log p(reply | context) - log p(reply), so short or common replies get no edge."""
+    ctxs, reps = [], []
+    for c, cands in items:
+        ctxs += [c] * len(cands)
+        reps += cands
+    cond = reply_logprobs(model, vocab, ctxs, reps)
+    marg = reply_logprobs(model, vocab, [""] * len(reps), reps)
+    ok, pos = 0, 0
+    for c, cands in items:
+        scores = [cond[pos + j] - marg[pos + j] for j in range(len(cands))]
+        ok += int(max(range(len(cands)), key=scores.__getitem__) == 0)
+        pos += len(cands)
+    return round(100 * ok / len(items), 1)
+
+
 def score_tests(model, vocab, suite, per_test: int = 0) -> dict:
     res = {}
     for name, pairs in suite.items():
@@ -112,7 +165,12 @@ def main() -> int:
     # The parquet is stored source by source (CHILDES ... Wikipedia last); one live pass in
     # that order drifts with the current source (measured: valid ppl rose 262 -> 332 from
     # 5M to 10M words). Shuffle once with a fixed seed, as the English stream is.
-    random.Random(11).shuffle(train)
+    # Shuffle BLOCKS of consecutive lines, not lines: removes source drift while keeping each
+    # conversation's turns together (needed to learn how a reply follows what was said).
+    blocks = [train[i:i + 100] for i in range(0, len(train), 100)]
+    random.Random(11).shuffle(blocks)
+    train = [s for b in blocks for s in b]
+    reply_items = reply_test_items(valid)               # built from the ORIGINAL order
     random.Random(7).shuffle(valid)
     valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
     vocab = L.build_vocab(train, 30000)
@@ -129,12 +187,13 @@ def main() -> int:
         scores = L.sentence_scores(model, vocab, valid)
         known = [lp for lp, k in scores if k]
         r = {"words": words, "valid_ppl": round(math.exp(-sum(known) / len(known)), 1),
+             "next_reply_acc": reply_accuracy(model, vocab, reply_items),
              "blimp": score_tests(model, vocab, blimp, 0 if full else 100),
              "elapsed_min": round((time.perf_counter() - t0) / 60, 1), "learn_words_per_s": round(words / max(learn, 1e-9))}
         if full:
             r["supplement"] = score_tests(model, vocab, supp)
         results.append(r)
-        print(f"  {words:,} words: valid ppl {r['valid_ppl']}  BLiMP avg {r['blimp']['_avg']}"
+        print(f"  {words:,} words: valid ppl {r['valid_ppl']}  next-reply {r['next_reply_acc']}% (chance 10)  BLiMP avg {r['blimp']['_avg']}"
               + (f"  supplement avg {r['supplement']['_avg']}" if full else "  (100/category sample)"), flush=True)
         L.RESULTS.mkdir(exist_ok=True)
         out = {"results": results, "published_blimp_avg": {k: round(sum(v) / len(v), 1) for k, v in PUBLISHED.items()}}
