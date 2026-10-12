@@ -1,0 +1,60 @@
+{
+  "facts": 200,
+  "theta": 0.3,
+  "lambda": 0.3,
+  "store_capacity_entries": 5000,
+  "never_told": {
+    "mean_p": 0.0037,
+    "top1_pct": 1.0,
+    "top10_pct": 5.5
+  },
+  "told_once_fast_memory": {
+    "mean_p": 0.0376,
+    "top1_pct": 12.5,
+    "top10_pct": 66.5
+  },
+  "after_day_fills_no_sleep": {
+    "mean_p": 0.0027,
+    "top1_pct": 0.0,
+    "top10_pct": 5.0
+  },
+  "sleep": [
+    {
+      "replays": 20,
+      "lr": 0.1,
+      "rows_only": {
+        "mean_p": 0.0106,
+        "top1_pct": 2.5,
+        "top10_pct": 6.5
+      },
+      "after_next_day": {
+        "mean_p": 0.0075,
+        "top1_pct": 2.5,
+        "top10_pct": 6.0
+      },
+      "general_ppl": {
+        "before": 121.0,
+        "after_sleep": 137.6
+      }
+    },
+    {
+      "replays": 50,
+      "lr": 0.1,
+      "rows_only": {
+        "mean_p": 0.0112,
+        "top1_pct": 3.0,
+        "top10_pct": 7.5
+      },
+      "after_next_day": {
+        "mean_p": 0.0079,
+        "top1_pct": 2.0,
+        "top10_pct": 6.5
+      },
+      "general_ppl": {
+        "before": 121.0,
+        "after_sleep": 147.2
+      }
+    }
+  ],
+  "interleave_per_fact": 1
+}

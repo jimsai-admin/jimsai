@@ -177,7 +177,16 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     | 20, 0.1 | 7.0% | 6.5% | 146.0 |
     | 50, 0.1 | **9.5%** | **9.0%** | **165.6** |
 
-    Facts consolidated by strong sleep survive the next day, but replaying only new material damages general knowledge by 37%. This is catastrophic interference. **Next:** interleaved sleep, which mixes ordinary known text into replay (McClelland et al. 1995).
+    Facts consolidated by strong sleep survive the next day, but replaying only new material damages general knowledge by 37%. This is catastrophic interference.
+  - **Interleaved sleep** (one ordinary, already-studied sentence per fact; McClelland et al. 1995):
+
+    | Replays | Top-10 recall | After the next day | General perplexity |
+    |---|---|---|---|
+    | 20 | 6.5% | 6.0% | 137.6 |
+    | 50 | 7.5% | 6.5% | 147.2 |
+
+    Interleaving cuts the damage by about 40% (+26 against +45 perplexity at 50 replays), but retention also drops. The personal rows are shared across all contexts, so writing specific facts into them always interferes.
+  - **Design conclusion:** specific facts belong in a persistent episodic store: the fast memory, kept per user rather than capacity-limited. It gives immediate use and exact deletion by row. The neural rows are for gradual skills and patterns, which is the complementary-learning-systems split, with JimsAI's evidence memory as the long-term fact store.
 - **Conversation is growing (BabyLM block-shuffled run, in progress):**
 
   | Words | Next-reply selection (chance 10%) | Validation perplexity |
