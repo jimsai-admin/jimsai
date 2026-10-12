@@ -30,7 +30,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import live_train as L  # noqa: E402
 from babylm_train import reply_logprobs  # noqa: E402  (log p(text | context), batched)
-from memlm import MemLM  # noqa: E402
+from memlm import MemLM, load_checkpoint  # noqa: E402
 
 torch.set_num_threads(2)
 DATA = HERE / "data" / "ewok" / "test.parquet"
@@ -68,14 +68,13 @@ def main() -> int:
     out = {"items": len(rows)}
     for name in sys.argv[1:] or ["base_stream16"]:
         torch.manual_seed(0)
-        ck = {"words": 0} if name == "untrained" else torch.load(L.CKPT / f"{name}.pt")
-        cfg = ck.get("config", {})
-        m = MemLM(len(vocab), max_len=128, k=cfg.get("k", 32), mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False))
-        if name != "untrained":                          # "untrained" = same model, studied nothing (control)
-            m.load_state_dict(ck["state"])
+        if name == "untrained":                          # same model, studied nothing (control)
+            ck, m = {"words": 0}, MemLM(len(vocab), max_len=128)
+        else:
+            m, vocab_n, ck = load_checkpoint(L.CKPT / f"{name}.pt", vocab)
         ctxs = [r[c1] for r in rows] + [r[c2] for r in rows] + [r[c2] for r in rows] + [r[c1] for r in rows]
         tgts = [r[t1] for r in rows] + [r[t1] for r in rows] + [r[t2] for r in rows] + [r[t2] for r in rows]
-        lp = reply_logprobs(m, vocab, ctxs, tgts)
+        lp = reply_logprobs(m, vocab if name == "untrained" else vocab_n, ctxs, tgts)
         n = len(rows)
         a = [lp[i] > lp[n + i] for i in range(n)]           # T1: C1 over C2
         b = [lp[2 * n + i] > lp[3 * n + i] for i in range(n)]  # T2: C2 over C1
@@ -87,7 +86,10 @@ def main() -> int:
                      "acc_pair_pct": round(100 * sum(x and y for x, y in zip(a, b)) / n, 1),
                      "by_domain_half_pct": {k: round(100 * sum(x + y for x, y in v) / (2 * len(v)), 1) for k, v in sorted(by.items())}}
         print(name, json.dumps(out[name]), flush=True)
-    (L.RESULTS / "ewok.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    path = L.RESULTS / "ewok.json"                       # add to earlier results, never overwrite them
+    prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    prev.update(out)
+    path.write_text(json.dumps(prev, indent=2), encoding="utf-8")
     return 0
 
 

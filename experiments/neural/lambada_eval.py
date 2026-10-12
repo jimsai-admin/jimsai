@@ -23,7 +23,7 @@ import torch
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import live_train as L  # noqa: E402
-from memlm import MemLM  # noqa: E402
+from memlm import MemLM, load_checkpoint  # noqa: E402
 
 torch.set_num_threads(2)
 THETA, LAM, WIN = 0.3, 0.3, 64
@@ -50,20 +50,16 @@ def predict(model, ids: list[int]):
 
 
 def main() -> int:
-    vocab = json.loads((L.CKPT / "vocab.json").read_text(encoding="utf-8"))
+    default_vocab = json.loads((L.CKPT / "vocab.json").read_text(encoding="utf-8"))
     texts = pq.read_table(HERE / "data" / "lambada" / "test.parquet").column("text").to_pylist()
-    items = []
-    for t in texts:
-        toks = L.tokenize(t)
-        items.append(([vocab[L.BOS]] + [vocab.get(x, vocab[L.UNK]) for x in toks[:-1]], toks[-1]))
-    in_vocab = [i for i, (_, w) in enumerate(items) if w in vocab]
-    out = {"passages": len(items), "target_in_vocab_pct": round(100 * len(in_vocab) / len(items), 1)}
+    out = {"passages": len(texts)}
     for name in sys.argv[1:] or ["base_stream16"]:
-        ck = torch.load(L.CKPT / f"{name}.pt")
-        cfg = ck.get("config", {})
-        m = MemLM(len(vocab), max_len=128, k=cfg.get("k", 32), mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False))
-        m.load_state_dict(ck["state"])
-        m.eval()
+        m, vocab, ck = load_checkpoint(L.CKPT / f"{name}.pt", default_vocab)
+        items = []
+        for t in texts:
+            toks = L.tokenize(t)
+            items.append(([vocab[L.BOS]] + [vocab.get(x, vocab[L.UNK]) for x in toks[:-1]], toks[-1]))
+        in_vocab = [i for i, (_, w) in enumerate(items) if w in vocab]
         ok_m = ok_f = 0
         for i in in_vocab:
             ids, word = items[i]
@@ -73,10 +69,13 @@ def main() -> int:
             ok_m += int(p.argmax()) == vocab[word]
             ok_f += int(pf.argmax()) == vocab[word]
         n = len(items)
-        out[name] = {"words_studied": ck.get("words"),
+        out[name] = {"words_studied": ck.get("words"), "target_in_vocab_pct": round(100 * len(in_vocab) / n, 1),
                      "acc_model_pct": round(100 * ok_m / n, 2), "acc_with_fast_memory_pct": round(100 * ok_f / n, 2)}
         print(name, json.dumps(out[name]), flush=True)
-    (L.RESULTS / "lambada.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    path = L.RESULTS / "lambada.json"                       # add to earlier results, never overwrite them
+    prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    prev.update(out)
+    path.write_text(json.dumps(prev, indent=2), encoding="utf-8")
     return 0
 
 

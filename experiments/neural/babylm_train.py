@@ -159,6 +159,8 @@ def main() -> int:
     ap.add_argument("--checkpoints", default="1000000,2500000,5000000,10000000")
     ap.add_argument("--passes", type=int, default=1)
     ap.add_argument("--label", default="babylm10M")
+    ap.add_argument("--layers", type=int, default=2, help="transformer depth (memory cells in the last block)")
+    ap.add_argument("--budget", type=int, default=0, help="stop after this many words (0 = whole corpus)")
     args = ap.parse_args()
     torch.manual_seed(0)
     train, valid = lines("train"), lines("validation")
@@ -175,10 +177,12 @@ def main() -> int:
     valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
     vocab = L.build_vocab(train, 30000)
     blimp, supp = tests("blimp_filtered"), tests("supplement_filtered")
-    model = MemLM(len(vocab), max_len=128)
+    model = MemLM(len(vocab), max_len=128, layers=args.layers)
     opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
     opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
     total = sum(len(tokenize(s)) for s in train)
+    if args.budget:
+        total = min(total, args.budget)
     cps = sorted(int(c) for c in args.checkpoints.split(","))
     print(f"BabyLM strict-small: {total:,} training words | vocab {len(vocab):,} | passes {args.passes}", flush=True)
     results, t0, learn, next_cp, offset = [], time.perf_counter(), 0.0, 0, 0
@@ -213,7 +217,8 @@ def main() -> int:
         offset = seen
     evaluate(seen, full=True)
     L.CKPT.mkdir(exist_ok=True)
-    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen}, L.CKPT / f"{args.label}.pt")
+    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen, "vocab": vocab,
+                "config": {"layers": args.layers}}, L.CKPT / f"{args.label}.pt")
     return 0
 
 

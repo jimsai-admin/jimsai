@@ -134,3 +134,15 @@ class MemLM(nn.Module):
 
     def dense_parameters(self):
         return [p for n, p in self.named_parameters() if "values" not in n and "personal" not in n]
+
+
+def load_checkpoint(path, default_vocab: dict | None = None):
+    """(model, vocab, checkpoint) with the checkpoint's own vocabulary and shape when saved."""
+    ck = torch.load(path)
+    vocab = ck.get("vocab") or default_vocab
+    cfg = ck.get("config", {})
+    m = MemLM(len(vocab), max_len=128, layers=cfg.get("layers", 2), k=cfg.get("k", 32),
+              mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False))
+    m.load_state_dict(ck["state"])
+    m.eval()
+    return m, vocab, ck
