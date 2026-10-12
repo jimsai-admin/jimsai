@@ -77,7 +77,7 @@ def sentence_logprobs(model, vocab, sents: list[str], batch: int = 64) -> list[f
         for j, e in enumerate(enc):
             ids[j, : len(e)] = torch.tensor(e)
         h = model.hidden(ids[:, :-1])
-        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output.view(len(enc), T - 1)
+        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1).to(h.device)).output.view(len(enc), T - 1).cpu()
         out += [float(lp[j, : len(e) - 1].sum()) for j, e in enumerate(enc)]
     model.train()
     return out
@@ -113,7 +113,7 @@ def reply_logprobs(model, vocab, contexts: list[str], replies: list[str], batch:
         for j, e in enumerate(enc):
             ids[j, : len(e)] = torch.tensor(e)
         h = model.hidden(ids[:, :-1])
-        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output.view(len(enc), T - 1)
+        lp = model.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1).to(h.device)).output.view(len(enc), T - 1).cpu()
         out += [float(lp[j, max(st - 1, 0): len(e) - 1].sum()) for j, (e, st) in enumerate(zip(enc, starts))]
     model.train()
     return out
@@ -162,6 +162,8 @@ def main() -> int:
     ap.add_argument("--layers", type=int, default=2, help="transformer depth (memory cells in the last block)")
     ap.add_argument("--budget", type=int, default=0, help="stop after this many words (0 = whole corpus)")
     ap.add_argument("--seq", type=int, default=64, help="training window in tokens")
+    ap.add_argument("--batch", type=int, default=16, help="windows per step")
+    ap.add_argument("--d", type=int, default=192, help="model width")
     ap.add_argument("--pos", choices=["learned", "alibi"], default="learned", help="position scheme (alibi reads past its window)")
     args = ap.parse_args()
     torch.manual_seed(0)
@@ -180,7 +182,9 @@ def main() -> int:
     vocab = L.build_vocab(train, 30000)
     blimp, supp = tests("blimp_filtered"), tests("supplement_filtered")
     max_len = 1024 if args.pos == "alibi" else max(args.seq + 1, 128)
-    model = MemLM(len(vocab), max_len=max_len, layers=args.layers, pos=args.pos)
+    model = MemLM(len(vocab), d=args.d, max_len=max_len, layers=args.layers, pos=args.pos)
+    if torch.cuda.is_available():
+        model = model.cuda()
     opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
     opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
     total = sum(len(tokenize(s)) for s in train)
@@ -208,7 +212,7 @@ def main() -> int:
 
     seen = 0
     for p in range(args.passes):
-        for chunk, seen_p in L.stream_batches(train, vocab, args.seq, 16, total):
+        for chunk, seen_p in L.stream_batches(train, vocab, args.seq, args.batch, total):
             ts = time.perf_counter()
             loss = model.loss(chunk)
             opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
@@ -220,8 +224,9 @@ def main() -> int:
         offset = seen
     evaluate(seen, full=True)
     L.CKPT.mkdir(exist_ok=True)
-    torch.save({"state": model.state_dict(), "vocab_size": len(vocab), "words": seen, "vocab": vocab,
-                "config": {"layers": args.layers, "pos": args.pos, "max_len": max_len, "seq": args.seq}}, L.CKPT / f"{args.label}.pt")
+    torch.save({"state": {k: v.cpu() for k, v in model.state_dict().items()}, "vocab_size": len(vocab), "words": seen, "vocab": vocab,
+                "config": {"layers": args.layers, "pos": args.pos, "max_len": max_len, "seq": args.seq, "d": args.d, "batch": args.batch,
+                           "passes": args.passes}}, L.CKPT / f"{args.label}.pt")
     return 0
 
 

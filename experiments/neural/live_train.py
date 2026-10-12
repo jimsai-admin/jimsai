@@ -86,7 +86,7 @@ def sentence_scores(model, vocab, sentences, keep_unk: bool = True):
     out = []
     for s in sentences:
         ids = encode(s, vocab)[: model.max_len]
-        lp = model.target_logprobs(torch.tensor(ids)[None])
+        lp = model.target_logprobs(torch.tensor(ids)[None]).cpu()
         for j, tgt in enumerate(ids[1:]):
             out.append((float(lp[j]), tgt != vocab[UNK]))
     model.train()

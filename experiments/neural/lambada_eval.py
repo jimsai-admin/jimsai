@@ -38,7 +38,7 @@ def predict(model, ids: list[int]):
         h = model.hidden(torch.tensor(piece)[None])[0]
         hs.append(h)
         nxt.append(torch.tensor(piece[1:] + ([pieces[k + 1][0]] if k + 1 < len(pieces) else [-1])))
-    H, N = torch.cat(hs), torch.cat(nxt)
+    H, N = torch.cat(hs), torch.cat(nxt).to(hs[0].device)
     q = H[-1]
     p = model.out.log_prob(q[None])[0].exp()
     keys, vals = H[:-1][N[:-1] >= 0], N[:-1][N[:-1] >= 0]

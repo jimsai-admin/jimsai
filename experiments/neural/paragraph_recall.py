@@ -7,7 +7,7 @@ JimsAI is told a paragraph, and much later asked a question worded differently. 
              into the persistent episodic store (nearest-32 lookup, needle_test.py)
   later      N other unseen sentences heard in between (0, ~25k, ~110k words)
   asked      a real SQuAD question about the paragraph; 10 candidate answers = the true one
-             + 9 answers to other questions (chance 10%)
+             + 9 answers to the OTHER told paragraphs' questions (all heard; chance 10%)
   scored     PMI: log p(answer | question, memory) - log p(answer)  (so short or common
              answers get no edge); memory blended per answer token as in fast_memory.py
   control    the same question with nothing told (model alone)
@@ -67,12 +67,15 @@ def main() -> int:
         by_ctx.setdefault(r["context"], []).append(r)
     contexts = rng.sample(sorted(by_ctx), 60)
     items = [(c, rng.choice(by_ctx[c])) for c in contexts]                # one question per paragraph
-    pool = [r["answers"]["text"][0] for r in answerable]
+    # Distractors are the answers to the OTHER told paragraphs' questions: every candidate was
+    # heard, so recognising recently heard words cannot pick the right one - only linking the
+    # question to its paragraph can.
+    told_answers = [r["answers"]["text"][0] for _, r in items]
     cands = []
-    for _, r in items:
+    for i, (_, r) in enumerate(items):
         gold = r["answers"]["text"][0]
-        others = [a for a in rng.sample(pool, 30) if a.lower() != gold.lower()][:9]
-        cands.append([gold] + others)
+        others = [a for j, a in enumerate(told_answers) if j != i and a.lower() != gold.lower()]
+        cands.append([gold] + rng.sample(others, 9))
     train, _ = L.run_mdb.load("en")
     filler = train[-6000:]                                               # unseen text heard in between
     res = {"checkpoint": name, "paragraphs": len(items), "chance_pct": 10.0}

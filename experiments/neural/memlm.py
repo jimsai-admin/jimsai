@@ -121,6 +121,7 @@ class MemLM(nn.Module):
                 nn.init.normal_(p, std=0.02)  # small start: early predictions near uniform
 
     def hidden(self, ids: torch.Tensor) -> torch.Tensor:
+        ids = ids.to(self.embed.weight.device)          # callers may pass CPU tensors
         b, t = ids.shape
         causal = torch.triu(torch.full((t, t), float("-inf"), device=ids.device), diagonal=1)
         if self.pos is not None:
@@ -138,11 +139,13 @@ class MemLM(nn.Module):
 
     def loss(self, ids: torch.Tensor) -> torch.Tensor:
         """Next-word loss over a batch of token sequences (b, t+1)."""
+        ids = ids.to(self.embed.weight.device)
         h = self.hidden(ids[:, :-1])
         return self.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).loss
 
     def target_logprobs(self, ids: torch.Tensor) -> torch.Tensor:
         """log P(next word) for each position of one sequence (1, t+1) -> (t,)."""
+        ids = ids.to(self.embed.weight.device)
         h = self.hidden(ids[:, :-1])
         return self.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output
 
@@ -152,11 +155,13 @@ class MemLM(nn.Module):
 
 def load_checkpoint(path, default_vocab: dict | None = None):
     """(model, vocab, checkpoint) with the checkpoint's own vocabulary and shape when saved."""
-    ck = torch.load(path)
+    ck = torch.load(path, map_location="cpu")
     vocab = ck.get("vocab") or default_vocab
     cfg = ck.get("config", {})
-    m = MemLM(len(vocab), max_len=cfg.get("max_len", 128), layers=cfg.get("layers", 2), k=cfg.get("k", 32),
+    m = MemLM(len(vocab), d=cfg.get("d", 192), max_len=cfg.get("max_len", 128), layers=cfg.get("layers", 2), k=cfg.get("k", 32),
               mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False), pos=cfg.get("pos", "learned"))
     m.load_state_dict(ck["state"])
     m.eval()
+    if torch.cuda.is_available():
+        m = m.cuda()
     return m, vocab, ck
