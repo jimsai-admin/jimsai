@@ -207,7 +207,17 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | After 5,000 (~110k words) | 8.5% | 138k |
   | After 20,000 (~500k words) | 6.0% | 543k |
 
-  Nothing is deleted. Recall fades because blending every entry lets many weak matches crowd out the right one. **Next:** nearest-k lookup (kNN-LM).
+  Nothing is deleted. Recall fades because blending every entry lets many weak matches crowd out the right one.
+- **Nearest-32 lookup** (kNN-LM, Khandelwal et al. 2020; k taken from the literature and not tuned here; θ and λ unchanged):
+
+  | Condition | Top-10 recall | Top-1 |
+  |---|---|---|
+  | Told once | **99.0%** | 30.5% |
+  | After ~25k words | **93.5%** | 14.0% |
+  | After ~110k words | **78.5%** | 6.0% |
+  | After ~500k words (543k entries) | **59.0%** | 3.0% |
+
+  Memory reach goes from about 25k words to more than 500k words, against a model window of 64 tokens. **Caveat:** the probes are exact prefixes of the told sentences, so this measures recall, not understanding of paraphrased questions.
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);
