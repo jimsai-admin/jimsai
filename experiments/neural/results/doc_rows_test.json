@@ -1,0 +1,30 @@
+{
+  "base": {
+    "subject": 182.1,
+    "general": 193.2
+  },
+  "per_document_rows": {
+    "lr": 0.3,
+    "steps": 3,
+    "combine": "sum",
+    "subject": 179.7,
+    "general": 192.4,
+    "ms_per_document": 117.0,
+    "mean_rows_per_document": 184.5
+  },
+  "shared_sequential_table_for_reference": {
+    "subject": 174.3,
+    "general": 191.8,
+    "source": "demo.py, same 1,000 sentences and test"
+  },
+  "canary": {
+    "exposure_bits": {
+      "base": 1.03,
+      "learned": 1.37,
+      "after_delete": 1.1
+    },
+    "bit_for_bit_equal_to_never_saw": true,
+    "delete_ms": 1106.5,
+    "rows_recomputed": 142
+  }
+}

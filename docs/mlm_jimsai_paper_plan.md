@@ -69,6 +69,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Next designs for deletion cost tied to the deleted item:**
   - (a) **Per-document rows:** each document trains its own small row delta against the base, and output adds the deltas. Deletion means dropping that document's rows: exact, O(1), no replay. The question to measure is quality when deltas are learned independently.
   - (b) **Shards** (Bourtoule et al. 2021): deletion replays only one shard, so cost is about N/S.
+- **(a) Per-document rows, measured 2026-10-12 (`doc_rows_test.py`):** settings chosen on a dev split (lr 0.3, 3 steps, sum; best at the grid edge).
+  - **Learning:** subject perplexity 182.1 → 179.7 (−1.3%), against 174.3 (−4.3%) for the shared sequential table on the same 1,000 sentences and test. General perplexity 193.2 → 192.4.
+  - **Deletion:** removing the canary is **bit-for-bit identical to never seeing it**. It takes 1.1 s, recomputes only the 142 rows that document touched, and needs no training.
+  - **Trade-off:** independently learned deltas learn about a third as much, and memorization of the canary is weak (1.03 → 1.37 bits). Higher learning rates and a hybrid (shards of documents) are next.
 
 
 
