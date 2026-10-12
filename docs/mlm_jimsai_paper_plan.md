@@ -168,7 +168,26 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Consolidation, corrected run:**
   - Told once: top-10 recall 66.5% (5.5% if never told).
   - After a day of 1,000 other sentences without sleep: 5.0%. The fact is forgotten from the capacity-limited store.
-  - Sleep replays: pending.
+  - Sleep (replaying only the day's facts into the personal rows; general perplexity 121 before):
+
+    | Replays, learning rate | Top-10 recall | After the next day | General perplexity |
+    |---|---|---|---|
+    | 5, 0.02 | 6.0% | 5.0% | 120.0 |
+    | 20, 0.02 | 6.0% | 5.0% | 124.9 |
+    | 20, 0.1 | 7.0% | 6.5% | 146.0 |
+    | 50, 0.1 | **9.5%** | **9.0%** | **165.6** |
+
+    Facts consolidated by strong sleep survive the next day, but replaying only new material damages general knowledge by 37%. This is catastrophic interference. **Next:** interleaved sleep, which mixes ordinary known text into replay (McClelland et al. 1995).
+- **Conversation is growing (BabyLM block-shuffled run, in progress):**
+
+  | Words | Next-reply selection (chance 10%) | Validation perplexity |
+  |---|---|---|
+  | 1M | 12.2% | 288.2 |
+  | 2.5M | 15.2% | 228.1 |
+  | 5M | **21.0%** | 183.3 |
+
+  This is the first kid-test skill that rises with words studied. The block shuffle also removed the drift seen earlier (perplexity 183 at 5M, against 262 unshuffled).
+- **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);
   - the context window (64 tokens);

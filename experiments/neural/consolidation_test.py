@@ -92,7 +92,7 @@ def main() -> int:
     model = MemLM(len(vocab), max_len=128)
     model.load_state_dict(state)
     model.eval()
-    _, held = L.run_mdb.load("en")
+    train, held = L.run_mdb.load("en")
     facts, items = [], []
     for s in held[:4000]:
         toks = L.tokenize(s)
@@ -107,7 +107,8 @@ def main() -> int:
             items.append(([vocab[L.BOS]] + ids[:j], ids[j]))
         if len(facts) == 200:
             break
-    others = held[4000:5000]                     # the rest of the day
+    others = train[-1000:]                       # the rest of the day: unseen sentences (base studied the stream's start)
+    assert len(others) == 1000
     general = held[len(held) // 2:][:300]
     res = {"facts": len(facts), "theta": THETA, "lambda": LAM, "store_capacity_entries": CAPACITY}
 
@@ -123,22 +124,30 @@ def main() -> int:
 
     res["sleep"] = []
     g0 = gen_ppl(model, vocab, general)
-    for replays in (1, 5, 20):
+    # Interleaved sleep (complementary learning systems, McClelland et al. 1995): replay the
+    # day's episodes mixed with ordinary, already-known text so the rows do not overwrite it.
+    mix = int(sys.argv[1]) if len(sys.argv) > 1 else 0          # ordinary sentences per fact
+    rehearse = train[:200 * max(mix, 1)]                         # from the stream the base studied
+    configs = ((5, 0.02), (20, 0.02), (20, 0.1), (50, 0.1)) if not mix else ((20, 0.1), (50, 0.1))
+    res["interleave_per_fact"] = mix
+    for replays, lr in configs:
         model.load_state_dict(state)
         model.memory.add_personal()
         for p in model.parameters():
             p.requires_grad_(False)
         model.memory.personal.weight.requires_grad_(True)
-        opt = RowAdam(model.memory.personal.weight, lr=0.02)
+        opt = RowAdam(model.memory.personal.weight, lr=lr)
         model.train()
-        for _ in range(replays):                 # replay the day's episodes ("sleep")
-            for s in facts:
-                loss = model.loss(torch.tensor(L.encode(s, vocab)[:128])[None])
-                loss.backward()
-                opt.step()
+        for rep in range(replays):               # replay the day's episodes ("sleep")
+            for k, s in enumerate(facts):
+                batch = [s] + rehearse[(rep * 200 + k) * mix % len(rehearse):][:mix] if mix else [s]
+                for x in batch:
+                    loss = model.loss(torch.tensor(L.encode(x, vocab)[:128])[None])
+                    loss.backward()
+                    opt.step()
         model.eval()
         store = Episodic(CAPACITY)               # store cleared after sleep
-        r = {"replays": replays, "rows_only": probe(model, vocab, store, items)}
+        r = {"replays": replays, "lr": lr, "rows_only": probe(model, vocab, store, items)}
         for s in others:                         # the next day fills the store with other things
             hear(model, vocab, store, s)
         r["after_next_day"] = probe(model, vocab, store, items)
@@ -146,7 +155,7 @@ def main() -> int:
         res["sleep"].append(r)
         print(json.dumps(r), flush=True)
         model.memory.drop_personal()
-    (L.RESULTS / "consolidation_test.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (L.RESULTS / f"consolidation_test{'_mix' + str(mix) if mix else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 
