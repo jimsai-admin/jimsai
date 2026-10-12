@@ -243,6 +243,15 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - **First version, confounded:** distractors came from untold paragraphs. Told 48.3%, after ~110k words 43.3%, never told 13.3%. The model picked answers by recognizing recently heard words.
   - **Fair version:** distractors are the other told paragraphs' answers. Never told 16.7%, told 11.7%, after ~25k words 10.0%, after ~110k words 13.3%. All at chance.
   - Exact recall persists (needle test), but answering a reworded question from memory needs understanding, which has not emerged. This is the same gap as LAMBADA and EWoK.
+- **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
+
+  | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
+  |---|---|---|---|---|---|---|
+  | 6 layers, 5M words | 204.9 | 19.4% | 52.3 | 51.6 | 0% / 7.0% | 49.6% |
+  | 2 layers, 5M words | 183.3 | 21.0% | — | — | — | — |
+  | 2 layers, 12M words | 153.3 | 21.8% | 55.7 | 50.2 | 0% / 6.7% | 48.1% |
+
+  The 6-layer model improves faster (×0.70 against ×0.79 per checkpoint) but has not caught up after one pass. Understanding (LAMBADA) and reasoning (EWoK) do not move. **Depth with one pass is negative.** Depth with several passes is the next test (GPU).
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);

@@ -126,13 +126,15 @@ shutil.rmtree("/kaggle/working/jims", ignore_errors=True); shutil.rmtree("/kaggl
 '''
 
 
-def run(label: str, args: str, timeout_h: float) -> None:
+def run(label: str, args: str, timeout_h: float, accelerator: str) -> None:
+    kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]       # one kernel per experiment
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         (d / "run.py").write_text(KERNEL.replace("__LABEL__", repr(label)).replace("__ARGS__", repr(args)), encoding="utf-8")
         (d / "kernel-metadata.json").write_text(json.dumps({
-            "id": f"{USER}/{KERNEL_SLUG}", "title": KERNEL_SLUG, "code_file": "run.py", "language": "python",
-            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": False,
+            "id": f"{USER}/{kernel}", "title": kernel, "code_file": "run.py", "language": "python",
+            "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
+            **({"machine_shape": accelerator} if accelerator != "none" else {}),
             "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"], "competition_sources": [], "kernel_sources": []}),
             encoding="utf-8")
         print(kaggle("kernels", "push", "-p", str(d)))
@@ -140,18 +142,18 @@ def run(label: str, args: str, timeout_h: float) -> None:
     status = ""
     while time.time() - t0 < timeout_h * 3600:
         time.sleep(60)
-        status = kaggle("kernels", "status", f"{USER}/{KERNEL_SLUG}", check=False)
+        status = kaggle("kernels", "status", f"{USER}/{kernel}", check=False)
         print(time.strftime("%H:%M"), status.splitlines()[-1] if status else "", flush=True)
         if any(s in status.lower() for s in ('"complete"', "complete", "error", "cancel")) and "running" not in status.lower() and "queued" not in status.lower():
             break
     out = HERE / "results" / f"kaggle_{label}"
     out.mkdir(parents=True, exist_ok=True)
-    print(kaggle("kernels", "output", f"{USER}/{KERNEL_SLUG}", "-p", str(out), check=False)[-800:])
+    print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), check=False)[-800:])
     rows = json.loads(USAGE.read_text(encoding="utf-8")) if USAGE.exists() else []
-    rows.append({"label": label, "args": args, "wall_minutes": round((time.time() - t0) / 60, 1), "status": status[-200:],
+    rows.append({"label": label, "args": args, "accelerator": accelerator, "wall_minutes": round((time.time() - t0) / 60, 1), "status": status[-200:],
                  "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
     USAGE.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    print(f"GPU time used this run ~{rows[-1]['wall_minutes']} min (free quota ~30 h/week). Results: {out}")
+    print(f"Time used this run ~{rows[-1]['wall_minutes']} min on {accelerator} (free GPU quota 6 h/week on this account). Results: {out}")
 
 
 def main() -> int:
@@ -160,6 +162,7 @@ def main() -> int:
     ap.add_argument("--label", default="")
     ap.add_argument("--args", default="")
     ap.add_argument("--timeout-h", type=float, default=9.0)
+    ap.add_argument("--accelerator", default="NvidiaTeslaT4", help="NvidiaTeslaT4 | NvidiaTeslaP100 | none (free CPU session)")
     a = ap.parse_args()
     if a.cmd == "setup":
         dataset(DATA_SLUG, "JimsAI lab data (private)", stage_data, False)
@@ -167,7 +170,7 @@ def main() -> int:
     elif a.cmd == "code":
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, True)
     else:
-        run(a.label, a.args, a.timeout_h)
+        run(a.label, a.args, a.timeout_h, a.accelerator)
     return 0
 
 

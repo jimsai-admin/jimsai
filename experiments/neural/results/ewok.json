@@ -53,5 +53,41 @@
       "social-relations": 51.1,
       "spatial-relations": 48.0
     }
+  },
+  "babylm10M_shuffled": {
+    "words_studied": 12016393,
+    "acc_half_pct": 48.1,
+    "acc_pair_pct": 8.7,
+    "by_domain_half_pct": {
+      "agent-properties": 48.6,
+      "material-dynamics": 44.4,
+      "material-properties": 50.4,
+      "physical-dynamics": 48.7,
+      "physical-interactions": 48.4,
+      "physical-relations": 49.9,
+      "quantitative-properties": 45.8,
+      "social-interactions": 49.1,
+      "social-properties": 51.4,
+      "social-relations": 49.2,
+      "spatial-relations": 48.4
+    }
+  },
+  "babylm_d6_5M": {
+    "words_studied": 5000129,
+    "acc_half_pct": 49.6,
+    "acc_pair_pct": 9.4,
+    "by_domain_half_pct": {
+      "agent-properties": 49.5,
+      "material-dynamics": 49.9,
+      "material-properties": 45.2,
+      "physical-dynamics": 44.0,
+      "physical-interactions": 49.5,
+      "physical-relations": 47.5,
+      "quantitative-properties": 50.0,
+      "social-interactions": 48.3,
+      "social-properties": 55.4,
+      "social-relations": 49.7,
+      "spatial-relations": 52.2
+    }
   }
 }
