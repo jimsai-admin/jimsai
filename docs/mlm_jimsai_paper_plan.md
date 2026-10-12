@@ -90,7 +90,17 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - Exposure after learning must be measurably above the base. Otherwise there is nothing to unlearn, and the experiment needs more repeats or a higher learning rate.
   - Equality must be exact.
 
-### E3: BabyLM strict-small, 10M words *(queued after E1)*
+### E3: BabyLM strict-small, 10M words *(done)*
+
+- **Result (one pass, CPU, block-shuffled, 12.0M tokens):**
+  - BLiMP-filtered average **55.7** (all 57,812 pairs; 56.4 on pairs whose words are all in the vocabulary). Published multi-epoch GPU baselines: T5-base 58.8, OPT-125m 62.6, RoBERTa-base 69.5.
+  - Supplement average **50.2**, against OPT 54.7, RoBERTa 47.5 and T5 43.9.
+  - **Per category:** irregular forms 78.2 (beats OPT 67.5 and T5 77.6); anaphor agreement 66.0 (beats OPT 63.8); argument structure 64.9; filler-gap 62.5; determiner-noun 59.8; binding 57.8; control/raising 56.0; S-V agreement 52.7; quantifiers 51.5; island effects 43.8; ellipsis 38.9; NPI licensing 36.7.
+  - **Supplement detail:** subject-aux inversion 76.7, turn taking 47.9, hypernym 48.6, QA congruence 39.1 (easy) and 38.8 (tricky).
+  - **Weakest areas:** long-range structure (ellipsis, NPI, quantifiers). The depth test (E6) will test this.
+  - Next-reply 21.8% and validation perplexity 153.3 at the end of the run.
+- An earlier unshuffled run drifted with the current source (validation perplexity 262 → 332 from 5M to 10M words). It is kept as a finding on order effects in live learning.
+
 
 - **Protocol:** the same model and learning rule, one pass over the BabyLM 2023 strict-small corpus. Scored with the official filtered BLiMP (12 categories, 57k pairs) and the supplement (5 tests), using full-sentence log-probability.
 - **Published strict-small averages:** OPT-125m 62.6, RoBERTa-base 69.5, T5-base 58.8 on BLiMP-filtered (BabyLM 2023 README). These were trained with many epochs on GPUs.
