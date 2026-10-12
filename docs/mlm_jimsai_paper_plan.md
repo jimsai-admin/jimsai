@@ -57,7 +57,18 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | 50, 0.1 | 1.03 → 2.08 → 0.97 | 68 s | 0.46 |
   | **200, 0.1** | 2.01 → **≥ 11.97** (estimator ceiling) → **2.62** | **22 s** | **0.95** |
 
-- **Open:** the component covered all of the user's documents (757 shared rows), so replay was not scoped. Improving row utilization is now on the critical path for "cost proportional to the deleted data".
+- **Scoped replay does not work, for structural reasons (measured 2026-10-12, `row_spread.py`):** the component of a single document covers all 1,000 of a user's documents in every model tested:
+
+  | Model | Rows touched | Rows per document | Component |
+  |---|---|---|---|
+  | 4M base | 802 | 174 | 1,000 docs |
+  | 16M base | 1,658 | 195 | 1,000 docs |
+  | Normalized queries + 4 heads | 416 | 120 | 1,000 docs |
+
+  Common words fire the same rows in every document, which links all documents together. The 1M results for normalized queries + 4 heads: perplexity 329.9 against 321.5, BLiMP 55.0 against 54.0, rows ever used 21.1% against 18.1%. Row utilization does not fix the problem.
+- **Next designs for deletion cost tied to the deleted item:**
+  - (a) **Per-document rows:** each document trains its own small row delta against the base, and output adds the deltas. Deletion means dropping that document's rows: exact, O(1), no replay. The question to measure is quality when deltas are learned independently.
+  - (b) **Shards** (Bourtoule et al. 2021): deletion replays only one shard, so cost is about N/S.
 
 
 

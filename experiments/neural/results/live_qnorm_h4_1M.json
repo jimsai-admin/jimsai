@@ -1,0 +1,12 @@
+[
+  {
+    "words": 1000000,
+    "ppl": 329.9,
+    "blimp": 55.0,
+    "rows_ever_fired_pct": 21.05,
+    "rows_per_word_pct": 0.049,
+    "learn_tokens_per_s": 253,
+    "ms_per_query": 124.9,
+    "elapsed_min": 510.0
+  }
+]

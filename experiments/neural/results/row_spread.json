@@ -1,0 +1,20 @@
+{
+  "base_stream": {
+    "rows_touched_by_1000_docs": 802,
+    "mean_rows_per_doc": 174.2,
+    "mean_component_docs": 1000.0,
+    "mean_component_rows": 802.0
+  },
+  "base_stream16": {
+    "rows_touched_by_1000_docs": 1658,
+    "mean_rows_per_doc": 194.6,
+    "mean_component_docs": 1000.0,
+    "mean_component_rows": 1658.0
+  },
+  "base_qnorm_h4_1M": {
+    "rows_touched_by_1000_docs": 416,
+    "mean_rows_per_doc": 119.7,
+    "mean_component_docs": 1000.0,
+    "mean_component_rows": 416.0
+  }
+}
