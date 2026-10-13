@@ -301,7 +301,11 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - The conversation plateau breaks only with depth and window, and the gain grows with every pass.
     - BabyLM grammar 68.5 beats the published multi-epoch GPU baselines T5-base (58.8) and OPT-125m (62.6), and nearly matches RoBERTa-base (69.5). The long-range categories (quantifiers, NPI, ellipsis) gain the most.
     - World knowledge and reasoning (EWoK) remain at chance.
-  - **Caveat:** the 6-layer run changes depth, window, positions and batch size together. Ablations will separate their effects.
+  - **Window ablation** (6 layers, **64-token** learned-position window, 5 passes, Kaggle CPU):
+    - Results: perplexity **80.9** (256-token run: 85.4); next reply **35.4%** (256: 42.2%); BLiMP 67.5 (256: 68.5); supplement **58.5** (256: 54.1); LAMBADA with fast memory 12.0% (256: 14.0%); EWoK 50.4%.
+    - **Depth drives most of the gain.** At the same 64-token window, going from 2 to 6 layers moves next reply 23.6 → 35.4% and BLiMP 59.4 → 67.5.
+    - **The long window adds conversation** (+6.8 points) and some passage understanding.
+    - The short window has better perplexity on validation lines (mostly short utterances) and takes 4× more update steps per pass (4k against 16k tokens per batch).
 - **20 passes over the same 10M words: repetition helps up to ~8 passes, then the model memorizes** (Kaggle T4, 68 min).
 
   | Passes | Perplexity | Next reply | BLiMP |
