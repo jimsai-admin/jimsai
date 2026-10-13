@@ -1,0 +1,326 @@
+{
+  "wide384_tune2_ep1_squad": {
+    "checkpoint": "wide384",
+    "data": "squad",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -4.326,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 22.0,
+        "f1_pct": 29.1,
+        "refused_pct": 25.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 28.0,
+        "f1_pct": 38.2
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "What do professional athletes seek to boost from breathing oxygen?",
+          "true": "performance",
+          "written": "professional athletes , especially in american football",
+          "refused": true
+        },
+        {
+          "question": "Who claimed that the name Black Death first appeared in 1631?",
+          "true": "Gasquet",
+          "written": "j . i . pontanus",
+          "refused": false
+        },
+        {
+          "question": "How many people, at most, have died of plague in Baghdad? ",
+          "true": "two-thirds of its population",
+          "written": "30 to 50 thousand",
+          "refused": false
+        },
+        {
+          "question": "In what year was Hatmanis and Stearn's seminal work in computational complexity received? ",
+          "true": "1965",
+          "written": "2009",
+          "refused": false
+        },
+        {
+          "question": "When was the deportation of Acadians?",
+          "true": "1755",
+          "written": "1755",
+          "refused": false
+        },
+        {
+          "question": "Who masterminded many terror attacks?",
+          "true": "Osama bin Laden",
+          "written": "pharmacological",
+          "refused": true
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 18.0,
+        "f1_pct": 23.3,
+        "refused_pct": 12.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 28.0,
+        "f1_pct": 35.8
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like what do professional athltees seek to boost from breathing oxygen",
+          "true": "performance",
+          "written": "boost \"",
+          "refused": true
+        },
+        {
+          "question": "so like who claimed that the name blcak death first appeared in 1631",
+          "true": "Gasquet",
+          "written": "j . i . pontanus",
+          "refused": false
+        },
+        {
+          "question": "um so how many people, at most, have died of plageu in baghdad?",
+          "true": "two-thirds of its population",
+          "written": "30 to 50 thousand",
+          "refused": false
+        },
+        {
+          "question": "hey in what year was hatmansi and stearn's seminal work in computational complexity received?",
+          "true": "1965",
+          "written": "2009",
+          "refused": false
+        },
+        {
+          "question": "pls when was the deportation of acadains",
+          "true": "1755",
+          "written": "1755",
+          "refused": false
+        },
+        {
+          "question": "so like who mastermnided many terror attacks",
+          "true": "Osama bin Laden",
+          "written": "endpoints",
+          "refused": true
+        }
+      ]
+    }
+  },
+  "wide384_tune2_ep1_nq": {
+    "checkpoint": "wide384",
+    "data": "nq",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -9.797,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 11.0,
+        "f1_pct": 19.7,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 19.0,
+        "f1_pct": 31.3
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "who was appointed to manage the national recovery administration",
+          "true": "Hugh S. Johnson , a retired United States Army general and a successful businessman",
+          "written": "country",
+          "refused": false
+        },
+        {
+          "question": "who plays the short cop on will and grace",
+          "true": "Ryan Pinkston",
+          "written": "louis de broglie",
+          "refused": false
+        },
+        {
+          "question": "when is the next scandal episode coming out",
+          "true": "February 1 , 2018",
+          "written": "the wedding '",
+          "refused": false
+        },
+        {
+          "question": "who wrote the poem for whom the bell tolls",
+          "true": "John Donne",
+          "written": "david hasselhoff",
+          "refused": false
+        },
+        {
+          "question": "who played nicky on the drew carey show",
+          "true": "Kate Walsh",
+          "written": "hugh s . johnson",
+          "refused": false
+        },
+        {
+          "question": "who had won the first grammy award for the best new artist",
+          "true": "Chance the Rapper",
+          "written": "country",
+          "refused": false
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 6.0,
+        "f1_pct": 13.7,
+        "refused_pct": 1.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 16.0,
+        "f1_pct": 26.8
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like who was appointed to manaeg the national recovery administration",
+          "true": "Hugh S. Johnson , a retired United States Army general and a successful businessman",
+          "written": "deterrence",
+          "refused": false
+        },
+        {
+          "question": "so like who plyas the short cop on will and grace",
+          "true": "Ryan Pinkston",
+          "written": "louis de broglie",
+          "refused": false
+        },
+        {
+          "question": "so like when is the next scandal episoed coming out",
+          "true": "February 1 , 2018",
+          "written": "season 9",
+          "refused": false
+        },
+        {
+          "question": "hey who rwote the poem for whom the bell tolls",
+          "true": "John Donne",
+          "written": "bianca ryan",
+          "refused": false
+        },
+        {
+          "question": "pls who played nciky on the drew carey show",
+          "true": "Kate Walsh",
+          "written": "hugh s . johnson",
+          "refused": false
+        },
+        {
+          "question": "so like who had won the first grammy award for the best new artits",
+          "true": "Chance the Rapper",
+          "written": "country",
+          "refused": false
+        }
+      ]
+    }
+  },
+  "wide384_tune2_ep1_trivia": {
+    "checkpoint": "wide384",
+    "data": "trivia",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -7.998,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 21.0,
+        "f1_pct": 28.6,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 21.0,
+        "f1_pct": 32.4
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "Who was the youngest brother in the Beach Boys?",
+          "true": "carl wilson",
+          "written": "al jardine",
+          "refused": false
+        },
+        {
+          "question": "Who, along with the March Hare, throws a perpetual tea party in Lewis Caroll's Alice's Adventures in Wonderland?",
+          "true": "mad hatter",
+          "written": "alice herself",
+          "refused": false
+        },
+        {
+          "question": "\"The song \"\"If I Ruled The World\"\" comes from which musical?\"",
+          "true": "pickwick",
+          "written": "pickwick",
+          "refused": false
+        },
+        {
+          "question": "Which prison themed TV series that began in 1979 featured an evil prison officer named Joan (the freak) Ferguson, played by the actress Maggie Kirkpatrick?",
+          "true": "cell block h",
+          "written": "wentworth detention centre",
+          "refused": false
+        },
+        {
+          "question": "\"What video game was banned in 2007 for its \"\"...unremitting bleakness and callousness...\"\" ?\"",
+          "true": "manhunt 2",
+          "written": "boston globe new manhunt",
+          "refused": false
+        },
+        {
+          "question": "In which film does Andie MacDowell try to fiddle a US stay for Gerard Depardieu?",
+          "true": "green card",
+          "written": "depardieu",
+          "refused": false
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 17.0,
+        "f1_pct": 23.1,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 22.0,
+        "f1_pct": 29.6
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like who was the younegst brother in the beach boys",
+          "true": "carl wilson",
+          "written": "brian , dennis and carl wilson",
+          "refused": false
+        },
+        {
+          "question": "so like who, along with the march hare, thorws a perpetual tea party in lewis caroll's alice's adventures in wonderland",
+          "true": "mad hatter",
+          "written": "alice herself",
+          "refused": false
+        },
+        {
+          "question": "so like \"the song \"\"if i ruled the world\"\" ocmes from which musical?\"",
+          "true": "pickwick",
+          "written": "don costa",
+          "refused": false
+        },
+        {
+          "question": "quick q whihc prison themed tv series that began in 1979 featured an evil prison officer named joan (the freak) ferguson, played by the actress maggie kirkpatrick",
+          "true": "cell block h",
+          "written": "wonky warner",
+          "refused": false
+        },
+        {
+          "question": "pls \"what video game was banned in 2007 for its \"\"...unremitting blekaness and callousness...\"\" ?\"",
+          "true": "manhunt 2",
+          "written": "boston globe new manhunt",
+          "refused": false
+        },
+        {
+          "question": "so like in which film does andie macdowell try to fiddle a us stay for gerard depardiue",
+          "true": "green card",
+          "written": "depardieu",
+          "refused": false
+        }
+      ]
+    }
+  }
+}

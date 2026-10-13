@@ -377,6 +377,9 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
         - 0% made up.
       - Writing holds on real-world text. When CLL links the wrong memory, the pointer answers from it ("max planck, albert einstein" for a TV-cast question): nothing invented, but wrong.
       - The refusal threshold was calibrated only on answerable questions (MRQA has no unanswerables), so it never refuses. **Next:** calibrate with mismatched (question, unrelated chunk) pairs as no-answer cases.
+      - **The same pointer on the WIDE brain (not schooled)**, right memory EM / F1: SQuAD 28 / 38.2, NQ 19 / 31.3, TriviaQA-web 21 / 32.4. CLL-linked: SQuAD 22 / 29.1 (25% refused), NQ 11 / 19.7, TriviaQA-web 21 / 28.6.
+        - It is no better than the schooled 10-layer brain (NQ 36.0, TriviaQA 39.5 F1): **school matters for writing answers.**
+        - **Next:** school the wide brain (round-2 recipe), then the pointer.
 - **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
 
   | Words | Perplexity | Next reply | BLiMP |
