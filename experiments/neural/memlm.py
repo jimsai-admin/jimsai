@@ -149,6 +149,30 @@ class MemLM(nn.Module):
         h = self.hidden(ids[:, :-1])
         return self.out(h.reshape(-1, h.shape[-1]), ids[:, 1:].reshape(-1)).output
 
+    def grow(self, n_new: int) -> None:
+        """Add n_new layers WITHOUT changing what the model computes (function-preserving growth).
+
+        Each new block's output projections start at zero, so it adds exactly 0 to the residual
+        stream: the grown model gives bit-identical predictions, keeps everything it learned, and
+        the new layers then learn on top (cf. Net2Net, Chen et al. 2016; progressive stacking,
+        Gong et al. 2019). New blocks go before the memory block, which stays last."""
+        d = self.embed.weight.shape[1]
+        dev = self.embed.weight.device
+        new_blocks = []
+        for _ in range(n_new):
+            blk = Block(d, self.heads, None).to(dev)
+            for name, prm in blk.named_parameters():
+                if prm.dim() >= 2:
+                    nn.init.normal_(prm, std=0.02)
+            with torch.no_grad():
+                blk.attn.out_proj.weight.zero_()
+                blk.attn.out_proj.bias.zero_()
+                blk.ff[2].weight.zero_()
+                blk.ff[2].bias.zero_()
+            new_blocks.append(blk)
+        blocks = list(self.blocks)
+        self.blocks = nn.ModuleList(blocks[:-1] + new_blocks + blocks[-1:])
+
     def dense_parameters(self):
         return [p for n, p in self.named_parameters() if "values" not in n and "personal" not in n]
 

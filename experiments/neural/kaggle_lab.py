@@ -27,7 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 USER = "jimsai"
-DATA_SLUG, CODE_SLUG, KERNEL_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run"
+DATA_SLUG, CODE_SLUG, KERNEL_SLUG, CKPT_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run", "jimsai-lab-ckpt"
 USAGE = HERE / "results" / "kaggle_usage.json"
 KAGGLE = str(Path(sys.executable).parent / ("kaggle.exe" if os.name == "nt" else "kaggle"))
 
@@ -61,6 +61,13 @@ def stage_code(dst: Path) -> None:
         shutil.copy(f, dst / "neural" / f.name)
     for f in ("run_mdb.py", "realize.py", "store.py"):
         shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
+
+
+def stage_ckpts(names):
+    def stage(dst: Path) -> None:
+        for n in names:
+            shutil.copy(HERE / "checkpoints" / f"{n}.pt", dst / f"{n}.pt")
+    return stage
 
 
 def dataset(slug: str, title: str, stage, new_version: bool) -> None:
@@ -103,6 +110,8 @@ for d in ("babylm10M", "filter-data", "lambada", "ewok"):
     src = Path(hit[0]).parent if marker != "blimp_filtered" else Path(hit[0]).parent
     os.symlink(src, data / d)
 (neural / "checkpoints").mkdir(); shutil.copy(find_any("vocab.json"), neural / "checkpoints" / "vocab.json")
+for pt in glob.glob(str(IN / "**" / "*.pt"), recursive=True):          # saved models to continue from
+    shutil.copy(pt, neural / "checkpoints" / Path(pt).name)
 (neural / "results").mkdir()
 os.chdir(neural)
 import torch; print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", flush=True)
@@ -126,7 +135,7 @@ shutil.rmtree("/kaggle/working/jims", ignore_errors=True); shutil.rmtree("/kaggl
 '''
 
 
-def run(label: str, args: str, timeout_h: float, accelerator: str) -> None:
+def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bool = False) -> None:
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]       # one kernel per experiment
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -135,7 +144,8 @@ def run(label: str, args: str, timeout_h: float, accelerator: str) -> None:
             "id": f"{USER}/{kernel}", "title": kernel, "code_file": "run.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
             **({"machine_shape": accelerator} if accelerator != "none" else {}),
-            "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"], "competition_sources": [], "kernel_sources": []}),
+            "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
+            "competition_sources": [], "kernel_sources": []}),
             encoding="utf-8")
         print(kaggle("kernels", "push", "-p", str(d)))
     t0 = time.time()
@@ -158,7 +168,10 @@ def run(label: str, args: str, timeout_h: float, accelerator: str) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "code", "run"])
+    ap.add_argument("cmd", choices=["setup", "code", "ckpt", "run"])
+    ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
+    ap.add_argument("--with-ckpt", action="store_true", help="run: mount the uploaded checkpoints")
+    ap.add_argument("--new", action="store_true", help="ckpt: create the dataset instead of a new version")
     ap.add_argument("--label", default="")
     ap.add_argument("--args", default="")
     ap.add_argument("--timeout-h", type=float, default=9.0)
@@ -169,8 +182,10 @@ def main() -> int:
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, False)
     elif a.cmd == "code":
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, True)
+    elif a.cmd == "ckpt":
+        dataset(CKPT_SLUG, "JimsAI lab checkpoints (private)", stage_ckpts(a.names.split(",")), not a.new)
     else:
-        run(a.label, a.args, a.timeout_h, a.accelerator)
+        run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt)
     return 0
 
 

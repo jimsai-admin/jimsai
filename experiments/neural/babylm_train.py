@@ -164,6 +164,8 @@ def main() -> int:
     ap.add_argument("--seq", type=int, default=64, help="training window in tokens")
     ap.add_argument("--batch", type=int, default=16, help="windows per step")
     ap.add_argument("--d", type=int, default=192, help="model width")
+    ap.add_argument("--init-from", default="", help="continue a saved model's life (checkpoint name) instead of starting from zero")
+    ap.add_argument("--grow", type=int, default=0, help="add this many function-preserving layers to the loaded model")
     ap.add_argument("--pos", choices=["learned", "alibi"], default="learned", help="position scheme (alibi reads past its window)")
     args = ap.parse_args()
     torch.manual_seed(0)
@@ -179,10 +181,22 @@ def main() -> int:
     reply_items = reply_test_items(valid)               # built from the ORIGINAL order
     random.Random(7).shuffle(valid)
     valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
-    vocab = L.build_vocab(train, 30000)
+    base_ck = torch.load(L.CKPT / f"{args.init_from}.pt", map_location="cpu") if args.init_from else None
+    vocab = base_ck["vocab"] if base_ck else L.build_vocab(train, 30000)
     blimp, supp = tests("blimp_filtered"), tests("supplement_filtered")
+    if base_ck:                                       # the loaded model's own shape wins
+        cfg = base_ck.get("config", {})
+        args.layers, args.pos, args.d = cfg.get("layers", 2), cfg.get("pos", "learned"), cfg.get("d", 192)
     max_len = 1024 if args.pos == "alibi" else max(args.seq + 1, 128)
     model = MemLM(len(vocab), d=args.d, max_len=max_len, layers=args.layers, pos=args.pos)
+    lifetime_start = 0
+    if base_ck:
+        model.load_state_dict(base_ck["state"])
+        lifetime_start = int(base_ck.get("lifetime_words", base_ck["words"]))
+        if args.grow:
+            model.grow(args.grow)
+            args.layers += args.grow
+        print(f"continuing the life of {args.init_from}: {lifetime_start:,} words already studied; now {args.layers} layers", flush=True)
     if torch.cuda.is_available():
         model = model.cuda()
     opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
@@ -197,7 +211,7 @@ def main() -> int:
     def evaluate(words: int, full: bool) -> None:
         scores = L.sentence_scores(model, vocab, valid)
         known = [lp for lp, k in scores if k]
-        r = {"words": words, "valid_ppl": round(math.exp(-sum(known) / len(known)), 1),
+        r = {"words": words, "lifetime_words": lifetime_start + words, "valid_ppl": round(math.exp(-sum(known) / len(known)), 1),
              "next_reply_acc": reply_accuracy(model, vocab, reply_items),
              "blimp": score_tests(model, vocab, blimp, 0 if full else 100),
              "elapsed_min": round((time.perf_counter() - t0) / 60, 1), "learn_words_per_s": round(words / max(learn, 1e-9))}
@@ -211,6 +225,8 @@ def main() -> int:
         (L.RESULTS / f"{args.label}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
 
     seen = 0
+    if base_ck:
+        evaluate(0, full=False)                       # the starting point: what it already knew
     for p in range(args.passes):
         for chunk, seen_p in L.stream_batches(train, vocab, args.seq, args.batch, total):
             ts = time.perf_counter()
@@ -225,6 +241,7 @@ def main() -> int:
     evaluate(seen, full=True)
     L.CKPT.mkdir(exist_ok=True)
     torch.save({"state": {k: v.cpu() for k, v in model.state_dict().items()}, "vocab_size": len(vocab), "words": seen, "vocab": vocab,
+                "lifetime_words": lifetime_start + seen, "grown_from": args.init_from or None,
                 "config": {"layers": args.layers, "pos": args.pos, "max_len": max_len, "seq": args.seq, "d": args.d, "batch": args.batch,
                            "passes": args.passes}}, L.CKPT / f"{args.label}.pt")
     return 0
