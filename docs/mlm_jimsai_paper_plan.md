@@ -243,6 +243,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - **First version, confounded:** distractors came from untold paragraphs. Told 48.3%, after ~110k words 43.3%, never told 13.3%. The model picked answers by recognizing recently heard words.
   - **Fair version:** distractors are the other told paragraphs' answers. Never told 16.7%, told 11.7%, after ~25k words 10.0%, after ~110k words 13.3%. All at chance.
   - Exact recall persists (needle test), but answering a reworded question from memory needs understanding, which has not emerged. This is the same gap as LAMBADA and EWoK.
+  - **The 5-pass 6-layer model** (breakthrough recipe): never told **30.0%** (three times chance; z ≈ 5 with 60 items); told 18.3% at every distance.
+    - Question comprehension has started: from the question alone the model picks the right kind of answer (dates for "when", people for "who").
+    - The episodic store hurts here, because every candidate was heard. Blending in memory pulls toward any heard word.
+    - **Open:** linking a question to the right stored paragraph, rather than blending all memories.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

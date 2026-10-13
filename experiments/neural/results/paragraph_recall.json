@@ -7,5 +7,14 @@
     "told_just_now": 11.7,
     "after_25k_words": 10.0,
     "after_110k_words": 13.3
+  },
+  "d6s256_p5": {
+    "checkpoint": "d6s256_p5",
+    "paragraphs": 60,
+    "chance_pct": 10.0,
+    "never_told": 30.0,
+    "told_just_now": 18.3,
+    "after_25k_words": 18.3,
+    "after_110k_words": 18.3
   }
 }
