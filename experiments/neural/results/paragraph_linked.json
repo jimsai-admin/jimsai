@@ -1,0 +1,22 @@
+{
+  "paragraphs": 60,
+  "chance_pct": 10.0,
+  "cll_link_correct_pct": {
+    "among_told": 80.0,
+    "among_told_plus_5000": 78.3
+  },
+  "d6s256_p5": {
+    "question_only": 31.7,
+    "true_paragraph": 30.0,
+    "cll_linked_among_told": 28.3,
+    "cll_linked_among_told_plus_5000": 28.3,
+    "random_told_paragraph": 16.7
+  },
+  "grow_a": {
+    "question_only": 30.0,
+    "true_paragraph": 40.0,
+    "cll_linked_among_told": 38.3,
+    "cll_linked_among_told_plus_5000": 36.7,
+    "random_told_paragraph": 18.3
+  }
+}

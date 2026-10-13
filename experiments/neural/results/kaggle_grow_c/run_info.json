@@ -1,0 +1,1 @@
+{"label": "grow_c", "args": "--layers 10 --seq 256 --pos alibi --batch 64 --passes 10 --checkpoints 12000000,24000000,36000000,48000000,60000000,72000000,96000000", "train_rc": 0, "seconds": 3220}

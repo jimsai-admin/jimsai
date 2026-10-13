@@ -247,6 +247,20 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - Question comprehension has started: from the question alone the model picks the right kind of answer (dates for "when", people for "who").
     - The episodic store hurts here, because every candidate was heard. Blending in memory pulls toward any heard word.
     - **Open:** linking a question to the right stored paragraph, rather than blending all memories.
+- **Remember AND understand: CLL links, MLM reads** (`paragraph_linked.py`, 60 SQuAD paragraphs, reworded questions, 10 candidates, chance 10%).
+  - The CLL concept index links the question to its paragraph **80.0%** of the time among the told paragraphs, and **78.3%** with 5,000 unrelated sentences added. Raw hidden-state memory was at chance.
+
+  | Condition | 6 layers (5 passes) | 10 layers (grown, `grow_a`) |
+  |---|---|---|
+  | Question only | 31.7% | 30.0% |
+  | True paragraph read in context | 30.0% | **40.0%** |
+  | CLL-linked among told | 28.3% | **38.3%** |
+  | CLL-linked among told + 5,000 sentences | 28.3% | **36.7%** |
+  | Random told paragraph (control) | 16.7% | 18.3% |
+
+  - The 10-layer model uses what it reads: the right paragraph helps, a wrong one hurts. CLL retrieval delivers nearly all of the oracle gain.
+  - Reading comprehension appears with the larger model.
+  - n = 60 is small; a 300-paragraph confirmation is running.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
@@ -317,6 +331,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
      - The grown model starts exactly at its parent's level (85.4 and 42.2%): nothing is lost. It then improves. At the end: supplement 54.4, LAMBADA 0.14% alone and 13.5% with fast memory, EWoK 50.8%.
      - After about 8 passes over the same 10M words it saturates and slips slightly. A larger brain needs new experience, which is the 100M-word track.
+   - **(B) Continue without growth (6 layers, +5 passes):** best perplexity 80.7, next reply peak 43.8%, final 81.6 / 41.4%, BLiMP 68.2, supplement 54.2, EWoK 50.8%.
+   - **(C) Rebuild: a fresh 10-layer model, 10 passes, same 120M lifetime:** best perplexity **77.5**, next reply **47.8%** (96M), final 78.4 / 47.2%, BLiMP 68.2, supplement 58.2, LAMBADA with fast memory 13.4%, EWoK 49.9%.
+   - **Verdict on the same reread corpus:** growth keeps knowledge and beats no growth (A > B). But rebuilding (C) reached a better point at about 1.3× compute. A grew after the corpus was already saturated, and zero-initialized layers wake slowly.
+   - **Next fair test:** grow onto NEW data (100M track) against rebuilding on the same new data; also try copy-initialized growth (progressive stacking).
    - **Experiment arms:**
      - (A) grow the 5-pass model to 10 layers, then 5 more passes;
      - (B) continue the same model without growth for 5 passes;

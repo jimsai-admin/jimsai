@@ -1,0 +1,9 @@
+{
+  "passages": 5153,
+  "grow_b": {
+    "words_studied": 60079215,
+    "target_in_vocab_pct": 85.2,
+    "acc_model_pct": 0.12,
+    "acc_with_fast_memory_pct": 12.96
+  }
+}
