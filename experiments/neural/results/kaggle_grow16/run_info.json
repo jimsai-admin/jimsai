@@ -1,0 +1,1 @@
+{"label": "grow16", "args": "--corpus babylm100M --init-from new_grow --grow 6 --dropout 0.1 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000,100000000", "train_rc": 0, "seconds": 4757}

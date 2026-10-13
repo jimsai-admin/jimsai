@@ -1,0 +1,706 @@
+{
+  "results": [
+    {
+      "words": 0,
+      "lifetime_words": 178452565,
+      "valid_ppl": 63.7,
+      "next_reply_acc": 51.8,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 95.0,
+          "n": 100,
+          "acc_known": 95.5,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 76.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 64.0,
+          "n": 100,
+          "acc_known": 62.7,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 61.0,
+          "n": 100,
+          "acc_known": 53.8,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 82.0,
+          "n": 100,
+          "acc_known": 87.7,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 54.0,
+          "n": 100,
+          "acc_known": 58.5,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 78.0,
+          "n": 100,
+          "acc_known": 78.9,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 88.0,
+          "n": 100,
+          "acc_known": 88.2,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 48.0,
+          "n": 100,
+          "acc_known": 52.7,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 64.0,
+          "n": 100,
+          "acc_known": 64.7,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 74.0,
+          "n": 100,
+          "acc_known": 76.2,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 79.0,
+          "n": 100,
+          "acc_known": 82.3,
+          "n_known": 79
+        },
+        "_avg": 71.9
+      },
+      "elapsed_min": 0.6,
+      "learn_words_per_s": 0
+    },
+    {
+      "words": 20000000,
+      "lifetime_words": 198452565,
+      "valid_ppl": 63.8,
+      "next_reply_acc": 52.6,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 95.0,
+          "n": 100,
+          "acc_known": 96.6,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 72.0,
+          "n": 100,
+          "acc_known": 74.6,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 61.0,
+          "n": 100,
+          "acc_known": 60.2,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 63.0,
+          "n": 100,
+          "acc_known": 60.0,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 80.0,
+          "n": 100,
+          "acc_known": 86.4,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 57.0,
+          "n": 100,
+          "acc_known": 58.5,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 73.0,
+          "n": 100,
+          "acc_known": 71.8,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 91.0,
+          "n": 100,
+          "acc_known": 91.4,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 55.0,
+          "n": 100,
+          "acc_known": 58.2,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 71.0,
+          "n": 100,
+          "acc_known": 67.6,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 78.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 79.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 79
+        },
+        "_avg": 72.9
+      },
+      "elapsed_min": 13.1,
+      "learn_words_per_s": 28626
+    },
+    {
+      "words": 40000000,
+      "lifetime_words": 218452565,
+      "valid_ppl": 63.4,
+      "next_reply_acc": 52.2,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 92.0,
+          "n": 100,
+          "acc_known": 93.3,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 71.0,
+          "n": 100,
+          "acc_known": 74.6,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 66.0,
+          "n": 100,
+          "acc_known": 66.3,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 67.0,
+          "n": 100,
+          "acc_known": 63.1,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 83.0,
+          "n": 100,
+          "acc_known": 88.9,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 56.0,
+          "n": 100,
+          "acc_known": 54.7,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 75.0,
+          "n": 100,
+          "acc_known": 77.5,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 92.0,
+          "n": 100,
+          "acc_known": 92.5,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 47.0,
+          "n": 100,
+          "acc_known": 49.1,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 67.0,
+          "n": 100,
+          "acc_known": 64.7,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 77.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 73.0,
+          "n": 100,
+          "acc_known": 72.2,
+          "n_known": 79
+        },
+        "_avg": 72.2
+      },
+      "elapsed_min": 25.7,
+      "learn_words_per_s": 28542
+    },
+    {
+      "words": 60000000,
+      "lifetime_words": 238452565,
+      "valid_ppl": 61.4,
+      "next_reply_acc": 50.6,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 94.0,
+          "n": 100,
+          "acc_known": 95.5,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 75.0,
+          "n": 100,
+          "acc_known": 79.4,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 68.0,
+          "n": 100,
+          "acc_known": 66.3,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 64.0,
+          "n": 100,
+          "acc_known": 60.0,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 82.0,
+          "n": 100,
+          "acc_known": 87.7,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 59.0,
+          "n": 100,
+          "acc_known": 56.6,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 78.0,
+          "n": 100,
+          "acc_known": 80.3,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 92.0,
+          "n": 100,
+          "acc_known": 92.5,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 52.0,
+          "n": 100,
+          "acc_known": 54.5,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 64.0,
+          "n": 100,
+          "acc_known": 63.2,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 85.0,
+          "n": 100,
+          "acc_known": 86.9,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 76.0,
+          "n": 100,
+          "acc_known": 77.2,
+          "n_known": 79
+        },
+        "_avg": 74.1
+      },
+      "elapsed_min": 38.3,
+      "learn_words_per_s": 28527
+    },
+    {
+      "words": 80000000,
+      "lifetime_words": 258452565,
+      "valid_ppl": 61.1,
+      "next_reply_acc": 52.8,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 93.0,
+          "n": 100,
+          "acc_known": 94.4,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 71.0,
+          "n": 100,
+          "acc_known": 74.6,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 66.0,
+          "n": 100,
+          "acc_known": 66.3,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 65.0,
+          "n": 100,
+          "acc_known": 58.5,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 85.0,
+          "n": 100,
+          "acc_known": 91.4,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 57.0,
+          "n": 100,
+          "acc_known": 54.7,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 75.0,
+          "n": 100,
+          "acc_known": 76.1,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 92.0,
+          "n": 100,
+          "acc_known": 92.5,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 51.0,
+          "n": 100,
+          "acc_known": 58.2,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 69.0,
+          "n": 100,
+          "acc_known": 67.6,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 77.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 81.0,
+          "n": 100,
+          "acc_known": 83.5,
+          "n_known": 79
+        },
+        "_avg": 73.5
+      },
+      "elapsed_min": 50.9,
+      "learn_words_per_s": 28519
+    },
+    {
+      "words": 100000000,
+      "lifetime_words": 278452565,
+      "valid_ppl": 59.9,
+      "next_reply_acc": 54.8,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 90.0,
+          "n": 100,
+          "acc_known": 89.9,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 76.0,
+          "n": 100,
+          "acc_known": 81.0,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 64.0,
+          "n": 100,
+          "acc_known": 65.1,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 65.0,
+          "n": 100,
+          "acc_known": 60.0,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 85.0,
+          "n": 100,
+          "acc_known": 91.4,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 55.0,
+          "n": 100,
+          "acc_known": 52.8,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 76.0,
+          "n": 100,
+          "acc_known": 77.5,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 92.0,
+          "n": 100,
+          "acc_known": 92.5,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 53.0,
+          "n": 100,
+          "acc_known": 58.2,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 67.0,
+          "n": 100,
+          "acc_known": 64.7,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 80.0,
+          "n": 100,
+          "acc_known": 83.3,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 79.0,
+          "n": 100,
+          "acc_known": 79.7,
+          "n_known": 79
+        },
+        "_avg": 73.5
+      },
+      "elapsed_min": 63.4,
+      "learn_words_per_s": 28515
+    },
+    {
+      "words": 118373350,
+      "lifetime_words": 296825915,
+      "valid_ppl": 60.2,
+      "next_reply_acc": 53.0,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 95.0,
+          "n": 100,
+          "acc_known": 96.6,
+          "n_known": 89
+        },
+        "argument_structure": {
+          "acc": 75.0,
+          "n": 100,
+          "acc_known": 79.4,
+          "n_known": 63
+        },
+        "binding": {
+          "acc": 65.0,
+          "n": 100,
+          "acc_known": 65.1,
+          "n_known": 83
+        },
+        "control_raising": {
+          "acc": 66.0,
+          "n": 100,
+          "acc_known": 58.5,
+          "n_known": 65
+        },
+        "determiner_noun_agreement": {
+          "acc": 85.0,
+          "n": 100,
+          "acc_known": 90.1,
+          "n_known": 81
+        },
+        "ellipsis": {
+          "acc": 54.0,
+          "n": 100,
+          "acc_known": 50.9,
+          "n_known": 53
+        },
+        "filler_gap": {
+          "acc": 76.0,
+          "n": 100,
+          "acc_known": 78.9,
+          "n_known": 71
+        },
+        "irregular_forms": {
+          "acc": 91.0,
+          "n": 100,
+          "acc_known": 91.4,
+          "n_known": 93
+        },
+        "island_effects": {
+          "acc": 49.0,
+          "n": 100,
+          "acc_known": 54.5,
+          "n_known": 55
+        },
+        "npi_licensing": {
+          "acc": 71.0,
+          "n": 100,
+          "acc_known": 70.6,
+          "n_known": 68
+        },
+        "quantifiers": {
+          "acc": 74.0,
+          "n": 100,
+          "acc_known": 76.2,
+          "n_known": 84
+        },
+        "subject_verb_agreement": {
+          "acc": 78.0,
+          "n": 100,
+          "acc_known": 78.5,
+          "n_known": 79
+        },
+        "_avg": 73.2
+      },
+      "elapsed_min": 75.0,
+      "learn_words_per_s": 28511
+    },
+    {
+      "words": 100000000,
+      "lifetime_words": 278452565,
+      "valid_ppl": 59.9,
+      "next_reply_acc": 54.8,
+      "blimp": {
+        "anaphor_agreement": {
+          "acc": 94.1,
+          "n": 1956,
+          "acc_known": 96.1,
+          "n_known": 1728
+        },
+        "argument_structure": {
+          "acc": 72.8,
+          "n": 8248,
+          "acc_known": 75.9,
+          "n_known": 5532
+        },
+        "binding": {
+          "acc": 68.9,
+          "n": 6738,
+          "acc_known": 70.2,
+          "n_known": 5362
+        },
+        "control_raising": {
+          "acc": 64.9,
+          "n": 4526,
+          "acc_known": 64.8,
+          "n_known": 2924
+        },
+        "determiner_noun_agreement": {
+          "acc": 85.3,
+          "n": 7542,
+          "acc_known": 91.7,
+          "n_known": 5880
+        },
+        "ellipsis": {
+          "acc": 63.7,
+          "n": 1732,
+          "acc_known": 63.4,
+          "n_known": 908
+        },
+        "filler_gap": {
+          "acc": 68.1,
+          "n": 6426,
+          "acc_known": 66.9,
+          "n_known": 4886
+        },
+        "irregular_forms": {
+          "acc": 91.8,
+          "n": 1965,
+          "acc_known": 93.0,
+          "n_known": 1735
+        },
+        "island_effects": {
+          "acc": 47.7,
+          "n": 2676,
+          "acc_known": 49.8,
+          "n_known": 1674
+        },
+        "npi_licensing": {
+          "acc": 65.4,
+          "n": 6586,
+          "acc_known": 65.7,
+          "n_known": 4739
+        },
+        "quantifiers": {
+          "acc": 79.4,
+          "n": 3882,
+          "acc_known": 80.5,
+          "n_known": 3139
+        },
+        "subject_verb_agreement": {
+          "acc": 72.8,
+          "n": 5535,
+          "acc_known": 77.4,
+          "n_known": 4152
+        },
+        "_avg": 72.9
+      },
+      "elapsed_min": 76.0,
+      "learn_words_per_s": 24086,
+      "supplement": {
+        "hypernym": {
+          "acc": 49.0,
+          "n": 860,
+          "acc_known": 48.8,
+          "n_known": 812
+        },
+        "qa_congruence_easy": {
+          "acc": 51.6,
+          "n": 64,
+          "acc_known": 51.6,
+          "n_known": 64
+        },
+        "qa_congruence_tricky": {
+          "acc": 35.8,
+          "n": 165,
+          "acc_known": 35.8,
+          "n_known": 165
+        },
+        "subject_aux_inversion": {
+          "acc": 86.4,
+          "n": 4099,
+          "acc_known": 85.9,
+          "n_known": 3329
+        },
+        "turn_taking": {
+          "acc": 66.8,
+          "n": 280,
+          "acc_known": 66.8,
+          "n_known": 280
+        },
+        "_avg": 57.9
+      }
+    }
+  ],
+  "published_blimp_avg": {
+    "OPT-125m": 62.6,
+    "RoBERTa-base": 69.5,
+    "T5-base": 58.8
+  }
+}
