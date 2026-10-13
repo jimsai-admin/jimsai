@@ -1,0 +1,9 @@
+{
+  "passages": 5153,
+  "wide_wiki": {
+    "words_studied": 0,
+    "target_in_vocab_pct": 85.2,
+    "acc_model_pct": 0.76,
+    "acc_with_fast_memory_pct": 12.4
+  }
+}

@@ -402,6 +402,11 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - **EWoK 52.5%** (pair 18.7%): the first movement above chance, about 3 SE over 8,748 comparisons. Width, not depth, touches world-knowledge reasoning.
   - BLiMP now matches the strict (100M) track baselines OPT-125m 75.3 and RoBERTa-base 75.1.
   - The model file is kept on Kaggle (the local disk was full).
+- **Wide brain grown to 16 layers, then reading ONLY Wikipedia (80M words)** — **negative, with the same lesson as school round 1:**
+  - Perplexity on the BabyLM validation text 51.3 → 102.1; next reply 54.8 → 40.6%; BLiMP held at about 75 (74.2–76.1).
+  - A single new kind of text pulls the brain away from everyday language.
+  - Keep-best then returned the starting model, so this run's LAMBADA / EWoK numbers are the parent's; the effect of Wikipedia on reasoning is unknown.
+  - **Fix:** `--mix` interleaves corpora by share of text (Wikipedia 50% + BabyLM 50%), keep-best off for new-domain stages, judged on EWoK and the real-world tests.
 - **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
   - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
   - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.

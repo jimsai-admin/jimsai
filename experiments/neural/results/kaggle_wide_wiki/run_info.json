@@ -1,0 +1,1 @@
+{"label": "wide_wiki", "args": "--corpus wiki80M --init-from wide384 --grow 4 --dropout 0.1 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000", "train_rc": 0, "seconds": 8361}

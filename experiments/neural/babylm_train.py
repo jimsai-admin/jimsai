@@ -172,6 +172,8 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-3, help="learning rate (lower when teaching a new skill to a trained brain)")
     ap.add_argument("--dropout", type=float, default=0.0, help="residual dropout (regularization against memorizing)")
     ap.add_argument("--wd", type=float, default=0.0, help="weight decay on the dense core (AdamW)")
+    ap.add_argument("--mix", default="", help="interleave another corpus by share of text, e.g. 'babylm100M:0.5' "
+                                              "(new kinds of text without overwriting old skills)")
     ap.add_argument("--vocab-from", default="", help="reuse a saved model's vocabulary (fair comparisons across arms)")
     ap.add_argument("--corpus", default="babylm10M", help="babylm10M (strict-small) or babylm100M (strict); same validation/test")
     ap.add_argument("--keep-best", type=int, default=1, help="1 = the delivered model is the checkpoint with the best held-out perplexity")
@@ -179,6 +181,22 @@ def main() -> int:
     args = ap.parse_args()
     torch.manual_seed(0)
     train, valid = lines("train", args.corpus), lines("validation", args.corpus)
+    if args.mix:                                      # interleave a second corpus so it makes up `share` of the words
+        other_name, share = args.mix.split(":")
+        share = float(share)
+        other = lines("train", other_name)
+        random.Random(23).shuffle(other)
+        main_words = sum(len(x.split()) for x in train)
+        need = main_words * share / (1 - share)
+        picked, got = [], 0
+        for x in other:
+            if got >= need:
+                break
+            picked.append(x)
+            got += len(x.split())
+        train = train + picked
+        random.Random(24).shuffle(train)
+        print(f"mixed in {len(picked):,} lines of {other_name} ({got:,} words, {share:.0%} of the text)", flush=True)
     # The parquet is stored source by source (CHILDES ... Wikipedia last); one live pass in
     # that order drifts with the current source (measured: valid ppl rose 262 -> 332 from
     # 5M to 10M words). Shuffle once with a fixed seed, as the English stream is.
