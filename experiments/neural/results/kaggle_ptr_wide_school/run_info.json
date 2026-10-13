@@ -1,0 +1,1 @@
+{"label": "ptr_wide_school", "cmd": "answer_pointer.py wide_school --tune 2 --epochs 1 --data squad,nq,trivia", "rc": 0, "seconds": 1792}

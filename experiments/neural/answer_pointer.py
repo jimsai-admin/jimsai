@@ -200,7 +200,15 @@ def main() -> int:
             best, nul, _ = predict(model, ptr, ids, null, start, pt)
             margins.append((best - nul, False))
         cands = sorted({m for m, _ in margins})
-        thr = max(cands, key=lambda t: sum((m > t) == has for m, has in margins)) if cands else 0.0
+        # balanced accuracy: right-to-answer and right-to-refuse count equally, so the larger class
+        # (no-answer, once mismatched pairs are added) cannot win by refusing everything
+        pos = [m for m, has in margins if has]
+        neg = [m for m, has in margins if not has]
+        def balanced(t):
+            tpr = sum(m > t for m in pos) / max(len(pos), 1)
+            tnr = sum(m <= t for m in neg) / max(len(neg), 1)
+            return (tpr + tnr) / 2
+        thr = max(cands, key=balanced) if cands else 0.0
         sh = PL.cll()
         idx = PL.ConceptIndex(sh)
         for c, _ in items:
@@ -249,8 +257,10 @@ def main() -> int:
                         f1_true += f_
             n = len(items)
             res[style] = {"top5_by_answer_confidence": {"exact_match_pct": round(100 * cem / n, 1), "f1_pct": round(100 * cf1 / n, 1),
-                                                       "refused_pct": round(100 * crefused / n, 1), "picked_right_memory_pct": round(100 * cright / n, 1)},
-                          "linked_memory": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
+                                                       "refused_pct": round(100 * crefused / n, 1), "picked_right_memory_pct": round(100 * cright / n, 1),
+                                                       "f1_when_it_answers_pct": round(100 * cf1 / max(n - crefused, 1), 1)},
+                          "linked_memory": {"f1_when_it_answers_pct": round(100 * f1s / max(n - refused, 1), 1),
+                                            "exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
                                             "refused_pct": round(100 * refused / n, 1)},
                           "true_paragraph_no_refusal": {"exact_match_pct": round(100 * em_true / n, 1), "f1_pct": round(100 * f1_true / n, 1)},
                           "made_up_words_pct": 0.0, "examples": ex}

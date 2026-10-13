@@ -387,7 +387,12 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
         - **Wide brain school** (round-2 recipe, 71M words, lr 5e-4; T4, 87 min):
           - Perplexity 51.3 → **47.2**; BLiMP 74.7 → **75.9** (above OPT 75.3 and RoBERTa 75.1 on the strict track); supplement 60.6.
           - Next reply 54.8 → 51.8%; EWoK 51.5%.
-          - **Next:** pointer on the schooled wide brain, with the mismatched-pair refusal calibration (running).
+          - **Pointer on the schooled wide brain**, right memory EM / F1:
+            - **NQ (real queries) 30 / 44.0** (best yet; schooled 10-layer 20 / 36.0, unschooled wide 19 / 31.3);
+            - TriviaQA-web 27 / 35.8;
+            - SQuAD 24 / 34.4.
+          - **School plus width gives the best writing on real search queries.**
+          - The mismatched-pair calibration over-corrected: three times more no-answer cases than answer cases made "refuse everything" optimal (SQuAD 100% refused; NQ 32%; TriviaQA 42%). **Fixed:** the threshold is now chosen by balanced accuracy, and F1-when-it-answers is reported.
 - **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
 
   | Words | Perplexity | Next reply | BLiMP |
