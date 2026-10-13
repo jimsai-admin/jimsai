@@ -212,10 +212,26 @@ def main() -> int:
                "refusal_threshold": round(thr, 3)}
         for style in ("clean", "messy"):
             em = f1s = em_true = f1_true = refused = 0.0
+            cem = cf1 = crefused = cright = 0.0
             ex = []
             for k, (c, r) in enumerate(items):
                 q = r["question"] if style == "clean" else messy(r["question"], noise)
                 j = idx.link(q)
+                # the full second-brain step: read CLL's top 5 memories, keep the most confident answer,
+                # refuse when even the best does not pass the calibrated threshold
+                best_m, best_ans, best_j = -1e9, "", None
+                for jj in idx.link_top(q, 5):
+                    ids5, null5, start5, pt5 = encode(q, idx.docs[jj], vocab)
+                    b5, n5, a5 = predict(model, ptr, ids5, null5, start5, pt5)
+                    if b5 - n5 > best_m:
+                        best_m, best_ans, best_j = b5 - n5, a5, jj
+                cright += best_j == k
+                if best_m <= thr:
+                    crefused += 1
+                else:
+                    e5, f5 = f1(best_ans, r["answers"]["text"])
+                    cem += e5
+                    cf1 += f5
                 for para, tag in ((idx.docs[j], "linked"), (c, "true")):
                     ids, null, start, pt = encode(q, para, vocab)
                     best, nul, ans = predict(model, ptr, ids, null, start, pt)
@@ -232,7 +248,9 @@ def main() -> int:
                         em_true += e_
                         f1_true += f_
             n = len(items)
-            res[style] = {"linked_memory": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
+            res[style] = {"top5_by_answer_confidence": {"exact_match_pct": round(100 * cem / n, 1), "f1_pct": round(100 * cf1 / n, 1),
+                                                       "refused_pct": round(100 * crefused / n, 1), "picked_right_memory_pct": round(100 * cright / n, 1)},
+                          "linked_memory": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
                                             "refused_pct": round(100 * refused / n, 1)},
                           "true_paragraph_no_refusal": {"exact_match_pct": round(100 * em_true / n, 1), "f1_pct": round(100 * f1_true / n, 1)},
                           "made_up_words_pct": 0.0, "examples": ex}
