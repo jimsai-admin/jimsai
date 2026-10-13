@@ -188,10 +188,17 @@ def main() -> int:
             calib = [{"question": r["question"], "context": c, "answers": r["answers"]}
                      for c, r in real_qa.load_chunked(data_name, 300, seed=13)[0] if c not in test_ctx]
         margins = []
+        crng = random.Random(17)
         for r in calib:
             ids, null, start, pt = encode(r["question"], r["context"], vocab)
             best, nul, _ = predict(model, ptr, ids, null, start, pt)
             margins.append((best - nul, bool(r["answers"]["text"])))
+            # the same question with an UNRELATED memory is a no-answer case: a wrong memory should
+            # lead to "I don't know", not a confident wrong answer
+            other = crng.choice([x for x in calib if x["context"] != r["context"]])
+            ids, null, start, pt = encode(r["question"], other["context"], vocab)
+            best, nul, _ = predict(model, ptr, ids, null, start, pt)
+            margins.append((best - nul, False))
         cands = sorted({m for m, _ in margins})
         thr = max(cands, key=lambda t: sum((m > t) == has for m, has in margins)) if cands else 0.0
         sh = PL.cll()
