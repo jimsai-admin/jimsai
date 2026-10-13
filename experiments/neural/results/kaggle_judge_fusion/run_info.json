@@ -1,0 +1,1 @@
+{"label": "judge_fusion", "cmd": "relevance_judge.py school2 --tune 2 --train-questions 86000 --epochs 2 --data nq,trivia,squad", "rc": 0, "seconds": 6550}

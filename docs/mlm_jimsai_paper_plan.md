@@ -318,7 +318,17 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
           | SQuAD | 62% | **83%** | 90% |
 
         - **CLL's concept matching remains the stronger finder.**
-        - **Next:** fuse the CLL score with the judge (weight calibrated on separate questions per set), and train the judge on all 86k questions for 2 passes.
+        - **Full training** (86k questions × 2 passes, loss 0.62; T4 109 min) **plus fusion** (CLL score + w × judge score, w chosen on 100 separate calibration questions per set). Picked right:
+
+          | Set | Judge | Fusion | Calibrated w | CLL top-1 |
+          |---|---|---|---|---|
+          | NQ | 46% | 66% | **0** | **66%** |
+          | TriviaQA-web | 33% | 59% | **0** | **59%** |
+          | SQuAD | 64% | 80% | 1 | **83%** |
+
+        - **Calibration gives the judge zero weight on real queries.** A judge trained on SQuAD's annotator-written questions does not transfer to real search queries.
+        - **CLL concept matching stays the best memory finder.**
+        - **Next:** train the judge on real NQ-train queries (separate from the test), or improve CLL's handling of real query phrasing, learned from data.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
