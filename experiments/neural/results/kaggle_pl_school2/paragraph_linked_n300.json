@@ -1,0 +1,22 @@
+{
+  "paragraphs": 300,
+  "chance_pct": 10.0,
+  "cll_link_correct_pct": {
+    "among_told": 74.3,
+    "among_told_plus_5000": 72.7
+  },
+  "school2": {
+    "question_only": 34.7,
+    "true_paragraph": 61.0,
+    "cll_linked_among_told": 52.7,
+    "cll_linked_among_told_plus_5000": 53.0,
+    "random_told_paragraph": 25.3
+  },
+  "new_grow": {
+    "question_only": 28.3,
+    "true_paragraph": 59.0,
+    "cll_linked_among_told": 52.0,
+    "cll_linked_among_told_plus_5000": 51.3,
+    "random_told_paragraph": 22.3
+  }
+}

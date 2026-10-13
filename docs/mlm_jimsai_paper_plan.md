@@ -273,6 +273,18 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - Reading the right text adds 8–13 points and a wrong text removes 6–8: the models use what they read.
     - CLL retrieval plus MLM reading lifts accuracy from about 25% to about 35% and holds with thousands of distractors.
     - Ten layers read better than six. The grown model reads slightly better than the rebuilt one (39.0% against 36.3%).
+  - **After 100M new words, and after school** (Kaggle T4, second account, 78 s; n = 300; CLL linking unchanged at 74.3% / 72.7%):
+
+    | Condition | Grown on 10M (`grow_a`) | Grown on 100M (`new_grow`) | + school (`school2`) |
+    |---|---|---|---|
+    | Question only | 25.7% | 28.3% | **34.7%** |
+    | True paragraph | 39.0% | **59.0%** | **61.0%** |
+    | CLL-linked among told | 35.0% | **52.0%** | **52.7%** |
+    | CLL-linked + 5,000 sentences | 34.7% | **51.3%** | **53.0%** |
+    | Random paragraph | 17.7% | 22.3% | 25.3% |
+
+    - **Reading comprehension rises from 39% to 59% with new experience,** for the same lifetime brain. The complete remember-and-understand loop now answers more than half of the reworded questions (chance 10%).
+    - School adds question understanding (28.3% → 34.7% from the question alone).
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
