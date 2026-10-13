@@ -290,7 +290,20 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
 1. **Growing without restarting** (`memlm.grow`, `babylm_train --init-from --grow`): new layers start with zero output projections, so they add exactly 0.
    - **Verified:** a 6-layer model grown to 10 layers gives bit-identical predictions (max difference 0.0), and the new layers receive gradient.
-   - **Experiment** (Kaggle T4, running):
+   - **(A) Grow and continue, measured 2026-10-13** (T4, 28.5 min): the 5-pass 6-layer model grown to 10 layers, then 5 more passes over the same 10M-word corpus.
+
+     | Lifetime words | Perplexity | Next reply | BLiMP |
+     |---|---|---|---|
+     | 60M (grown, before study) | **85.4** | **42.2%** | 67.7 (sample) |
+     | +12M | 82.2 | 44.8% | 69.5 |
+     | +24M | 81.0 | **45.2%** | 68.8 |
+     | +36M | 80.5 | 44.0% | 67.8 |
+     | +48M | **80.2** | 41.6% | 68.5 |
+     | +60M | 81.0 | 40.4% | **68.9** (full) |
+
+     - The grown model starts exactly at its parent's level (85.4 and 42.2%): nothing is lost. It then improves. At the end: supplement 54.4, LAMBADA 0.14% alone and 13.5% with fast memory, EWoK 50.8%.
+     - After about 8 passes over the same 10M words it saturates and slips slightly. A larger brain needs new experience, which is the 100M-word track.
+   - **Experiment arms:**
      - (A) grow the 5-pass model to 10 layers, then 5 more passes;
      - (B) continue the same model without growth for 5 passes;
      - (C) a fresh 10-layer model trained for 10 passes, the same lifetime as A.

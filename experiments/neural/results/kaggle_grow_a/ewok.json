@@ -1,0 +1,21 @@
+{
+  "items": 4374,
+  "grow_a": {
+    "words_studied": 60079215,
+    "acc_half_pct": 50.8,
+    "acc_pair_pct": 13.5,
+    "by_domain_half_pct": {
+      "agent-properties": 51.0,
+      "material-dynamics": 50.3,
+      "material-properties": 47.2,
+      "physical-dynamics": 45.3,
+      "physical-interactions": 50.0,
+      "physical-relations": 50.2,
+      "quantitative-properties": 57.1,
+      "social-interactions": 53.1,
+      "social-properties": 57.0,
+      "social-relations": 49.9,
+      "spatial-relations": 49.4
+    }
+  }
+}

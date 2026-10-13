@@ -1,0 +1,1 @@
+{"label": "grow_a", "args": "--init-from d6s256_p5 --grow 4 --seq 256 --batch 64 --passes 5 --checkpoints 12000000,24000000,36000000,48000000", "train_rc": 0, "seconds": 1712}
