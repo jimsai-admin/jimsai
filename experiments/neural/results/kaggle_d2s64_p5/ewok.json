@@ -1,0 +1,21 @@
+{
+  "items": 4374,
+  "d2s64_p5": {
+    "words_studied": 60081965,
+    "acc_half_pct": 48.3,
+    "acc_pair_pct": 9.1,
+    "by_domain_half_pct": {
+      "agent-properties": 45.1,
+      "material-dynamics": 49.0,
+      "material-properties": 45.2,
+      "physical-dynamics": 46.0,
+      "physical-interactions": 50.4,
+      "physical-relations": 52.3,
+      "quantitative-properties": 48.9,
+      "social-interactions": 49.4,
+      "social-properties": 47.6,
+      "social-relations": 48.2,
+      "spatial-relations": 53.5
+    }
+  }
+}

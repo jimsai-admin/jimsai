@@ -1,0 +1,33 @@
+[
+  {
+    "label": "speed_d6_s256",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --budget 1000000 --checkpoints 99999999",
+    "wall_minutes": 12.8,
+    "status": "jimsai/jimsai-lab-run has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-12T22:43:14"
+  },
+  {
+    "label": "speed_t4",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --budget 1000000 --checkpoints 99999999",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 13.1,
+    "status": "jimsai/jimsai-lab-speed-t4 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-12T22:59:26"
+  },
+  {
+    "label": "d2s64_p5",
+    "args": "--layers 2 --seq 64 --batch 16 --passes 5 --checkpoints 12000000,24000000,36000000,48000000",
+    "accelerator": "none",
+    "wall_minutes": 450.3,
+    "status": "rl: /v1/security.OAuthService/IntrospectToken (Caused by NameResolutionError(\"HTTPSConnection(host='api.kaggle.com', port=443): Failed to resolve 'api.kaggle.com' ([Errno 11001] getaddrinfo failed)\"))",
+    "at": "2026-10-13T06:30:23"
+  },
+  {
+    "label": "d6s256_p5",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --passes 5 --checkpoints 12000000,24000000,36000000,48000000",
+    "accelerator": "none",
+    "wall_minutes": 452.1,
+    "status": "jimsai/jimsai-lab-d6s256-p5 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T06:32:11"
+  }
+]

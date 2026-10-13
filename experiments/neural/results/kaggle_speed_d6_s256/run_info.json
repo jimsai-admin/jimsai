@@ -1,0 +1,1 @@
+{"label": "speed_d6_s256", "args": "--layers 6 --seq 256 --pos alibi --batch 64 --budget 1000000 --checkpoints 99999999", "train_rc": 0, "seconds": 692}

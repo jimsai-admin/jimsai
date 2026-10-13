@@ -1,3 +1,5 @@
 checkpoints/
 *.log
 data/
+results/**/*.pt
+results/**/*.log

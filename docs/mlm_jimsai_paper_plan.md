@@ -252,6 +252,26 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   | 2 layers, 12M words | 153.3 | 21.8% | 55.7 | 50.2 | 0% / 6.7% | 48.1% |
 
   The 6-layer model improves faster (×0.70 against ×0.79 per checkpoint) but has not caught up after one pass. Understanding (LAMBADA) and reasoning (EWoK) do not move. **Depth with one pass is negative.** Depth with several passes is the next test (GPU).
+- **BREAKTHROUGH: depth + window + repetition** (Kaggle free CPU, 2026-10-13). BabyLM strict-small (12M tokens) heard 5 times (~60M words, roughly a 5–6-year-old's exposure). Same code; full official evaluation at the end.
+
+  **6 layers, 256-token window, ALiBi, 5 passes:**
+
+  | After pass | Perplexity | Next reply (chance 10%) | BLiMP (sample) |
+  |---|---|---|---|
+  | 1 | 158.7 | 26.0% | 56.8 |
+  | 2 | 111.7 | 32.6% | 61.0 |
+  | 3 | 96.2 | 37.4% | 62.2 |
+  | 4 | 89.1 | 42.0% | 66.0 |
+  | 5 | **85.4** | **42.2%** | **68.5** (full 57,812 pairs) |
+
+  - Supplement 54.1. LAMBADA: 0.02% alone, **13.97% with fast memory** (2-layer one-pass model: 6.7%). EWoK 50.3% (chance).
+  - **BLiMP per category:** anaphor 87.4, quantifiers **81.9**, determiner-noun 80.4, irregular 91.6, argument structure 68.9, filler-gap 65.6, binding 64.5, S-V agreement 63.7, control/raising 60.4, NPI **57.4**, ellipsis **56.5**, islands 44.1.
+  - **Control: 2 layers, 64-token window, 5 passes:** perplexity 129.3; next reply 20.0 → 24.6 → 24.2 → 24.2 → 23.6% (plateau); BLiMP 59.4; supplement 53.4; LAMBADA with fast memory 0.72%; EWoK 48.3%.
+  - **Reading:**
+    - The conversation plateau breaks only with depth and window, and the gain grows with every pass.
+    - BabyLM grammar 68.5 beats the published multi-epoch GPU baselines T5-base (58.8) and OPT-125m (62.6), and nearly matches RoBERTa-base (69.5). The long-range categories (quantifiers, NPI, ellipsis) gain the most.
+    - World knowledge and reasoning (EWoK) remain at chance.
+  - **Caveat:** the 6-layer run changes depth, window, positions and batch size together. Ablations will separate their effects.
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);
