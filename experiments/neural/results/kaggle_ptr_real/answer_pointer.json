@@ -1,0 +1,218 @@
+{
+  "school2_tune2_ep1_nq": {
+    "checkpoint": "school2",
+    "data": "nq",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -8.004,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 10.0,
+        "f1_pct": 21.6,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 20.0,
+        "f1_pct": 36.0
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "who was appointed to manage the national recovery administration",
+          "true": "Hugh S. Johnson , a retired United States Army general and a successful businessman",
+          "written": "grammy award for best new artist gilded gramophone",
+          "refused": false
+        },
+        {
+          "question": "who plays the short cop on will and grace",
+          "true": "Ryan Pinkston",
+          "written": "max planck , albert einstein",
+          "refused": false
+        },
+        {
+          "question": "when is the next scandal episode coming out",
+          "true": "February 1 , 2018",
+          "written": "9",
+          "refused": false
+        },
+        {
+          "question": "who wrote the poem for whom the bell tolls",
+          "true": "John Donne",
+          "written": "david hasselhoff",
+          "refused": false
+        },
+        {
+          "question": "who played nicky on the drew carey show",
+          "true": "Kate Walsh",
+          "written": "hugh s . johnson",
+          "refused": false
+        },
+        {
+          "question": "who had won the first grammy award for the best new artist",
+          "true": "Chance the Rapper",
+          "written": "2017 currently held by chance",
+          "refused": false
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 8.0,
+        "f1_pct": 17.8,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 21.0,
+        "f1_pct": 34.8
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like who was appointed to manaeg the national recovery administration",
+          "true": "Hugh S. Johnson , a retired United States Army general and a successful businessman",
+          "written": "general deterrence",
+          "refused": false
+        },
+        {
+          "question": "so like who plyas the short cop on will and grace",
+          "true": "Ryan Pinkston",
+          "written": "albert einstein",
+          "refused": false
+        },
+        {
+          "question": "so like when is the next scandal episoed coming out",
+          "true": "February 1 , 2018",
+          "written": "9",
+          "refused": false
+        },
+        {
+          "question": "hey who rwote the poem for whom the bell tolls",
+          "true": "John Donne",
+          "written": "david hasselhoff",
+          "refused": false
+        },
+        {
+          "question": "pls who played nciky on the drew carey show",
+          "true": "Kate Walsh",
+          "written": "hugh s . johnson",
+          "refused": false
+        },
+        {
+          "question": "so like who had won the first grammy award for the best new artits",
+          "true": "Chance the Rapper",
+          "written": "chance",
+          "refused": false
+        }
+      ]
+    }
+  },
+  "school2_tune2_ep1_trivia": {
+    "checkpoint": "school2",
+    "data": "trivia",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -11.048,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 27.0,
+        "f1_pct": 36.6,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 29.0,
+        "f1_pct": 39.5
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "Who was the youngest brother in the Beach Boys?",
+          "true": "carl wilson",
+          "written": "al jardine",
+          "refused": false
+        },
+        {
+          "question": "Who, along with the March Hare, throws a perpetual tea party in Lewis Caroll's Alice's Adventures in Wonderland?",
+          "true": "mad hatter",
+          "written": "duchess",
+          "refused": false
+        },
+        {
+          "question": "\"The song \"\"If I Ruled The World\"\" comes from which musical?\"",
+          "true": "pickwick",
+          "written": "pickwick",
+          "refused": false
+        },
+        {
+          "question": "Which prison themed TV series that began in 1979 featured an evil prison officer named Joan (the freak) Ferguson, played by the actress Maggie Kirkpatrick?",
+          "true": "cell block h",
+          "written": "wentworth detention centre",
+          "refused": false
+        },
+        {
+          "question": "\"What video game was banned in 2007 for its \"\"...unremitting bleakness and callousness...\"\" ?\"",
+          "true": "manhunt 2",
+          "written": "grand theft auto series",
+          "refused": false
+        },
+        {
+          "question": "In which film does Andie MacDowell try to fiddle a US stay for Gerard Depardieu?",
+          "true": "green card",
+          "written": "rom com",
+          "refused": false
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 23.0,
+        "f1_pct": 28.3,
+        "refused_pct": 0.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 28.0,
+        "f1_pct": 34.1
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like who was the younegst brother in the beach boys",
+          "true": "carl wilson",
+          "written": "al jardine",
+          "refused": false
+        },
+        {
+          "question": "so like who, along with the march hare, thorws a perpetual tea party in lewis caroll's alice's adventures in wonderland",
+          "true": "mad hatter",
+          "written": "alice",
+          "refused": false
+        },
+        {
+          "question": "so like \"the song \"\"if i ruled the world\"\" ocmes from which musical?\"",
+          "true": "pickwick",
+          "written": "an american success in the fall of 1964",
+          "refused": false
+        },
+        {
+          "question": "quick q whihc prison themed tv series that began in 1979 featured an evil prison officer named joan (the freak) ferguson, played by the actress maggie kirkpatrick",
+          "true": "cell block h",
+          "written": "joan ferguson",
+          "refused": false
+        },
+        {
+          "question": "pls \"what video game was banned in 2007 for its \"\"...unremitting blekaness and callousness...\"\" ?\"",
+          "true": "manhunt 2",
+          "written": "grand theft auto series",
+          "refused": false
+        },
+        {
+          "question": "so like in which film does andie macdowell try to fiddle a us stay for gerard depardiue",
+          "true": "green card",
+          "written": "rom com",
+          "refused": false
+        }
+      ]
+    }
+  }
+}

@@ -371,6 +371,12 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
         - CLL-linked memory, EM / F1 **20 / 25.8%** clean (27% refused, threshold calibrated on 300 other questions) and **17 / 24.8%** messy (3% refused);
         - **0% made-up words** (the pointer can only mark words in the memory).
       - Example: "1755" written exactly. **Writing answers now works at a basic level.**
+      - **Real-world sets** (same pointer recipe on `school2`, trained on SQuAD-train; 100 questions each; Kaggle T4, second account). EM / F1:
+        - **Natural Questions** (real queries): right memory **20 / 36.0**; CLL-linked **10 / 21.6** (with added noise: 21 / 34.8 and 8 / 17.8).
+        - **TriviaQA-web** (messy web pages, chunked): right chunk **29 / 39.5**; CLL-linked **27 / 36.6** (with added noise: 28 / 34.1 and 23 / 28.3).
+        - 0% made up.
+      - Writing holds on real-world text. When CLL links the wrong memory, the pointer answers from it ("max planck, albert einstein" for a TV-cast question): nothing invented, but wrong.
+      - The refusal threshold was calibrated only on answerable questions (MRQA has no unanswerables), so it never refuses. **Next:** calibrate with mismatched (question, unrelated chunk) pairs as no-answer cases.
 - **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
 
   | Words | Perplexity | Next reply | BLiMP |
