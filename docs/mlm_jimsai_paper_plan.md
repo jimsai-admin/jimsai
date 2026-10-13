@@ -351,6 +351,27 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
       - It writes the right *type* ("2012" for a year question, "two - thirds" for "how many") but rarely the right span.
     - **Reading:** it understands what is asked and recognizes the answer (61% picking from 10) but cannot yet point to the exact words.
     - **Next:** an answer-pointer head (start/end over the paragraph, trained on SQuAD *train*; pointer networks) and school round 3 with unanswerables at about 10% and a refusal threshold calibrated on held-out questions.
+    - **Answer pointer** (`answer_pointer.py`, on `school2`, 129k SQuAD-train examples, 1 epoch; Kaggle T4, second account).
+      - **Brain frozen:** training loss stays flat (~6.6); EM / F1 4 / 6.5% (CLL-linked). A frozen left-to-right brain does not expose the answer position to a linear pointer.
+      - **Top 2 layers adapting:**
+        - with the true paragraph, EM / F1 **27 / 37.4%** clean and **27 / 37.2%** messy;
+        - CLL-linked memory, EM / F1 **20 / 25.8%** clean (27% refused, threshold calibrated on 300 other questions) and **17 / 24.8%** messy (3% refused);
+        - **0% made-up words** (the pointer can only mark words in the memory).
+      - Example: "1755" written exactly. **Writing answers now works at a basic level.**
+- **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
+
+  | Words | Perplexity | Next reply | BLiMP |
+  |---|---|---|---|
+  | 30M | 95.3 | 35.2% | 64.5 |
+  | 60M | 69.7 | 49.6% | 70.2 |
+  | 120M | 57.9 | 49.6% | 72.4 |
+  | 180M | 53.6 | 53.4% | 74.0 |
+  | 237M | **51.3** | **54.8%** | **75.0** (full) |
+
+  - Supplement **61.5**; LAMBADA 0.76% alone, 12.4% with fast memory.
+  - **EWoK 52.5%** (pair 18.7%): the first movement above chance, about 3 SE over 8,748 comparisons. Width, not depth, touches world-knowledge reasoning.
+  - BLiMP now matches the strict (100M) track baselines OPT-125m 75.3 and RoBERTa-base 75.1.
+  - The model file is kept on Kaggle (the local disk was full).
 - **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
   - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
   - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.

@@ -1,0 +1,1 @@
+{"label": "wide384", "args": "--corpus babylm100M --vocab-from d6s256_p5 --layers 12 --d 384 --dropout 0.1 --seq 256 --pos alibi --batch 64 --passes 2 --checkpoints 30000000,60000000,90000000,120000000,150000000,180000000,210000000", "train_rc": 0, "seconds": 18902}
