@@ -409,6 +409,17 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
             - SQuAD 24 / 34.4.
           - **School plus width gives the best writing on real search queries.**
           - The mismatched-pair calibration over-corrected: three times more no-answer cases than answer cases made "refuse everything" optimal (SQuAD 100% refused; NQ 32%; TriviaQA 42%). **Fixed:** the threshold is now chosen by balanced accuracy, and F1-when-it-answers is reported.
+          - **End-to-end second brain, schooled wide brain** (CLL top-1 memory → pointer writes → refuse below the balanced-accuracy threshold), 100 questions each:
+
+            | Set | Answers | F1 when it answers | Made up |
+            |---|---|---|---|
+            | NQ (real queries) | 68% | **30.8%** | 0% |
+            | TriviaQA-web | 58% | **35.0%** | 0% |
+            | SQuAD | 72% | 28.5% | 0% |
+
+            - With noise added: NQ 67% answered, F1 22.5%; TriviaQA 77%, 30.9%; SQuAD 90%, 28.3%.
+            - Without refusal, end-to-end F1 on real queries was about 22%: **calibrated refusal raises the quality of what it says.**
+            - The remaining gap to the right-memory ceiling (44% F1 on NQ) is memory finding.
 - **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
 
   | Words | Perplexity | Next reply | BLiMP |

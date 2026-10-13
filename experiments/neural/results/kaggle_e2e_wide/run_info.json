@@ -1,0 +1,1 @@
+{"label": "e2e_wide", "cmd": "answer_pointer.py wide_school --tune 2 --epochs 1 --data nq,trivia,squad", "rc": 0, "seconds": 1817}

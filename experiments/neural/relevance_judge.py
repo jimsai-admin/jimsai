@@ -61,6 +61,7 @@ def main() -> int:
     ap.add_argument("--tune", type=int, default=2)
     ap.add_argument("--train-questions", type=int, default=40000)
     ap.add_argument("--data", default="nq,trivia,squad")
+    ap.add_argument("--epochs", type=int, default=1)
     a = ap.parse_args()
     torch.manual_seed(0)
     model, vocab, _ = load_checkpoint(L.CKPT / f"{a.name}.pt")
@@ -87,7 +88,7 @@ def main() -> int:
     ce = nn.CrossEntropyLoss()
     model.train()
     t0, tot = time.time(), 0.0
-    for k, r in enumerate(rows):
+    for k, r in enumerate([x for _ in range(a.epochs) for x in rows]):
         same = [c for c in by_title[r["title"]] if c != r["context"]]
         negs = rng.sample(same, min(2, len(same))) + [rng.choice(all_ctx)]
         cands = [r["context"]] + negs
@@ -116,16 +117,47 @@ def main() -> int:
             idx.add(c)
         for c in extra:
             idx.add(c)
-        top1 = judged = ceiling = 0
-        for k, (c, r) in enumerate(items):
-            top = idx.link_top(r["question"], 5)
-            top1 += top[0] == k
-            ceiling += k in top
-            with torch.no_grad():
-                s = score(model, head, r["question"], [idx.docs[j] for j in top], vocab).cpu()
-            judged += top[int(s.argmax())] == k
+        def cll_scores(index, q, cand):
+            c, l = index.shadow.encode(q, mode="query")
+            qs = set(c) | set(l)
+            nd = len(index.docs)
+            idf = {t: __import__("math").log((nd + 1) / (index.df[t] + 1)) + 1.0 for t in qs}
+            return [sum(idf[t] for t in qs & index.keys[j]) for j in cand]
+
+        def candidates(index, its):
+            out = []
+            for k, (c, r) in enumerate(its):
+                top = index.link_top(r["question"], 5)
+                with torch.no_grad():
+                    js = score(model, head, r["question"], [index.docs[j] for j in top], vocab).cpu().tolist()
+                cs = cll_scores(index, r["question"], top)
+                z = lambda v: [(x - sum(v) / len(v)) / ((sum((y - sum(v) / len(v)) ** 2 for y in v) / len(v)) ** 0.5 + 1e-6) for x in v]
+                out.append((k, top, z(cs), z(js)))
+            return out
+
+        # calibration: 100 OTHER questions from the same set (never the test documents)
+        test_docs = {c for c, _ in items}
+        if data == "squad":
+            cal_items, cal_extra = [x for x in real_qa.load("squad", 250, seed=31) if x[0] not in test_docs][:100], []
+        else:
+            cal_items, cal_extra = real_qa.load_chunked(data, 100, seed=31, exclude=test_docs)
+        cidx = PL.ConceptIndex(sh)
+        for c, _ in cal_items:
+            cidx.add(c)
+        for c in cal_extra:
+            cidx.add(c)
+        cal = candidates(cidx, cal_items)
+        pick = lambda cs_, w: max(range(len(cs_[1])), key=lambda t: cs_[2][t] + w * cs_[3][t])
+        weights = [0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
+        w_best = max(weights, key=lambda w: sum(cs_[1][pick(cs_, w)] == cs_[0] for cs_ in cal))
+        test = candidates(idx, items)
         n = len(items)
+        top1 = sum(t[1][0] == t[0] for t in test)
+        judged = sum(t[1][max(range(len(t[1])), key=lambda i: t[3][i])] == t[0] for t in test)
+        fused = sum(t[1][pick(t, w_best)] == t[0] for t in test)
+        ceiling = sum(t[0] in t[1] for t in test)
         res[data] = {"cll_top1_right_pct": round(100 * top1 / n, 1), "judge_picks_right_pct": round(100 * judged / n, 1),
+                     "fused_picks_right_pct": round(100 * fused / n, 1), "fusion_weight_from_calibration": w_best,
                      "right_in_cll_top5_pct": round(100 * ceiling / n, 1), "stored_chunks": len(idx.docs)}
         print(data, json.dumps(res[data]), flush=True)
     out = L.RESULTS / "relevance_judge.json"

@@ -78,6 +78,8 @@ def load_chunked(data: str, n: int = 100, seed: int = 7, exclude: set[str] | Non
             break
         row = rng.choice(groups[doc])
         parts = chunks(doc)
+        if exclude and any(ch in exclude for ch in parts):      # never reuse a test document, even by chunk
+            continue
         hit = next((i for i, c in enumerate(parts) for a in row["answers"]["text"] if a.lower() in c.lower()), None)
         if hit is None:
             continue                                         # answer split across a chunk edge: skip, logged by count
