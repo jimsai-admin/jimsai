@@ -229,7 +229,7 @@ shutil.rmtree(root, ignore_errors=True); shutil.rmtree(cache, ignore_errors=True
 '''
 
 
-def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt: bool, kernel_src: str = "") -> None:
+def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt: bool, kernel_src: str = "", internet: bool = False) -> None:
     """Run any experiment script on Kaggle (CPU when accelerator == "none"), then download its results."""
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]
     with tempfile.TemporaryDirectory() as tmp:
@@ -237,7 +237,7 @@ def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt
         (d / "run.py").write_text(EXEC_KERNEL.replace("__LABEL__", repr(label)).replace("__CMD__", repr(cmd)), encoding="utf-8")
         (d / "kernel-metadata.json").write_text(json.dumps({
             "id": f"{USER}/{kernel}", "title": kernel, "code_file": "run.py", "language": "python",
-            "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
+            "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": internet,
             **({"machine_shape": accelerator} if accelerator != "none" else {}),
             "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}", f"{USER}/{EXTRA_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
             "competition_sources": [],
@@ -304,6 +304,7 @@ def fetch(label: str, timeout_h: float) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["setup", "code", "data", "ckpt", "extra", "run", "exec", "fetch"])
+    ap.add_argument("--internet", action="store_true", help="exec: allow the job to download public data")
     ap.add_argument("--kernel-src", default="", help="labels of earlier runs whose output models to mount (no download)")
     ap.add_argument("--script", default="", help="exec: the experiment command, e.g. 'written_answers.py school2 --qa'")
     ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
@@ -328,7 +329,7 @@ def main() -> int:
     elif a.cmd == "extra":
         dataset(EXTRA_SLUG, "JimsAI lab extra (private)", stage_extra, not a.new)
     elif a.cmd == "exec":
-        exec_run(a.label, a.script, a.timeout_h, a.accelerator, a.with_ckpt, a.kernel_src)
+        exec_run(a.label, a.script, a.timeout_h, a.accelerator, a.with_ckpt, a.kernel_src, a.internet)
     else:
         run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt, a.kernel_src)
     return 0

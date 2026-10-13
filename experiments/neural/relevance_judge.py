@@ -42,6 +42,40 @@ DEV = "cuda" if torch.cuda.is_available() else "cpu"
 MAXC = 200
 
 
+def nq_train_rows(limit: int) -> list[dict]:
+    """Real Google queries from Natural Questions TRAIN (MRQA), downloaded in the cloud job.
+    Separate from every test question. Returns rows shaped like SQuAD's (question, context, answers)."""
+    import urllib.request
+    import pyarrow.parquet as pq_
+    cache = HERE / "data" / "mrqa_train"
+    cache.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for i in range(9):
+        f = cache / f"train-{i:05d}.parquet"
+        if not f.exists():
+            urllib.request.urlretrieve(f"https://huggingface.co/datasets/mrqa-workshop/mrqa/resolve/main/plain_text/train-{i:05d}-of-00009.parquet", f)
+        t = pq_.read_table(f, columns=["subset", "context", "question", "answers"]).to_pylist()
+        rows += [{"question": r["question"], "context": real_qa.clean(r["context"]), "answers": {"text": list(r["answers"])}, "title": None}
+                 for r in t if r["subset"] == "NaturalQuestionsShort" and r["answers"]]
+        if len(rows) >= limit:
+            break
+    return rows[:limit]
+
+
+def overlap_negatives(rows: list[dict], rng: random.Random, k: int = 2, pool: int = 200) -> list[list[str]]:
+    """Hard negatives without any word list: the k paragraphs (from a random pool) sharing the most
+    words with the question, plus one random paragraph."""
+    ctxs = [r["context"] for r in rows]
+    words = [set(c.lower().split()) for c in ctxs]
+    out = []
+    for r in rows:
+        qw = set(r["question"].lower().split())
+        cand = [j for j in rng.sample(range(len(ctxs)), min(pool, len(ctxs))) if ctxs[j] != r["context"]]
+        cand.sort(key=lambda j: -len(qw & words[j]))
+        out.append([ctxs[j] for j in cand[:k]] + [ctxs[rng.choice(cand[k:] or cand)]])
+    return out
+
+
 def encode(q: str, chunk: str, vocab) -> list[int]:
     toks = ["question", ":"] + L.tokenize(q) + ["context", ":"] + L.tokenize(chunk)[:MAXC]
     return [vocab[L.BOS]] + [vocab.get(t, vocab[L.UNK]) for t in toks]
@@ -62,6 +96,7 @@ def main() -> int:
     ap.add_argument("--train-questions", type=int, default=40000)
     ap.add_argument("--data", default="nq,trivia,squad")
     ap.add_argument("--epochs", type=int, default=1)
+    ap.add_argument("--train-source", default="squad", help="squad (annotator-written) | nq (real search queries, needs internet)")
     a = ap.parse_args()
     torch.manual_seed(0)
     model, vocab, _ = load_checkpoint(L.CKPT / f"{a.name}.pt")
@@ -77,20 +112,28 @@ def main() -> int:
     head = nn.Linear(model.embed.weight.shape[1], 1).to(DEV)
     opt = torch.optim.Adam(list(head.parameters()) + tuned, lr=5e-4)
 
-    rows = [r for r in pq.read_table(find_squad_train()).to_pylist() if r["answers"]["text"]]
-    by_title = defaultdict(set)
-    for r in rows:
-        by_title[r["title"]].add(r["context"])
-    all_ctx = sorted({r["context"] for r in rows})
     rng = random.Random(5)
-    rng.shuffle(rows)
-    rows = rows[:a.train_questions]
+    if a.train_source == "nq":
+        rows = nq_train_rows(a.train_questions)
+        rng.shuffle(rows)
+        negatives = overlap_negatives(rows, rng)
+        print(f"NQ train: {len(rows):,} real queries", flush=True)
+    else:
+        rows = [r for r in pq.read_table(find_squad_train()).to_pylist() if r["answers"]["text"]]
+        by_title = defaultdict(set)
+        for r in rows:
+            by_title[r["title"]].add(r["context"])
+        all_ctx = sorted({r["context"] for r in rows})
+        rng.shuffle(rows)
+        rows = rows[:a.train_questions]
+        negatives = []
+        for r in rows:
+            same = [c for c in by_title[r["title"]] if c != r["context"]]
+            negatives.append(rng.sample(same, min(2, len(same))) + [rng.choice(all_ctx)])
     ce = nn.CrossEntropyLoss()
     model.train()
     t0, tot = time.time(), 0.0
-    for k, r in enumerate([x for _ in range(a.epochs) for x in rows]):
-        same = [c for c in by_title[r["title"]] if c != r["context"]]
-        negs = rng.sample(same, min(2, len(same))) + [rng.choice(all_ctx)]
+    for k, (r, negs) in enumerate([x for _ in range(a.epochs) for x in zip(rows, negatives)]):
         cands = [r["context"]] + negs
         order = list(range(len(cands)))
         rng.shuffle(order)
@@ -106,7 +149,7 @@ def main() -> int:
     model.eval()
 
     sh = PL.cll()
-    res = {"checkpoint": a.name, "tune_layers": a.tune, "train_questions": len(rows)}
+    res = {"checkpoint": a.name, "tune_layers": a.tune, "train_questions": len(rows), "train_source": a.train_source}
     for data in a.data.split(","):
         if data == "squad":
             items, extra = real_qa.load("squad", 100), []
@@ -162,7 +205,7 @@ def main() -> int:
         print(data, json.dumps(res[data]), flush=True)
     out = L.RESULTS / "relevance_judge.json"
     prev = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
-    prev[f"{a.name}_tune{a.tune}"] = res
+    prev[f"{a.name}_tune{a.tune}_{a.train_source}"] = res
     out.write_text(json.dumps(prev, indent=2), encoding="utf-8")
     torch.save({"head": head.state_dict(), "base": a.name, "tune": a.tune,
                 "tuned_brain": {k: v.cpu() for k, v in model.state_dict().items()} if a.tune else None},
