@@ -297,7 +297,12 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
     - CLL links correctly **58.3%** (SQuAD: 74.3%) and 56.0% with 5,000 sentences added.
     - **Reading holds on real queries** (58% against 61% on SQuAD). **Finding the memory is the weak link:** real queries share fewer words with the answer text.
-    - **Next:** re-rank the top few CLL candidates by how well the brain understands each (answer confidence), with no word lists.
+    - **Re-ranking CLL's top 5 by query likelihood** (`school2`):
+      - The right memory is in CLL's top 5 **71.3%** of the time, against 58.3% top-1.
+      - The brain's choice is right **54.3%** of the time (worse than CLL top-1), and 44.7% with 5,000 sentences added.
+      - Answers move slightly: 45.0 → **48.0%**, and 43.7 → 44.7%.
+      - "Which memory makes the question most predictable" is a weak chooser for this brain.
+      - **Next:** choose among the top 5 by **answer-pointer confidence** (best span against no-answer), refusing when none passes the calibrated threshold.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

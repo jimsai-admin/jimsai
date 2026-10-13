@@ -1,0 +1,1 @@
+{"label": "pl_rerank_nq", "cmd": "paragraph_linked.py school2 --n=300 --data=nq", "rc": 0, "seconds": 77}
