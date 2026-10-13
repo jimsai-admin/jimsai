@@ -276,6 +276,20 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - BabyLM grammar 68.5 beats the published multi-epoch GPU baselines T5-base (58.8) and OPT-125m (62.6), and nearly matches RoBERTa-base (69.5). The long-range categories (quantifiers, NPI, ellipsis) gain the most.
     - World knowledge and reasoning (EWoK) remain at chance.
   - **Caveat:** the 6-layer run changes depth, window, positions and batch size together. Ablations will separate their effects.
+- **20 passes over the same 10M words: repetition helps up to ~8 passes, then the model memorizes** (Kaggle T4, 68 min).
+
+  | Passes | Perplexity | Next reply | BLiMP |
+  |---|---|---|---|
+  | 2 | 111.8 | 34.2% | 61.5 |
+  | 4 | 89.6 | 41.6% | 65.3 |
+  | **8** | **82.3** | **43.2%** | **68.3** |
+  | 12 | 83.8 | 42.0% | 65.6 |
+  | 16 | 86.4 | 39.8% | 65.5 |
+  | 20 | 89.3 | 38.6% | 67.3 (full) |
+
+  - At 20 passes: supplement **57.9** (beats every published baseline; OPT 54.7); LAMBADA with fast memory 10.95% (14.0% at 5 passes); EWoK 49.9%.
+  - The ceiling is the data, as arm A also showed. A child does not reread one corpus 20 times.
+  - **Fixes added** (general, no rules): keep the best held-out checkpoint (`--keep-best`, default on); residual dropout (`--dropout`); weight decay (`--wd`); and new experience from the BabyLM 100M track.
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);

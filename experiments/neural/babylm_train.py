@@ -166,6 +166,9 @@ def main() -> int:
     ap.add_argument("--d", type=int, default=192, help="model width")
     ap.add_argument("--init-from", default="", help="continue a saved model's life (checkpoint name) instead of starting from zero")
     ap.add_argument("--grow", type=int, default=0, help="add this many function-preserving layers to the loaded model")
+    ap.add_argument("--dropout", type=float, default=0.0, help="residual dropout (regularization against memorizing)")
+    ap.add_argument("--wd", type=float, default=0.0, help="weight decay on the dense core (AdamW)")
+    ap.add_argument("--keep-best", type=int, default=1, help="1 = the delivered model is the checkpoint with the best held-out perplexity")
     ap.add_argument("--pos", choices=["learned", "alibi"], default="learned", help="position scheme (alibi reads past its window)")
     args = ap.parse_args()
     torch.manual_seed(0)
@@ -187,8 +190,9 @@ def main() -> int:
     if base_ck:                                       # the loaded model's own shape wins
         cfg = base_ck.get("config", {})
         args.layers, args.pos, args.d = cfg.get("layers", 2), cfg.get("pos", "learned"), cfg.get("d", 192)
+        args.dropout = args.dropout or cfg.get("dropout", 0.0)
     max_len = 1024 if args.pos == "alibi" else max(args.seq + 1, 128)
-    model = MemLM(len(vocab), d=args.d, max_len=max_len, layers=args.layers, pos=args.pos)
+    model = MemLM(len(vocab), d=args.d, max_len=max_len, layers=args.layers, pos=args.pos, dropout=args.dropout)
     lifetime_start = 0
     if base_ck:
         model.load_state_dict(base_ck["state"])
@@ -199,7 +203,8 @@ def main() -> int:
         print(f"continuing the life of {args.init_from}: {lifetime_start:,} words already studied; now {args.layers} layers", flush=True)
     if torch.cuda.is_available():
         model = model.cuda()
-    opt_d = torch.optim.Adam(model.dense_parameters(), lr=2e-3)
+    opt_d = (torch.optim.AdamW(model.dense_parameters(), lr=2e-3, weight_decay=args.wd) if args.wd
+             else torch.optim.Adam(model.dense_parameters(), lr=2e-3))
     opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
     total = sum(len(tokenize(s)) for s in train)
     if args.budget:
@@ -218,12 +223,15 @@ def main() -> int:
         if full:
             r["supplement"] = score_tests(model, vocab, supp)
         results.append(r)
+        if args.keep_best and not full and (best["ppl"] is None or r["valid_ppl"] < best["ppl"]):
+            best.update(ppl=r["valid_ppl"], words=words, state={k: v.detach().cpu().clone() for k, v in model.state_dict().items()})
         print(f"  {words:,} words: valid ppl {r['valid_ppl']}  next-reply {r['next_reply_acc']}% (chance 10)  BLiMP avg {r['blimp']['_avg']}"
               + (f"  supplement avg {r['supplement']['_avg']}" if full else "  (100/category sample)"), flush=True)
         L.RESULTS.mkdir(exist_ok=True)
         out = {"results": results, "published_blimp_avg": {k: round(sum(v) / len(v), 1) for k, v in PUBLISHED.items()}}
         (L.RESULTS / f"{args.label}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
 
+    best = {"ppl": None, "words": None, "state": None}
     seen = 0
     if base_ck:
         evaluate(0, full=False)                       # the starting point: what it already knew
@@ -238,12 +246,17 @@ def main() -> int:
                 evaluate(cps[next_cp], full=False)
                 next_cp += 1
         offset = seen
+    evaluate(seen, full=False) if args.keep_best else None   # the final pass competes for "best" too
+    if args.keep_best and best["state"] is not None and best["words"] != seen:
+        print(f"  delivering the best checkpoint: {best['words']:,} words (held-out ppl {best['ppl']})", flush=True)
+        model.load_state_dict(best["state"])
+        seen = best["words"]
     evaluate(seen, full=True)
     L.CKPT.mkdir(exist_ok=True)
     torch.save({"state": {k: v.cpu() for k, v in model.state_dict().items()}, "vocab_size": len(vocab), "words": seen, "vocab": vocab,
                 "lifetime_words": lifetime_start + seen, "grown_from": args.init_from or None,
                 "config": {"layers": args.layers, "pos": args.pos, "max_len": max_len, "seq": args.seq, "d": args.d, "batch": args.batch,
-                           "passes": args.passes}}, L.CKPT / f"{args.label}.pt")
+                           "passes": args.passes, "dropout": args.dropout, "wd": args.wd}}, L.CKPT / f"{args.label}.pt")
     return 0
 
 

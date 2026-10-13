@@ -80,8 +80,9 @@ class MemoryCells(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, d: int, heads: int, memory: MemoryCells | None):
+    def __init__(self, d: int, heads: int, memory: MemoryCells | None, dropout: float = 0.0):
         super().__init__()
+        self.drop = nn.Dropout(dropout)                 # residual dropout (off at eval)
         self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
         self.attn = nn.MultiheadAttention(d, heads, batch_first=True)
         self.memory = memory
@@ -89,16 +90,17 @@ class Block(nn.Module):
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         a = self.ln1(x)
-        x = x + self.attn(a, a, a, attn_mask=mask, need_weights=False)[0]
+        x = x + self.drop(self.attn(a, a, a, attn_mask=mask, need_weights=False)[0])
         m = self.ln2(x)
-        return x + (self.memory(m) if self.memory is not None else self.ff(m))
+        return x + self.drop(self.memory(m) if self.memory is not None else self.ff(m))
 
 
 class MemLM(nn.Module):
     def __init__(self, vocab: int, d: int = 192, heads: int = 4, layers: int = 2,
                  n_sub: int = 256, k: int = 32, max_len: int = 128,
-                 mem_heads: int = 1, qnorm: bool = False, pos: str = "learned"):
+                 mem_heads: int = 1, qnorm: bool = False, pos: str = "learned", dropout: float = 0.0):
         super().__init__()
+        self.dropout = dropout
         self.embed = nn.Embedding(vocab, d)
         # Positions: "learned" embeddings (only as long as training windows), or ALiBi
         # (Press et al. 2022): a distance penalty in attention, no position table, so a model
@@ -109,7 +111,7 @@ class MemLM(nn.Module):
             self.register_buffer("slopes", torch.tensor([2 ** (-8 * (h + 1) / heads) for h in range(heads)]), persistent=False)
         self.memory = MemoryCells(d, n_sub=n_sub, k=k, heads=mem_heads, qnorm=qnorm)
         # The last block's feed-forward is replaced by memory cells (Lample et al. 2019).
-        self.blocks = nn.ModuleList([Block(d, heads, self.memory if i == layers - 1 else None) for i in range(layers)])
+        self.blocks = nn.ModuleList([Block(d, heads, self.memory if i == layers - 1 else None, dropout) for i in range(layers)])
         self.ln = nn.LayerNorm(d)
         self.max_len = max_len
 
@@ -160,7 +162,7 @@ class MemLM(nn.Module):
         dev = self.embed.weight.device
         new_blocks = []
         for _ in range(n_new):
-            blk = Block(d, self.heads, None).to(dev)
+            blk = Block(d, self.heads, None, getattr(self, "dropout", 0.0)).to(dev)
             for name, prm in blk.named_parameters():
                 if prm.dim() >= 2:
                     nn.init.normal_(prm, std=0.02)
@@ -183,7 +185,8 @@ def load_checkpoint(path, default_vocab: dict | None = None):
     vocab = ck.get("vocab") or default_vocab
     cfg = ck.get("config", {})
     m = MemLM(len(vocab), d=cfg.get("d", 192), max_len=cfg.get("max_len", 128), layers=cfg.get("layers", 2), k=cfg.get("k", 32),
-              mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False), pos=cfg.get("pos", "learned"))
+              mem_heads=cfg.get("mem_heads", 1), qnorm=cfg.get("qnorm", False), pos=cfg.get("pos", "learned"),
+              dropout=cfg.get("dropout", 0.0))
     m.load_state_dict(ck["state"])
     m.eval()
     if torch.cuda.is_available():
