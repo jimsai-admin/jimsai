@@ -92,6 +92,7 @@ def stage_extra(dst: Path) -> None:
         if (cache / (f + ".etag")).exists():
             link_or_copy(cache / (f + ".etag"), dst / "jims-artifacts" / (f + ".etag"))
     link_or_copy(ROOT / "benchmarks" / "data" / "squad_v2_validation.parquet", dst / "squad_v2_validation.parquet")
+    link_or_copy(ROOT / "experiments" / "concept_model" / "data" / "squad_v2_train.parquet", dst / "squad_v2_train.parquet")
     link_or_copy(HERE / "data" / "filler_5000.json", dst / "filler_5000.json")
 
 
@@ -196,6 +197,8 @@ if find("filler_5000.json"):
 (root / "benchmarks" / "data").mkdir(parents=True)
 if find("squad_v2_validation.parquet"):
     shutil.copy(find("squad_v2_validation.parquet"), root / "benchmarks" / "data" / "squad_v2_validation.parquet")
+if find("squad_v2_train.parquet"):
+    shutil.copy(find("squad_v2_train.parquet"), root / "benchmarks" / "data" / "squad_v2_train.parquet")
 (neural / "checkpoints").mkdir(); (neural / "results").mkdir()
 shutil.copy(find("vocab.json"), neural / "checkpoints" / "vocab.json")
 for pt in glob.glob(str(IN / "**" / "*.pt"), recursive=True):
