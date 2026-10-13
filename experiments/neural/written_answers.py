@@ -90,10 +90,11 @@ def free_answer(model, vocab, words, ctx: str, n: int = 6) -> str:
 
 
 @torch.no_grad()
-def copy_answer(model, vocab, words, ctx: str, para_tokens: list[str], n: int = 6) -> str:
+def copy_answer(model, vocab, words, ctx: str, para_tokens: list[str], n: int = 6, allow_unknown: bool = True) -> str:
     """Write the answer word by word, but only with words found in the memory (plus the full stop that
     ends it and "unknown" for a refusal): the model chooses, the evidence limits. Nothing can be made up."""
-    allowed = {vocab[t] for t in para_tokens if t in vocab} | {vocab[t] for t in (".", "unknown") if t in vocab}
+    extra = (".", "unknown") if allow_unknown else (".",)
+    allowed = {vocab[t] for t in para_tokens if t in vocab and (allow_unknown or t != "unknown")} | {vocab[t] for t in extra if t in vocab}
     mask = torch.full((len(vocab),), float("-inf"))
     mask[list(allowed)] = 0.0
     ids = [vocab[L.BOS]] + [vocab.get(t, vocab[L.UNK]) for t in L.tokenize(ctx)]
@@ -137,6 +138,7 @@ def main() -> int:
         fem = ff1 = 0.0
         made_up_free = made_up_grounded = 0.0
         cem = cf1 = refused = 0.0
+        fem2 = ff12 = 0.0
         examples = []
         for k, (c, r) in enumerate(items):
             q = r["question"] if style == "clean" else messy(r["question"], noise)
@@ -169,17 +171,22 @@ def main() -> int:
                 e3, f3 = f1(ca, r["answers"]["text"])
                 cem += e3
                 cf1 += f3
+            forced = copy_answer(model, vocab, words, ctx, ptoks, allow_unknown=False)   # must answer
+            e4, f4 = f1(forced, r["answers"]["text"])
+            fem2 += e4
+            ff12 += f4
             pset = set(ptoks)
             made_up_free += sum(t not in pset for t in L.tokenize(fa)) / max(len(L.tokenize(fa)), 1)
             made_up_grounded += sum(t not in pset for t in L.tokenize(g)) / max(len(L.tokenize(g)), 1)
             if len(examples) < 4:
-                examples.append({"question": q, "true": r["answers"]["text"][0], "grounded": g, "copy": ca, "free": fa, "linked_right": j == k})
+                examples.append({"question": q, "true": r["answers"]["text"][0], "grounded": g, "copy": ca, "forced": forced, "free": fa, "linked_right": j == k})
         n = len(items)
         res[style] = {"cll_linked_right_pct": round(100 * linked_ok / n, 1),
                       "grounded": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
                                    "made_up_words_pct": round(100 * made_up_grounded / n, 1)},
                       "copy_written": {"exact_match_pct": round(100 * cem / n, 1), "f1_pct": round(100 * cf1 / n, 1),
                                        "refused_pct": round(100 * refused / n, 1), "made_up_words_pct": 0.0},
+                      "copy_forced": {"exact_match_pct": round(100 * fem2 / n, 1), "f1_pct": round(100 * ff12 / n, 1), "made_up_words_pct": 0.0},
                       "free": {"exact_match_pct": round(100 * fem / n, 1), "f1_pct": round(100 * ff1 / n, 1),
                                "made_up_words_pct": round(100 * made_up_free / n, 1)},
                       "examples": examples}

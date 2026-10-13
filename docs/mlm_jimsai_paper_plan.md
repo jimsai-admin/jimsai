@@ -346,7 +346,11 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - General skill is kept: perplexity 63.7 → **58.4**, BLiMP 72.0, next reply 51.8 → 48.2%, supplement 56.9, EWoK 51.3%.
     - **Written answers** (100 questions; Kaggle T4, second account, 89 s): grounded EM / F1 **3 / 16.8%** clean and **4 / 18.4%** messy (before school: 0 / 11%), with 0% made-up words.
     - Free writing now answers **"unknown"** to every question: about a third of the school examples were unanswerable, so it over-learned refusal. The "made up" share is just that word. It is a safe failure (refusing rather than inventing) but useless as answering.
-    - **Next:** the schooled model writes its own answer word by word, limited to words from the memory (evidence-limited decoding).
+    - **Evidence-limited word-by-word writing** (only words from the linked paragraph, plus the full stop and "unknown"): refuses **95–97%** ("unknown" is the most frequent answer in the school data; a shortcut).
+      - With refusal disabled: EM / F1 **3 / 8.9%** clean, 3 / 9.0% messy, 0% made up.
+      - It writes the right *type* ("2012" for a year question, "two - thirds" for "how many") but rarely the right span.
+    - **Reading:** it understands what is asked and recognizes the answer (61% picking from 10) but cannot yet point to the exact words.
+    - **Next:** an answer-pointer head (start/end over the paragraph, trained on SQuAD *train*; pointer networks) and school round 3 with unanswerables at about 10% and a refusal threshold calibrated on held-out questions.
 - **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
   - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
   - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.
