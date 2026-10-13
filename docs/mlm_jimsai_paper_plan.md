@@ -342,7 +342,11 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **School stage, round 1** (QA examples mixed 1:1 **by line**, lr 2e-3) — **negative, with a lesson:**
   - General skill degraded (perplexity 63.7 → 100.8; next reply 51.8 → 34.0%), because a QA line is a paragraph (~150 words) and the mix was about 95% QA text.
   - Keep-best then delivered the untouched model, since it selects on general perplexity.
-  - **Round 2:** QA at 30% of the *text*, lr 5e-4, no keep-best (running).
+  - **Round 2** (QA at 30% of the *text*, lr 5e-4, no keep-best; T4, 20 min).
+    - General skill is kept: perplexity 63.7 → **58.4**, BLiMP 72.0, next reply 51.8 → 48.2%, supplement 56.9, EWoK 51.3%.
+    - **Written answers** (100 questions; Kaggle T4, second account, 89 s): grounded EM / F1 **3 / 16.8%** clean and **4 / 18.4%** messy (before school: 0 / 11%), with 0% made-up words.
+    - Free writing now answers **"unknown"** to every question: about a third of the school examples were unanswerable, so it over-learned refusal. The "made up" share is just that word. It is a safe failure (refusing rather than inventing) but useless as answering.
+    - **Next:** the schooled model writes its own answer word by word, limited to words from the memory (evidence-limited decoding).
 - **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
   - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
   - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.

@@ -1,0 +1,93 @@
+{
+  "school2_qa": {
+    "checkpoint": "school2",
+    "questions": 100,
+    "qa_format": true,
+    "clean": {
+      "cll_linked_right_pct": 83.0,
+      "grounded": {
+        "exact_match_pct": 3.0,
+        "f1_pct": 16.8,
+        "made_up_words_pct": 0.0
+      },
+      "free": {
+        "exact_match_pct": 0.0,
+        "f1_pct": 0.4,
+        "made_up_words_pct": 48.2
+      },
+      "examples": [
+        {
+          "question": "What do professional athletes seek to boost from breathing oxygen?",
+          "true": "performance",
+          "grounded": "between plays to wear oxygen",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "Who claimed that the name Black Death first appeared in 1631?",
+          "true": "Gasquet",
+          "grounded": "by j . i .",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "How many people, at most, have died of plague in Baghdad? ",
+          "true": "two-thirds of its population",
+          "grounded": "between 1500 and 1850 .",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "In what year was Hatmanis and Stearn's seminal work in computational complexity received? ",
+          "true": "1965",
+          "grounded": "88 % of harvard's aid",
+          "free": "unknown .",
+          "linked_right": false
+        }
+      ]
+    },
+    "messy": {
+      "cll_linked_right_pct": 71.0,
+      "grounded": {
+        "exact_match_pct": 4.0,
+        "f1_pct": 18.4,
+        "made_up_words_pct": 0.0
+      },
+      "free": {
+        "exact_match_pct": 0.0,
+        "f1_pct": 0.4,
+        "made_up_words_pct": 47.4
+      },
+      "examples": [
+        {
+          "question": "so like what do professional athltees seek to boost from breathing oxygen",
+          "true": "performance",
+          "grounded": "oxygen bars and in sports",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "so like who claimed that the name blcak death first appeared in 1631",
+          "true": "Gasquet",
+          "grounded": "mors ( black death",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "um so how many people, at most, have died of plageu in baghdad?",
+          "true": "two-thirds of its population",
+          "grounded": "between 1500 and 1850 .",
+          "free": "unknown .",
+          "linked_right": true
+        },
+        {
+          "question": "hey in what year was hatmansi and stearn's seminal work in computational complexity received?",
+          "true": "1965",
+          "grounded": "88 % of harvard's aid",
+          "free": "unknown .",
+          "linked_right": false
+        }
+      ]
+    }
+  }
+}
