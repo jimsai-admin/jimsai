@@ -90,7 +90,9 @@ def free_answer(model, vocab, words, ctx: str, n: int = 6) -> str:
 
 
 def main() -> int:
-    name = sys.argv[1] if len(sys.argv) > 1 else "grow_a"
+    qa_format = "--qa" in sys.argv                     # models taught with "question : ... answer :"
+    args = [a for a in sys.argv[1:] if a != "--qa"]
+    name = args[0] if args else "grow_a"
     model, vocab, _ = load_checkpoint(L.CKPT / f"{name}.pt")
     words = {i: w for w, i in vocab.items()}
     rows = pq.read_table(PL.SQUAD).to_pylist()
@@ -106,7 +108,7 @@ def main() -> int:
     for c, _ in items:
         idx.add(c)
     noise = random.Random(3)
-    res = {"checkpoint": name, "questions": len(items)}
+    res = {"checkpoint": name, "questions": len(items), "qa_format": qa_format}
     for style in ("clean", "messy"):
         em = f1s = linked_ok = 0.0
         fem = ff1 = 0.0
@@ -118,7 +120,7 @@ def main() -> int:
             linked_ok += j == k
             para = items[j][0]
             ptoks = L.tokenize(para)
-            ctx = PL.fit(para, vocab, 200) + " " + q
+            ctx = PL.fit(para, vocab, 200) + (f" question : {q} answer :" if qa_format else " " + q)
             # grounded: spans of 1-5 words from the two paragraph sentences closest to the question (by CLL)
             sents = [s for s in re.split(r"(?<=[.!?])\s+", para) if s.strip()]
             qc = set().union(*sh.encode(q, mode="query"))
@@ -151,7 +153,7 @@ def main() -> int:
         print(style, json.dumps({k2: v for k2, v in res[style].items() if k2 != "examples"}), flush=True)
     path = L.RESULTS / "written_answers.json"
     prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    prev[name] = res
+    prev[name + ("_qa" if qa_format else "")] = res
     path.write_text(json.dumps(prev, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
 

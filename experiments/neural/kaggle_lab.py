@@ -68,6 +68,8 @@ def stage_ckpts(names):
     def stage(dst: Path) -> None:
         for n in names:
             shutil.copy(HERE / "checkpoints" / f"{n}.pt", dst / f"{n}.pt")
+        if (HERE / "data" / "squad_school").exists():               # small extra corpora travel with the models
+            shutil.copytree(HERE / "data" / "squad_school", dst / "squad_school")
     return stage
 
 
@@ -105,8 +107,8 @@ shutil.copytree(code, work / "neural")
 shutil.copytree(find_any("store.py").parent, work / "dbmodel")
 neural = work / "neural"
 data = neural / "data"; data.mkdir()
-for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
-    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+for d in ("babylm10M", "babylm100M", "squad_school", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "squad_school": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
     hit = [p for base in IN2 for p in glob.glob(str(base / "**" / marker), recursive=True) if ("/" + d + "/") in p.replace(chr(92), "/")]
     if not hit:
         continue
