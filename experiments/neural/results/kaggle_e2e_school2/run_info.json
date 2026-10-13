@@ -1,0 +1,1 @@
+{"label": "e2e_school2", "cmd": "answer_pointer.py school2 --tune 2 --epochs 1 --data nq,trivia,squad", "rc": 0, "seconds": 1699}

@@ -302,7 +302,12 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
       - The brain's choice is right **54.3%** of the time (worse than CLL top-1), and 44.7% with 5,000 sentences added.
       - Answers move slightly: 45.0 → **48.0%**, and 43.7 → 44.7%.
       - "Which memory makes the question most predictable" is a weak chooser for this brain.
-      - **Next:** choose among the top 5 by **answer-pointer confidence** (best span against no-answer), refusing when none passes the calibrated threshold.
+      - **Choosing among the top 5 by answer-pointer confidence** (`school2` pointer, 100 questions) — **negative:**
+        - Picked the right memory: NQ 28% (CLL top-1 about 58%); TriviaQA 25%; SQuAD 42%.
+        - Answer F1 drops (NQ 19.8 → 11.2).
+        - Pointer confidence is not comparable across chunks: some answer-like span scores high in almost any chunk.
+      - **Verdict:** brain re-ranking failed twice (query likelihood, answer confidence), so CLL top-1 stays the memory finder.
+      - **Next:** a learned relevance judge ("does this memory answer this question?") trained on SQuAD-train positives and CLL hard negatives, used to choose among CLL's top 5 (right memory present 71%).
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
