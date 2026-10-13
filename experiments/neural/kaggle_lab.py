@@ -32,6 +32,18 @@ USAGE = HERE / "results" / "kaggle_usage.json"
 KAGGLE = str(Path(sys.executable).parent / ("kaggle.exe" if os.name == "nt" else "kaggle"))
 
 
+def link_or_copy(src: Path, dst: Path) -> None:
+    """Stage a file for upload without using disk space: a hard link (same drive), else a copy."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy(src, dst)
+
+
+def link_tree(src: Path, dst: Path) -> None:
+    shutil.copytree(src, dst, copy_function=lambda a, b: link_or_copy(Path(a), Path(b)))
+
+
 def env() -> dict:
     e = dict(os.environ, PYTHONIOENCODING="utf-8")
     for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines():
@@ -51,8 +63,8 @@ def kaggle(*args: str, check: bool = True) -> str:
 def stage_data(dst: Path) -> None:
     for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
         if (HERE / "data" / d).exists():
-            shutil.copytree(HERE / "data" / d, dst / d)
-    shutil.copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
+            link_tree(HERE / "data" / d, dst / d)
+    link_or_copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
 
 
 def stage_code(dst: Path) -> None:
@@ -67,9 +79,9 @@ def stage_code(dst: Path) -> None:
 def stage_ckpts(names):
     def stage(dst: Path) -> None:
         for n in names:
-            shutil.copy(HERE / "checkpoints" / f"{n}.pt", dst / f"{n}.pt")
+            link_or_copy(HERE / "checkpoints" / f"{n}.pt", dst / f"{n}.pt")
         if (HERE / "data" / "squad_school").exists():               # small extra corpora travel with the models
-            shutil.copytree(HERE / "data" / "squad_school", dst / "squad_school")
+            link_tree(HERE / "data" / "squad_school", dst / "squad_school")
     return stage
 
 

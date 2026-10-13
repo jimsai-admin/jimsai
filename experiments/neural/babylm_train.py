@@ -166,6 +166,7 @@ def main() -> int:
     ap.add_argument("--d", type=int, default=192, help="model width")
     ap.add_argument("--init-from", default="", help="continue a saved model's life (checkpoint name) instead of starting from zero")
     ap.add_argument("--grow", type=int, default=0, help="add this many function-preserving layers to the loaded model")
+    ap.add_argument("--lr", type=float, default=2e-3, help="learning rate (lower when teaching a new skill to a trained brain)")
     ap.add_argument("--dropout", type=float, default=0.0, help="residual dropout (regularization against memorizing)")
     ap.add_argument("--wd", type=float, default=0.0, help="weight decay on the dense core (AdamW)")
     ap.add_argument("--vocab-from", default="", help="reuse a saved model's vocabulary (fair comparisons across arms)")
@@ -210,9 +211,9 @@ def main() -> int:
         print(f"continuing the life of {args.init_from}: {lifetime_start:,} words already studied; now {args.layers} layers", flush=True)
     if torch.cuda.is_available():
         model = model.cuda()
-    opt_d = (torch.optim.AdamW(model.dense_parameters(), lr=2e-3, weight_decay=args.wd) if args.wd
-             else torch.optim.Adam(model.dense_parameters(), lr=2e-3))
-    opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=2e-3)
+    opt_d = (torch.optim.AdamW(model.dense_parameters(), lr=args.lr, weight_decay=args.wd) if args.wd
+             else torch.optim.Adam(model.dense_parameters(), lr=args.lr))
+    opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=args.lr)
     total = sum(len(tokenize(s)) for s in train)
     if args.budget:
         total = min(total, args.budget)
