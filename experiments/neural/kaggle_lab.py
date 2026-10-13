@@ -26,12 +26,14 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
-USER = "jimsai"
+ACCOUNTS = {"1": ("jimsai", "KAGGLE_API_TOKEN"), "2": ("jimstechinnovations", "KAGGLE_API_TOKEN_2")}   # 2 = brother's account, used with permission
+ACCOUNT = os.getenv("JIMS_KAGGLE_ACCOUNT", "1")
+USER, TOKEN_VAR = ACCOUNTS[ACCOUNT]
 DATA_SLUG, CODE_SLUG, KERNEL_SLUG, CKPT_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run", "jimsai-lab-ckpt"
 EXTRA_SLUG = "jimsai-lab-extra"     # concept-layer (CLL) lexicon cache, SQuAD validation, fixed filler sentences
 CLL_FILES = ["concept-model__lexicon.jsonl", "concept-model__common_words.jsonl", "concept-model__learned_common.jsonl",
              "concept-model__grammar.jsonl", "concept-model__senses.jsonl", "concept-model__answer_types.json"]
-USAGE = HERE / "results" / "kaggle_usage.json"
+USAGE = HERE / "results" / ("kaggle_usage.json" if os.getenv("JIMS_KAGGLE_ACCOUNT", "1") == "1" else "kaggle_usage_account2.json")
 KAGGLE = str(Path(sys.executable).parent / ("kaggle.exe" if os.name == "nt" else "kaggle"))
 
 
@@ -50,7 +52,7 @@ def link_tree(src: Path, dst: Path) -> None:
 def env() -> dict:
     e = dict(os.environ, PYTHONIOENCODING="utf-8")
     for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines():
-        if line.startswith("KAGGLE_API_TOKEN="):
+        if line.startswith(TOKEN_VAR + "="):
             e["KAGGLE_API_TOKEN"] = line.split("=", 1)[1].strip().strip('"').strip("'")
     return e
 
