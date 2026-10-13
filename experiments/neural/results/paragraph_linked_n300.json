@@ -1,0 +1,29 @@
+{
+  "paragraphs": 300,
+  "chance_pct": 10.0,
+  "cll_link_correct_pct": {
+    "among_told": 74.3,
+    "among_told_plus_5000": 72.7
+  },
+  "grow_a": {
+    "question_only": 25.7,
+    "true_paragraph": 39.0,
+    "cll_linked_among_told": 35.0,
+    "cll_linked_among_told_plus_5000": 34.7,
+    "random_told_paragraph": 17.7
+  },
+  "grow_c": {
+    "question_only": 23.3,
+    "true_paragraph": 36.3,
+    "cll_linked_among_told": 34.7,
+    "cll_linked_among_told_plus_5000": 34.0,
+    "random_told_paragraph": 15.3
+  },
+  "d6s256_p5": {
+    "question_only": 23.7,
+    "true_paragraph": 31.7,
+    "cll_linked_among_told": 29.0,
+    "cll_linked_among_told_plus_5000": 29.0,
+    "random_told_paragraph": 18.3
+  }
+}

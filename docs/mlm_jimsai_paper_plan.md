@@ -260,7 +260,19 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
   - The 10-layer model uses what it reads: the right paragraph helps, a wrong one hurts. CLL retrieval delivers nearly all of the oracle gain.
   - Reading comprehension appears with the larger model.
-  - n = 60 is small; a 300-paragraph confirmation is running.
+  - **Confirmed with 300 paragraphs** (SE ≈ 2.5 points). CLL links correctly 74.3% among told, 72.7% with 5,000 sentences added.
+
+    | Condition | Grown 10 layers (`grow_a`) | Rebuilt 10 layers (`grow_c`) | 6 layers (5 passes) |
+    |---|---|---|---|
+    | Question only | 25.7% | 23.3% | 23.7% |
+    | True paragraph | **39.0%** | 36.3% | 31.7% |
+    | CLL-linked among told | **35.0%** | 34.7% | 29.0% |
+    | CLL-linked + 5,000 sentences | **34.7%** | 34.0% | 29.0% |
+    | Random paragraph | 17.7% | 15.3% | 18.3% |
+
+    - Reading the right text adds 8–13 points and a wrong text removes 6–8: the models use what they read.
+    - CLL retrieval plus MLM reading lifts accuracy from about 25% to about 35% and holds with thousands of distractors.
+    - Ten layers read better than six. The grown model reads slightly better than the rebuilt one (39.0% against 36.3%).
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
