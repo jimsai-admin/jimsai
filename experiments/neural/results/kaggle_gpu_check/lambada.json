@@ -1,0 +1,9 @@
+{
+  "passages": 5153,
+  "gpu_check": {
+    "words_studied": 1997319,
+    "target_in_vocab_pct": 85.2,
+    "acc_model_pct": 0.0,
+    "acc_with_fast_memory_pct": 3.42
+  }
+}

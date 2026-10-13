@@ -1,0 +1,1 @@
+{"label": "gpu_check", "args": "--layers 6 --seq 256 --pos alibi --batch 64 --budget 2000000 --checkpoints 99999999", "train_rc": 0, "seconds": 151}

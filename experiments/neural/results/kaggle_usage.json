@@ -29,5 +29,13 @@
     "wall_minutes": 452.1,
     "status": "jimsai/jimsai-lab-d6s256-p5 has status \"KernelWorkerStatus.COMPLETE\"",
     "at": "2026-10-13T06:32:11"
+  },
+  {
+    "label": "gpu_check",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --budget 2000000 --checkpoints 99999999",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.6,
+    "status": "jimsai/jimsai-lab-gpu-check has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T06:45:06"
   }
 ]

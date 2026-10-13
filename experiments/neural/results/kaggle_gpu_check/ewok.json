@@ -1,0 +1,21 @@
+{
+  "items": 4374,
+  "gpu_check": {
+    "words_studied": 1997319,
+    "acc_half_pct": 50.0,
+    "acc_pair_pct": 6.9,
+    "by_domain_half_pct": {
+      "agent-properties": 49.3,
+      "material-dynamics": 50.4,
+      "material-properties": 48.0,
+      "physical-dynamics": 52.0,
+      "physical-interactions": 52.0,
+      "physical-relations": 48.8,
+      "quantitative-properties": 50.8,
+      "social-interactions": 46.9,
+      "social-properties": 50.3,
+      "social-relations": 51.0,
+      "spatial-relations": 50.4
+    }
+  }
+}
