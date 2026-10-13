@@ -1,0 +1,1 @@
+{"label": "d6s256_p9", "args": "--layers 6 --seq 256 --pos alibi --batch 64 --passes 9 --checkpoints 24000000,48000000,72000000,96000000", "train_rc": 0, "seconds": 30981}

@@ -1,0 +1,9 @@
+{
+  "passages": 5153,
+  "d6s256_p9": {
+    "words_studied": 108142587,
+    "target_in_vocab_pct": 85.2,
+    "acc_model_pct": 0.21,
+    "acc_with_fast_memory_pct": 13.55
+  }
+}

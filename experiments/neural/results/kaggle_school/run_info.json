@@ -1,0 +1,1 @@
+{"label": "school", "args": "--corpus squad_school --init-from new_grow --seq 256 --batch 64 --passes 2 --checkpoints 10000000,20000000,30000000,40000000", "train_rc": 0, "seconds": 1229}

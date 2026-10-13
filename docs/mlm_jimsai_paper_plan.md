@@ -319,6 +319,7 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
   - At 20 passes: supplement **57.9** (beats every published baseline; OPT 54.7); LAMBADA with fast memory 10.95% (14.0% at 5 passes); EWoK 49.9%.
   - The ceiling is the data, as arm A also showed. A child does not reread one corpus 20 times.
+  - **9 passes** (Kaggle CPU, independent run): next reply 34.4 / 43.6 / 45.6 / **45.8%** at 2 / 4 / 6 / 8 passes, then 44.4% at 9. BLiMP 67.9; supplement 56.3; LAMBADA with fast memory 13.6%; EWoK 49.6%. The peak at about 8 passes is confirmed.
   - **Fixes added** (general, no rules): keep the best held-out checkpoint (`--keep-best`, default on); residual dropout (`--dropout`); weight decay (`--wd`); and new experience from the BabyLM 100M track.
 - **Grow to 16 layers and read the 100M corpus again** (dropout 0.1, keep-best; T4, 79 min; lifetime 297M words at the best checkpoint).
   - From 63.7 / 51.8% to the best **59.9 / 54.8%** at +100M; BLiMP 72.9 (full); supplement 57.9.
@@ -326,6 +327,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 - **Is EWoK's chance score a vocabulary artifact? No.** Only 2.5% of EWoK tokens are unknown to the model; the words that differ between the contexts are all unknown in only 0.7% of items (4.7% for the targets).
   - EWoK stays at chance from 2 to 16 layers and from 10M to 300M words, while every other measure improves: **world-knowledge inference does not emerge from child-scale text in this model.**
   - **Next:** test JimsAI's own reasoning layer (concepts and relations learned from text, inference over them, MLM voicing the result), evaluated on EWoK and never trained on it.
+- **School stage, round 1** (QA examples mixed 1:1 **by line**, lr 2e-3) — **negative, with a lesson:**
+  - General skill degraded (perplexity 63.7 → 100.8; next reply 51.8 → 34.0%), because a QA line is a paragraph (~150 words) and the mix was about 95% QA text.
+  - Keep-best then delivered the untouched model, since it selects on general perplexity.
+  - **Round 2:** QA at 30% of the *text*, lr 5e-4, no keep-best (running).
 - **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
   - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
   - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.
