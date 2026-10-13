@@ -50,8 +50,8 @@ PUBLISHED = {  # BabyLM 2023 strict-small baselines, BLiMP (filtered) per catego
 }
 
 
-def lines(split: str) -> list[str]:
-    return [t.strip() for t in pq.read_table(DATA / "babylm10M" / f"{split}.parquet").column("text").to_pylist() if t.strip()]
+def lines(split: str, corpus: str = "babylm10M") -> list[str]:
+    return [t.strip() for t in pq.read_table(DATA / corpus / f"{split}.parquet").column("text").to_pylist() if t.strip()]
 
 
 def tests(folder: str) -> dict[str, list[tuple[str, str]]]:
@@ -168,11 +168,13 @@ def main() -> int:
     ap.add_argument("--grow", type=int, default=0, help="add this many function-preserving layers to the loaded model")
     ap.add_argument("--dropout", type=float, default=0.0, help="residual dropout (regularization against memorizing)")
     ap.add_argument("--wd", type=float, default=0.0, help="weight decay on the dense core (AdamW)")
+    ap.add_argument("--vocab-from", default="", help="reuse a saved model's vocabulary (fair comparisons across arms)")
+    ap.add_argument("--corpus", default="babylm10M", help="babylm10M (strict-small) or babylm100M (strict); same validation/test")
     ap.add_argument("--keep-best", type=int, default=1, help="1 = the delivered model is the checkpoint with the best held-out perplexity")
     ap.add_argument("--pos", choices=["learned", "alibi"], default="learned", help="position scheme (alibi reads past its window)")
     args = ap.parse_args()
     torch.manual_seed(0)
-    train, valid = lines("train"), lines("validation")
+    train, valid = lines("train", args.corpus), lines("validation", args.corpus)
     # The parquet is stored source by source (CHILDES ... Wikipedia last); one live pass in
     # that order drifts with the current source (measured: valid ppl rose 262 -> 332 from
     # 5M to 10M words). Shuffle once with a fixed seed, as the English stream is.
@@ -185,7 +187,12 @@ def main() -> int:
     random.Random(7).shuffle(valid)
     valid = [s for s in valid if len(tokenize(s)) >= 3][:2000]
     base_ck = torch.load(L.CKPT / f"{args.init_from}.pt", map_location="cpu") if args.init_from else None
-    vocab = base_ck["vocab"] if base_ck else L.build_vocab(train, 30000)
+    if base_ck:
+        vocab = base_ck["vocab"]
+    elif args.vocab_from:
+        vocab = torch.load(L.CKPT / f"{args.vocab_from}.pt", map_location="cpu")["vocab"]
+    else:
+        vocab = L.build_vocab(train, 30000)
     blimp, supp = tests("blimp_filtered"), tests("supplement_filtered")
     if base_ck:                                       # the loaded model's own shape wins
         cfg = base_ck.get("config", {})

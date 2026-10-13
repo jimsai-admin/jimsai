@@ -49,8 +49,9 @@ def kaggle(*args: str, check: bool = True) -> str:
 
 
 def stage_data(dst: Path) -> None:
-    for d in ("babylm10M", "filter-data", "lambada", "ewok"):
-        shutil.copytree(HERE / "data" / d, dst / d)
+    for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
+        if (HERE / "data" / d).exists():
+            shutil.copytree(HERE / "data" / d, dst / d)
     shutil.copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
 
 
@@ -104,9 +105,11 @@ shutil.copytree(code, work / "neural")
 shutil.copytree(find_any("store.py").parent, work / "dbmodel")
 neural = work / "neural"
 data = neural / "data"; data.mkdir()
-for d in ("babylm10M", "filter-data", "lambada", "ewok"):
-    marker = {"babylm10M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
-    hit = [p for base in IN2 for p in glob.glob(str(base / "**" / marker), recursive=True) if d in p]
+for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+    hit = [p for base in IN2 for p in glob.glob(str(base / "**" / marker), recursive=True) if ("/" + d + "/") in p.replace(chr(92), "/")]
+    if not hit:
+        continue
     src = Path(hit[0]).parent if marker != "blimp_filtered" else Path(hit[0]).parent
     os.symlink(src, data / d)
 (neural / "checkpoints").mkdir(); shutil.copy(find_any("vocab.json"), neural / "checkpoints" / "vocab.json")
@@ -188,7 +191,7 @@ def fetch(label: str, timeout_h: float) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "code", "ckpt", "run", "fetch"])
+    ap.add_argument("cmd", choices=["setup", "code", "data", "ckpt", "run", "fetch"])
     ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
     ap.add_argument("--with-ckpt", action="store_true", help="run: mount the uploaded checkpoints")
     ap.add_argument("--new", action="store_true", help="ckpt: create the dataset instead of a new version")
@@ -202,6 +205,8 @@ def main() -> int:
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, False)
     elif a.cmd == "code":
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, True)
+    elif a.cmd == "data":
+        dataset(DATA_SLUG, "JimsAI lab data (private)", stage_data, True)
     elif a.cmd == "ckpt":
         dataset(CKPT_SLUG, "JimsAI lab checkpoints (private)", stage_ckpts(a.names.split(",")), not a.new)
     elif a.cmd == "fetch":

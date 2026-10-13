@@ -1,0 +1,283 @@
+<title>How MLM - JimsAI Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column (~70ch) with full-width worked examples; each section = one mechanism, shown on real model output. */
+  :root {
+    --paper: #f6f7f4;
+    --ink: #1b2230;
+    --muted: #5b6474;
+    --line: #d9ddd6;
+    --panel: #ffffff;
+    --signal: #1f7a6d;      /* neural / firing */
+    --memory: #b7791f;      /* stored memory */
+    --soft-signal: #e3f1ee;
+    --soft-memory: #f7ecd9;
+    --good: #2f7d32;
+    --bad: #a63d32;
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #12161d; --ink: #e8eaee; --muted: #9aa3b2; --line: #2a313c; --panel: #1a1f28;
+      --signal: #5cc2b1; --memory: #e0a84f; --soft-signal: #173a35; --soft-memory: #3a2e17;
+      --good: #6fbf73; --bad: #e07a6e; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #12161d; --ink: #e8eaee; --muted: #9aa3b2; --line: #2a313c; --panel: #1a1f28;
+    --signal: #5cc2b1; --memory: #e0a84f; --soft-signal: #173a35; --soft-memory: #3a2e17;
+    --good: #6fbf73; --bad: #e07a6e; color-scheme: dark;
+  }
+  body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; }
+  .page { max-width: 54rem; margin-inline: auto; padding-inline: 20px; padding-block: 2.5rem 4rem; display: grid; gap: 3rem; }
+  .prose { max-width: 70ch; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); font-weight: 700; margin-bottom: .6rem; }
+  h3 { font-size: 1.1rem; font-weight: 500; margin-bottom: .4rem; }
+  p { margin: 0 0 .9rem; }
+  .eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--signal); margin-bottom: .5rem; }
+  .lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: .9rem; }
+  .meta { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin-top: 1rem; }
+  .example { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.2rem 1.3rem; display: grid; gap: .9rem; min-width: 0; }
+  .example .label { font-family: var(--mono); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .say { font-family: var(--mono); font-size: .95rem; background: var(--soft-signal); border-radius: 6px; padding: .55rem .75rem; overflow-wrap: anywhere; }
+  .say.mem { background: var(--soft-memory); }
+  .bars { display: grid; gap: .35rem; }
+  .bar { display: grid; grid-template-columns: 7.5rem 1fr 3.5rem; align-items: center; gap: .6rem; font-size: .92rem; }
+  .bar .w { font-family: var(--mono); }
+  .bar .track { height: .7rem; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--signal); border-radius: 99px; }
+  .bar .v { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .rows { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .rows span { font-family: var(--mono); font-size: .78rem; padding: .1rem .4rem; border-radius: 4px; background: var(--soft-signal); color: var(--signal); }
+  .steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .45rem; }
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+  .stat { border-left: 3px solid var(--signal); padding-left: .8rem; }
+  .stat.mem { border-color: var(--memory); }
+  .stat .n { font-family: var(--display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .t { font-size: .88rem; color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: .8rem; letter-spacing: .03em; }
+  td.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+  .ok { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  .part { color: var(--memory); font-weight: 600; }
+  tr.right td { background: var(--soft-signal); }
+  code { font-family: var(--mono); font-size: .88em; }
+  .mermaid { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; overflow-x: auto; }
+  .note { font-size: .88rem; color: var(--muted); }
+  a { color: var(--signal); }
+  a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+</style>
+
+<main class="page">
+  <header>
+    <div class="eyebrow">JimsAI research · first Memory Large Model</div>
+    <h1>How MLM - JimsAI works</h1>
+    <p class="lede">A small neural brain that learns while you use it, keeps a separate memory for each person, finds memories by meaning, reads them, and can forget on request. Every example below is real output from the model.</p>
+    <p class="meta">Updated 13 Oct 2026 · model: grown 10-layer brain, 120M lifetime words · code: <code>experiments/neural/</code></p>
+  </header>
+
+  <section class="prose">
+    <h2>The idea</h2>
+    <p>Large language models are trained once on most of the internet, then frozen. They cannot remember you between conversations, cannot learn from you, and cannot truly forget what they were trained on.</p>
+    <p>MLM - JimsAI (Memory Large Model) is built the other way around. A small neural core does the language work. Knowledge lives in <b>rows of memory</b>, like rows in a database, and only a few rows are used for each word. That makes it cheap enough to run on a laptop, and it means each person's memory can be stored, synced, inspected and deleted like data.</p>
+    <p>It learns the way a child does: from a modest amount of experience, gradually, getting better with each pass, and using new things right away.</p>
+  </section>
+
+  <section>
+    <h2>The parts</h2>
+    <p class="prose">One question, from asking to answering. Teal parts are the neural model; amber parts are memory.</p>
+<pre class="mermaid">
+flowchart LR
+  Q["You ask, on any device<br/>'Who founded the company?'"] --> C["Concept layer (CLL)<br/>words → shared concepts,<br/>any language"]
+  C --> M[("Your memory<br/>rows in one store,<br/>synced across devices")]
+  M -->|the right memory, found by meaning| R["Neural core<br/>attention layers +<br/>65,536 memory rows<br/>(32 fire per word)"]
+  Q --> R
+  R --> V["Evidence check (VCO)<br/>only what memory supports;<br/>otherwise 'I don't know'"]
+  V --> A["Answer"]
+  T["You tell it something"] -->|stored once,<br/>usable at once| M
+  T -->|learned gradually| P["Your personal rows<br/>(deletable)"]
+  P --> R
+</pre>
+  </section>
+
+  <section>
+    <div class="eyebrow">Mechanism 1</div>
+    <h2>Predicting the next word, with only a few rows firing</h2>
+    <div class="example">
+      <div class="label">Real run · grown 10-layer brain</div>
+      <div class="say">the band released their first ___</div>
+      <ol class="steps">
+        <li>Each word becomes a vector. Ten attention layers let each word look back at the words before it.</li>
+        <li>The last layer asks the memory table which rows match. <b>32 of 65,536 rows fire</b> (0.05%). Here are some of them:</li>
+      </ol>
+      <div class="rows"><span>28533</span><span>28570</span><span>28453</span><span>28604</span><span>28495</span><span>28599</span><span>12149</span><span>28465</span><span>28498</span><span>3189</span><span>28456</span><span>34421</span><span>+20 more</span></div>
+      <ol class="steps" start="3"><li>Those rows, blended, give the prediction:</li></ol>
+      <div class="bars">
+        <div class="bar"><span class="w">album</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="v">42.9%</span></div>
+        <div class="bar"><span class="w">single</span><span class="track"><span class="fill" style="width:37.5%"></span></span><span class="v">16.1%</span></div>
+        <div class="bar"><span class="w">solo</span><span class="track"><span class="fill" style="width:11%"></span></span><span class="v">4.7%</span></div>
+        <div class="bar"><span class="w">studio</span><span class="track"><span class="fill" style="width:8.8%"></span></span><span class="v">3.8%</span></div>
+        <div class="bar"><span class="w">performance</span><span class="track"><span class="fill" style="width:6%"></span></span><span class="v">2.6%</span></div>
+      </div>
+      <p class="note">Most rows sit unused for any given word, so a query costs tens of milliseconds on a laptop CPU. Rows that fire together tend to sit near each other (28,4xx–28,6xx above): related knowledge clusters.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Mechanism 2</div>
+    <h2>Told once, used later: fast memory</h2>
+    <div class="example">
+      <div class="label">Real run</div>
+      <div class="say mem">Told once: "my aunt grace keeps her garden tools in the blue shed behind the school."</div>
+      <div class="say">Later, in a new conversation: "my aunt grace keeps her garden tools in the blue ___"</div>
+      <div class="split">
+        <div class="stat"><div class="n">#2,576</div><div class="t">rank of "shed" before being told</div></div>
+        <div class="stat mem"><div class="n">#1</div><div class="t">rank of "shed" after being told once (30% probability)</div></div>
+      </div>
+      <p>Hearing the sentence stored 16 memory entries: what the model was "thinking" at each word, and the word that came next. Later, the model looks up the 32 closest entries to its current thought and blends them in. The neural core alone could not do this: it needs many repetitions to learn anything.</p>
+      <div class="tablewrap"><table>
+        <tr><th>200 facts told once, then</th><th>Top-10 recall</th></tr>
+        <tr><td>never told</td><td class="num">5.5%</td></tr>
+        <tr><td>right away</td><td class="num">99.0%</td></tr>
+        <tr><td>after ~25,000 other words</td><td class="num">93.5%</td></tr>
+        <tr><td>after ~110,000 other words</td><td class="num">78.5%</td></tr>
+        <tr><td>after ~500,000 other words</td><td class="num">59.0%</td></tr>
+      </table></div>
+      <p class="note">The model reads 256 words at a time, yet still recalls things half a million words later. These probes repeat the told sentence's own wording; reworded questions need the next two mechanisms.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Mechanism 3</div>
+    <h2>Finding the right memory by meaning: the concept layer (CLL)</h2>
+    <div class="example">
+      <div class="label">Real output · concept IDs are Wikidata items</div>
+      <div class="say">Question: "Who founded the company in 1998?"</div>
+      <div class="say mem">Stored: "The company was started by Larry Page and Sergey Brin."</div>
+      <p>Different words, same meaning. The concept layer maps both to shared concepts: <code>Q783794</code>, <code>Q6881511</code>, <code>Q102538</code>. Asked in Yoruba ("Ta ni o da ile-ise naa sile?"), the question still maps to <code>Q783794</code>, the same "company" concept.</p>
+      <div class="split">
+        <div class="stat"><div class="n">74%</div><div class="t">reworded questions linked to the right paragraph (300 real questions)</div></div>
+        <div class="stat mem"><div class="n">73%</div><div class="t">still linked with 5,000 unrelated sentences in memory</div></div>
+      </div>
+      <p class="note">The neural memory alone matches surface wording, so it was at chance on reworded questions. The concept layer is JimsAI's own component, built before the neural model, and the two complement each other.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Mechanism 4</div>
+    <h2>Remember and understand: read the memory, then answer</h2>
+    <div class="example">
+      <div class="label">Real run · a SQuAD question about a Wikipedia paragraph it was told</div>
+      <div class="say">Question: "What do professional athletes seek to boost from breathing oxygen?"</div>
+      <div class="say mem">Memory found by concepts: "Oxygen, as a supposed mild euphoric, has a history of recreational use in oxygen bars and in sports…"</div>
+      <p>The model reads that paragraph and the question, then scores ten candidate answers by how much the paragraph and question make each one more likely:</p>
+      <div class="tablewrap"><table>
+        <tr><th>Candidate</th><th>Score</th></tr>
+        <tr class="right"><td>performance <span class="ok">✓ true answer</span></td><td class="num">−1.19</td></tr>
+        <tr><td>north</td><td class="num">−1.44</td></tr>
+        <tr><td>2014</td><td class="num">−2.17</td></tr>
+        <tr><td>colloblasts</td><td class="num">−2.39</td></tr>
+        <tr><td>Zhongshu Sheng</td><td class="num">−3.87</td></tr>
+      </table></div>
+      <p><b>A miss, shown on purpose.</b> For "What is the Latin name for Black Death?" it found the right paragraph but ranked "atra mors" low. The model's vocabulary is whole words from child-scale text; "atra" and "mors" are unknown to it, so it cannot read them. A word-piece vocabulary is the fix.</p>
+      <div class="tablewrap"><table>
+        <tr><th>300 reworded questions, 10 choices (chance 10%)</th><th>Grown 10 layers</th></tr>
+        <tr><td>question only, no memory</td><td class="num">25.7%</td></tr>
+        <tr><td>reads the right paragraph</td><td class="num">39.0%</td></tr>
+        <tr><td><b>concept layer finds the memory, model reads it</b></td><td class="num"><b>35.0%</b></td></tr>
+        <tr><td>same, with 5,000 unrelated sentences in memory</td><td class="num">34.7%</td></tr>
+        <tr><td>given a wrong paragraph (control)</td><td class="num">17.7%</td></tr>
+      </table></div>
+      <p class="note">The wrong-paragraph control falls below the no-memory score, which shows the model really uses what it reads.</p>
+    </div>
+  </section>
+
+  <section class="prose">
+    <div class="eyebrow">Mechanism 5</div>
+    <h2>Learning live, and a private memory for each person</h2>
+    <p>The shared brain learns from text in one pass, updating only the rows that fire. Each person also gets a <b>personal table</b> of rows at the same addresses, starting empty. While a person uses it, only their table changes.</p>
+    <div class="tablewrap"><table>
+      <tr><th>One user reads 1,000 music sentences</th><th>Before</th><th>After</th></tr>
+      <tr><td>surprise on new music text (lower is better)</td><td class="num">182.1</td><td class="num">174.3</td></tr>
+      <tr><td>surprise on general text</td><td class="num">193.2</td><td class="num">191.8</td></tr>
+    </table></div>
+    <p>Retraining the whole network on the same material instead wrecked general knowledge (194.7 → 414.5).</p>
+  </section>
+
+  <section class="prose">
+    <div class="eyebrow">Mechanism 6</div>
+    <h2>Forgetting on request, exactly</h2>
+    <p>A secret was planted 200 times among a user's documents until the model had fully memorized it. Deleting it made the model <b>bit-for-bit identical</b> to one that never saw it. With per-document rows, deletion recomputes only that document's 142 rows in about one second, with no retraining.</p>
+    <p class="note">Large language models cannot do this short of retraining from scratch.</p>
+  </section>
+
+  <section class="prose">
+    <div class="eyebrow">Mechanism 7</div>
+    <h2>Growing without starting over</h2>
+    <p>New layers are added with their output set to exactly zero, so the bigger brain predicts exactly like the old one (difference 0.0), then keeps learning. A 6-layer brain grown to 10 layers started at its old level (perplexity 85.4, conversation 42.2%) and improved to 80.2 and 45.2%.</p>
+    <p>On the same reread data, a 10-layer brain built from scratch got further (77.5, 47.8%) at about 30% more compute. The fair test, growing onto new experience (100M words) against rebuilding on the same data, is running now.</p>
+  </section>
+
+  <section class="prose">
+    <div class="eyebrow">Mechanism 8</div>
+    <h2>One brain across devices</h2>
+    <p>Each device runs the same small base model. Your memory is rows in one store that every device syncs.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Check</th><th>Result</th></tr>
+      <tr><td>learned on the laptop, recalled on the phone</td><td>100%, identical predictions on both</td></tr>
+      <tr><td>learned in the car, recalled on the laptop</td><td>100%</td></tr>
+      <tr><td>forgotten from the phone</td><td>every device bit-for-bit equal to a brain that never heard it</td></tr>
+      <tr><td>storage</td><td>about 14 KB per memory</td></tr>
+    </table></div>
+    <p class="note">Simulated devices on one machine; real phones and cars are not tested yet.</p>
+  </section>
+
+  <hr>
+
+  <section>
+    <h2>Can it think, reason and solve tasks?</h2>
+    <p class="prose">Partly, and the parts are measured. These come from outside benchmarks and real data the model never trained on.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Ability</th><th>Status</th><th>Evidence</th></tr>
+      <tr><td>Grammar</td><td class="ok">Yes</td><td>BabyLM 68.5, beating GPU-trained OPT (62.6) and T5 (58.8), near RoBERTa (69.5)</td></tr>
+      <tr><td>Following a conversation</td><td class="ok">Growing</td><td>Picks the true next reply 42–48% of the time (chance 10%), up from 21%</td></tr>
+      <tr><td>Understanding what it reads</td><td class="part">Emerging</td><td>Reading the right paragraph lifts answers from 25.7% to 39%</td></tr>
+      <tr><td>Understanding a whole story</td><td class="part">Early</td><td>LAMBADA: about 0% alone, 14% with fast memory</td></tr>
+      <tr><td>World knowledge and reasoning</td><td class="no">Not yet</td><td>EWoK: at chance (50%) in every model so far</td></tr>
+      <tr><td>Writing free-form answers</td><td class="no">Not tested yet</td><td>All answers so far are chosen from candidates</td></tr>
+      <tr><td>Controlling devices and tasks</td><td class="no">Not started</td><td>Planned through JimsAI's capability router</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>How close is it to a human brain, in principle?</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Human brain</th><th>MLM - JimsAI</th><th>Similar?</th></tr>
+      <tr><td>Few neurons active at a time (sparse firing)</td><td>32 of 65,536 memory rows per word</td><td class="ok">Yes, in principle</td></tr>
+      <tr><td>Hippocampus: quick memories of events</td><td>Fast memory store, usable after one hearing</td><td class="ok">Yes</td></tr>
+      <tr><td>Cortex: slow, gradual skill learning</td><td>Neural rows, improving with repetition</td><td class="ok">Yes</td></tr>
+      <tr><td>Sleep consolidates memories</td><td>Replay into rows works but damages general knowledge; mixing old with new halves the damage</td><td class="part">Partly</td></tr>
+      <tr><td>Learns from tens of millions of words in childhood</td><td>10M words, repeated 5 times, is its best recipe</td><td class="ok">Similar scale</td></tr>
+      <tr><td>Concepts shared across languages</td><td>Concept layer (CLL)</td><td class="ok">Yes</td></tr>
+      <tr><td>About 86 billion neurons, ~100 trillion synapses</td><td>About 20–30 million parameters</td><td class="no">Millions of times smaller</td></tr>
+      <tr><td>Sees, hears, acts, gets feedback</td><td>Text only</td><td class="no">No</td></tr>
+      <tr><td>Plans, reasons, sets goals</td><td>Not yet</td><td class="no">No</td></tr>
+    </table></div>
+    <p class="prose note">The memory organization follows the brain's: fast memory, slow skills, sparse firing, concepts. Scale, senses and reasoning are where it is still far behind.</p>
+  </section>
+
+  <section class="prose">
+    <h2>What makes this approach different</h2>
+    <p>Frontier models are rebuilt from scratch for each generation, frozen after training, and the same for everyone. MLM - JimsAI is meant to be one brain per person that keeps learning for life: it starts small, grows without losing what it knows, remembers you across every device, and forgets exactly what you ask it to.</p>
+    <p class="note">Full numbers, protocols and negative results: <code>docs/mlm_jimsai_paper_plan.md</code>. Results dashboard: <a href="https://claude.ai/artifact/Xaaa5MzRMBxtYT9CuDk3yy">MLM - JimsAI lab results</a>.</p>
+  </section>
+</main>

@@ -1,0 +1,212 @@
+{
+  "model": "grow_a",
+  "layers": 10,
+  "memory_rows": 65536,
+  "rows_firing_per_word": 32,
+  "lifetime_words": 120158430,
+  "next_word": {
+    "prompt": "the band released their first",
+    "rows_fired_for_last_word": [
+      28533,
+      28570,
+      28453,
+      28604,
+      28495,
+      28599,
+      12149,
+      28465,
+      28498,
+      3189,
+      28456,
+      34421
+    ],
+    "n_rows_fired": 32,
+    "top_predictions": [
+      [
+        "album",
+        0.4289
+      ],
+      [
+        "single",
+        0.1607
+      ],
+      [
+        "solo",
+        0.0473
+      ],
+      [
+        "studio",
+        0.0376
+      ],
+      [
+        "performance",
+        0.0259
+      ],
+      [
+        "song",
+        0.0118
+      ]
+    ]
+  },
+  "fast_memory": {
+    "told_once": "my aunt grace keeps her garden tools in the blue shed behind the school.",
+    "later_prompt": "my aunt grace keeps her garden tools in the blue",
+    "target": "shed",
+    "target_in_vocab": true,
+    "before": {
+      "p": 0.0,
+      "rank": 2576
+    },
+    "after": {
+      "p": 0.3,
+      "rank": 1
+    },
+    "stored_rows": 16
+  },
+  "cll": {
+    "question": "Who founded the company in 1998?",
+    "sentence": "The company was started by Larry Page and Sergey Brin.",
+    "question_concepts": [
+      "C:Q102538",
+      "C:Q2089",
+      "C:Q6881511",
+      "C:Q783794"
+    ],
+    "sentence_concepts": [
+      "C:Q102538",
+      "C:Q184",
+      "C:Q4934",
+      "C:Q6881511",
+      "C:Q783794",
+      "C:Q92764"
+    ],
+    "shared": [
+      "C:Q102538",
+      "C:Q6881511",
+      "C:Q783794"
+    ],
+    "yoruba_question": "Ta ni o da ile-ise naa sile?",
+    "yoruba_concepts": [
+      "C:Q783794",
+      "C:Q811"
+    ]
+  },
+  "remember_and_understand": {
+    "hit": {
+      "question": "What do professional athletes seek to boost from breathing oxygen?",
+      "linked_paragraph_start": "Oxygen, as a supposed mild euphoric, has a history of recreational use in oxygen bars and in sports. Oxygen bars are establishments, found in Japan, California, and Las Vegas, Nevada since the late 1990s that offer higher than normal O\n2 exposure for a fee. Professional athletes, especially in American football, also s",
+      "cll_linked_the_right_paragraph": true,
+      "true_answer": "performance",
+      "ranking": [
+        [
+          "performance",
+          -1.19,
+          true
+        ],
+        [
+          "north",
+          -1.44,
+          false
+        ],
+        [
+          "2014",
+          -2.17,
+          false
+        ],
+        [
+          "colloblasts",
+          -2.39,
+          false
+        ],
+        [
+          "Zhongshu Sheng",
+          -3.87,
+          false
+        ],
+        [
+          "photolysis of ozone",
+          -3.95,
+          false
+        ],
+        [
+          "Seljuk Turks",
+          -4.99,
+          false
+        ],
+        [
+          "promoted Western/foreign ideas and practices into Islamic societies",
+          -5.58,
+          false
+        ],
+        [
+          "The Prince of Płock",
+          -8.25,
+          false
+        ],
+        [
+          "few British troops",
+          -10.23,
+          false
+        ]
+      ]
+    },
+    "miss": {
+      "question": "What is the Latin name for Black Death?",
+      "linked_paragraph_start": "Gasquet (1908) claimed that the Latin name atra mors (Black Death) for the 14th-century epidemic first appeared in modern times in 1631 in a book on Danish history by J.I. Pontanus: \"Vulgo & ab effectu atram mortem vocatibant. (\"Commonly and from its effects, they called it the black death\"). The name spread through Sc",
+      "cll_linked_the_right_paragraph": true,
+      "true_answer": "atra mors",
+      "ranking": [
+        [
+          "there was an attempt to reform the constitutional law of the European Union and make it more transparent",
+          2.32,
+          false
+        ],
+        [
+          "n < p < 2n − 2",
+          -1.73,
+          false
+        ],
+        [
+          "meeting of the Church's General Assembly",
+          -1.86,
+          false
+        ],
+        [
+          "Euclid",
+          -1.98,
+          false
+        ],
+        [
+          "atra mors",
+          -2.67,
+          true
+        ],
+        [
+          "in the condenser",
+          -3.22,
+          false
+        ],
+        [
+          "The earlier they surrendered to the Mongols, the higher they were placed",
+          -4.7,
+          false
+        ],
+        [
+          "Albany Congress",
+          -5.54,
+          false
+        ],
+        [
+          "a general architecture for a large-scale, distributed, survivable communications network",
+          -6.48,
+          false
+        ],
+        [
+          "Initially built with three layers, it later (1982) evolved into a seven-layer OSI-compliant networking protocol",
+          -8.41,
+          false
+        ]
+      ]
+    }
+  }
+}
