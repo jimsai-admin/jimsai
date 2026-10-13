@@ -285,6 +285,19 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 
     - **Reading comprehension rises from 39% to 59% with new experience,** for the same lifetime brain. The complete remember-and-understand loop now answers more than half of the reworded questions (chance 10%).
     - School adds question understanding (28.3% → 34.7% from the question alone).
+  - **Real-world check: Natural Questions** (300 real Google search queries via MRQA; long documents stored as ~200-word chunks that CLL must find; Kaggle T4, second account).
+
+    | Condition | `school2` | `new_grow` |
+    |---|---|---|
+    | Question only | 30.3% | 30.0% |
+    | True paragraph | **58.3%** | 57.7% |
+    | CLL-linked among told | 45.0% | 42.7% |
+    | CLL-linked + 5,000 sentences | 43.7% | 41.0% |
+    | Random paragraph | 23.7% | 23.0% |
+
+    - CLL links correctly **58.3%** (SQuAD: 74.3%) and 56.0% with 5,000 sentences added.
+    - **Reading holds on real queries** (58% against 61% on SQuAD). **Finding the memory is the weak link:** real queries share fewer words with the answer text.
+    - **Next:** re-rank the top few CLL candidates by how well the brain understands each (answer confidence), with no word lists.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

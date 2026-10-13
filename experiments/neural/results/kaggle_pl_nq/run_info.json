@@ -1,0 +1,1 @@
+{"label": "pl_nq", "cmd": "paragraph_linked.py school2 new_grow --n=300 --data=nq", "rc": 0, "seconds": 80}
