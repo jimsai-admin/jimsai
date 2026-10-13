@@ -171,9 +171,24 @@ def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bo
     print(f"Time used this run ~{rows[-1]['wall_minutes']} min on {accelerator} (free GPU quota 6 h/week on this account). Results: {out}")
 
 
+def fetch(label: str, timeout_h: float) -> None:
+    """Wait for an already-pushed experiment to finish, then download its results."""
+    kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]
+    t0 = time.time()
+    while time.time() - t0 < timeout_h * 3600:
+        status = kaggle("kernels", "status", f"{USER}/{kernel}", check=False)
+        if any(f"kernelworkerstatus.{s}" in status.lower() for s in ("complete", "error", "cancel")):
+            break
+        time.sleep(120)
+    print(status)
+    out = HERE / "results" / f"kaggle_{label}"
+    out.mkdir(parents=True, exist_ok=True)
+    print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), check=False)[-500:])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "code", "ckpt", "run"])
+    ap.add_argument("cmd", choices=["setup", "code", "ckpt", "run", "fetch"])
     ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
     ap.add_argument("--with-ckpt", action="store_true", help="run: mount the uploaded checkpoints")
     ap.add_argument("--new", action="store_true", help="ckpt: create the dataset instead of a new version")
@@ -189,6 +204,8 @@ def main() -> int:
         dataset(CODE_SLUG, "JimsAI lab code (private)", stage_code, True)
     elif a.cmd == "ckpt":
         dataset(CKPT_SLUG, "JimsAI lab checkpoints (private)", stage_ckpts(a.names.split(",")), not a.new)
+    elif a.cmd == "fetch":
+        fetch(a.label, a.timeout_h)
     else:
         run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt)
     return 0

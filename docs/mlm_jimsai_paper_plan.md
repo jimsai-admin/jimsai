@@ -280,6 +280,28 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - scale (16M words is below a child's ~50M by age five).
 
 
+### E7: The second brain: lifetime learning, one brain across devices
+
+**Goal (the user's vision):** one personal AI whose intelligence accumulates over its lifetime instead of being thrown away and rebuilt. It never forgets who you are, has no context limit, is cheap to run, and is the same brain on the laptop, phone and car.
+
+1. **Growing without restarting** (`memlm.grow`, `babylm_train --init-from --grow`): new layers start with zero output projections, so they add exactly 0.
+   - **Verified:** a 6-layer model grown to 10 layers gives bit-identical predictions (max difference 0.0), and the new layers receive gradient.
+   - **Experiment** (Kaggle T4, running):
+     - (A) grow the 5-pass model to 10 layers, then 5 more passes;
+     - (B) continue the same model without growth for 5 passes;
+     - (C) a fresh 10-layer model trained for 10 passes, the same lifetime as A.
+2. **One brain across devices** (`second_brain.py`, measured 2026-10-13): each device runs the same base model; the person's memory is rows in one shared store (SQLite standing in for the production database).
+
+   | Check | Result |
+   |---|---|
+   | Learned on the laptop, recalled on the phone | 100% top-10 on both, identical predictions (never told: 4%) |
+   | Learned in the car, recalled on the laptop | 100% |
+   | Forgotten from the phone (10 facts, 183 rows) | Every device bit-for-bit equal to a brain that never heard them; forgotten facts 0%, others 97.5% |
+   | Storage | ~14 KB per fact (fp32, 192-d) |
+   | Recall latency | ~196 ms per query on the laptop CPU, shared with another job |
+
+   **Caveat:** like the needle test, this measures recall of the told sentences, not paraphrased questions.
+
 ### E5: Evidence-limited answers written by MLM - JimsAI *(after E1–E4)*
 
 - **Protocol:** on the SQuAD v2 board (30 paragraphs, seed 7) and the NaijaRC board, the VCO supplies the evidence sentences. MLM - JimsAI writes the answer under constrained decoding: content tokens must come from the evidence, and function words from the model.

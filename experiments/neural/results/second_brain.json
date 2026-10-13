@@ -1,0 +1,23 @@
+{
+  "never_told_top10_pct": 4.0,
+  "sync_seconds_phone": 2.245,
+  "learned_on_laptop": {
+    "laptop_top10_pct": 100.0,
+    "phone_top10_pct": 100.0,
+    "identical_predictions_laptop_vs_phone": true
+  },
+  "learned_in_car_recalled_on_laptop_top10_pct": 100.0,
+  "forgotten_from_phone": {
+    "rows_removed": 183,
+    "forgotten_facts_top10_pct": 0.0,
+    "every_device_bit_for_bit_equal_to_never_heard": true,
+    "other_facts_still_recalled_top10_pct": 97.5,
+    "other_predictions_unchanged_by_the_deletion": false
+  },
+  "storage": {
+    "rows": 1667,
+    "bytes_per_row": 784,
+    "kb_per_fact": 14.2
+  },
+  "recall_ms_per_query_cpu": 195.7
+}
