@@ -368,7 +368,22 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
        - BLiMP: OPT-125m 75.3, RoBERTa-base 75.1, T5-base 56.0;
        - supplement: OPT 67.8, RoBERTa 42.4, T5 48.0.
        - MLM - JimsAI beats T5 on both and RoBERTa on the supplement, and trails OPT and RoBERTa by about 4 points on BLiMP after a single pass over the new data.
-     - Rebuild arm on the same data: running.
+     - **Rebuild arm** (a fresh 10-layer model, same vocabulary, one pass over the same 118M new tokens, T4 54 min), perplexity / next reply:
+
+       | New words | Grown | Rebuilt |
+       |---|---|---|
+       | +20M | **75.4 / 47.4%** | 110.1 / 34.0% |
+       | +40M | **72.0 / 47.8%** | 86.0 / 41.2% |
+       | +60M | **67.6 / 48.8%** | 72.5 / 46.6% |
+       | +80M | **66.3 / 50.8%** | 68.4 / 49.4% |
+       | +118M | 63.7 / **51.8%** | 63.7 / 48.2% |
+
+       - Final: BLiMP 71.5 (grown) against **72.4** (rebuilt); supplement 57.2 against **59.9**; LAMBADA with fast memory 13.5% against 14.4%; EWoK 50.7% against 50.5% (pair 15.4% against 16.6%).
+     - **Verdict:**
+       - The grown brain is ahead at every checkpoint, by a wide margin early on, and is never behind: prior learning becomes an immediate head start.
+       - With equal compute on the new data the two converge: equal perplexity, grown better on conversation, rebuilt slightly better on BLiMP and the supplement.
+       - Accumulating avoids ever restarting, but the lead shrinks over a long stretch of new data.
+       - **Next:** copy-initialized growth, and smaller, more frequent growth steps.
    - **Experiment arms:**
      - (A) grow the 5-pass model to 10 layers, then 5 more passes;
      - (B) continue the same model without growth for 5 passes;

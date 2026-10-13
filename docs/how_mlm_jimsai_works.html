@@ -82,7 +82,7 @@
     <div class="eyebrow">JimsAI research · first Memory Large Model</div>
     <h1>How MLM - JimsAI works</h1>
     <p class="lede">A small neural brain that learns while you use it, keeps a separate memory for each person, finds memories by meaning, reads them, and can forget on request. Every example below is real output from the model.</p>
-    <p class="meta">Updated 13 Oct 2026 · model: grown 10-layer brain, 120M lifetime words · code: <code>experiments/neural/</code></p>
+    <p class="meta">Updated 13 Oct 2026 · examples: grown 10-layer brain (120M lifetime words); growth results to 178M lifetime words · code: <code>experiments/neural/</code></p>
   </header>
 
   <section class="prose">
@@ -224,7 +224,15 @@ flowchart LR
     <div class="eyebrow">Mechanism 7</div>
     <h2>Growing without starting over</h2>
     <p>New layers are added with their output set to exactly zero, so the bigger brain predicts exactly like the old one (difference 0.0), then keeps learning. A 6-layer brain grown to 10 layers started at its old level (perplexity 85.4, conversation 42.2%) and improved to 80.2 and 45.2%.</p>
-    <p>On the same reread data, a 10-layer brain built from scratch got further (77.5, 47.8%) at about 30% more compute. The fair test, growing onto new experience (100M words) against rebuilding on the same data, is running now.</p>
+    <p>The real test is new experience. The grown brain and a brain rebuilt from scratch each read the same 118 million new words once:</p>
+    <div class="tablewrap"><table>
+      <tr><th>New words read</th><th>Grown brain (kept its past)</th><th>Rebuilt from scratch</th></tr>
+      <tr><td>0</td><td class="num">42.2%</td><td class="num">starts from nothing</td></tr>
+      <tr><td>20 million</td><td class="num"><b>47.4%</b></td><td class="num">34.0%</td></tr>
+      <tr><td>60 million</td><td class="num"><b>48.8%</b></td><td class="num">46.6%</td></tr>
+      <tr><td>118 million</td><td class="num"><b>51.8%</b></td><td class="num">48.2%</td></tr>
+    </table></div>
+    <p class="note">Conversation score (picking the true next reply; chance 10%). The grown brain is ahead at every point and never has to start over. By the end the two are level on prediction (perplexity 63.7 each); the rebuilt one is slightly better on grammar (72.4 against 71.5).</p>
   </section>
 
   <section class="prose">
@@ -248,8 +256,8 @@ flowchart LR
     <p class="prose">Partly, and the parts are measured. These come from outside benchmarks and real data the model never trained on.</p>
     <div class="tablewrap"><table>
       <tr><th>Ability</th><th>Status</th><th>Evidence</th></tr>
-      <tr><td>Grammar</td><td class="ok">Yes</td><td>BabyLM 68.5, beating GPU-trained OPT (62.6) and T5 (58.8), near RoBERTa (69.5)</td></tr>
-      <tr><td>Following a conversation</td><td class="ok">Growing</td><td>Picks the true next reply 42–48% of the time (chance 10%), up from 21%</td></tr>
+      <tr><td>Grammar</td><td class="ok">Yes</td><td>BabyLM 68.5 on the 10M-word track (beats OPT 62.6, T5 58.8); 71.5 on the 100M-word track after one pass (beats T5 56.0; OPT 75.3)</td></tr>
+      <tr><td>Following a conversation</td><td class="ok">Growing</td><td>Picks the true next reply 52% of the time (chance 10%), up from 21%</td></tr>
       <tr><td>Understanding what it reads</td><td class="part">Emerging</td><td>Reading the right paragraph lifts answers from 25.7% to 39%</td></tr>
       <tr><td>Understanding a whole story</td><td class="part">Early</td><td>LAMBADA: about 0% alone, 14% with fast memory</td></tr>
       <tr><td>World knowledge and reasoning</td><td class="no">Not yet</td><td>EWoK: at chance (50%) in every model so far</td></tr>

@@ -1,0 +1,1 @@
+{"label": "new_rebuild", "args": "--corpus babylm100M --vocab-from d6s256_p5 --layers 10 --seq 256 --pos alibi --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000", "train_rc": 0, "seconds": 3225}
