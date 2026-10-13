@@ -63,12 +63,26 @@ class ConceptIndex:
         self.df.update(k)
 
     def link(self, question: str) -> int:
+        return self.link_top(question, 1)[0]
+
+    def link_top(self, question: str, k: int) -> list[int]:
+        """The k stored texts with the highest IDF-weighted concept overlap with the question."""
         c, l = self.shadow.encode(question, mode="query")
         q = set(c) | set(l)
         n = len(self.docs)
-        idf = {k: math.log((n + 1) / (self.df[k] + 1)) + 1.0 for k in q}
-        scores = [sum(idf[k] for k in q & keys) for keys in self.keys]
-        return max(range(n), key=scores.__getitem__)
+        idf = {t: math.log((n + 1) / (self.df[t] + 1)) + 1.0 for t in q}
+        scores = [sum(idf[t] for t in q & keys) for keys in self.keys]
+        return sorted(range(n), key=lambda j: -scores[j])[:k]
+
+
+def rerank(model, vocab, index, question: str, cand: list[int]) -> int:
+    """Among CLL's candidates, keep the memory that makes the QUESTION most understandable to the
+    brain: log p(question | memory) - log p(question)  (query likelihood, Ponte & Croft 1998).
+    Uses no answer options and no word lists."""
+    texts = [fit(index.docs[j], vocab, 200) for j in cand]
+    cond = reply_logprobs(model, vocab, texts, [question] * len(cand))
+    base = reply_logprobs(model, vocab, [""], [question])[0]
+    return cand[max(range(len(cand)), key=lambda t: cond[t] - base)]
 
 
 def fit(text: str, vocab, budget: int) -> str:
@@ -148,8 +162,18 @@ def main() -> int:
                 pos += len(cs)
             return round(100 * ok / len(items), 1)
 
+        top_told = [told.link_top(r["question"], 5) for _, r in items]
+        top_full = [full.link_top(r["question"], 5) for _, r in items]
+        rr_told = [rerank(model, vocab, told, r["question"], t) for (_, r), t in zip(items, top_told)]
+        rr_full = [rerank(model, vocab, full, r["question"], t) for (_, r), t in zip(items, top_full)]
+        res.setdefault("reranked_link_correct_pct", {})[name] = {
+            "among_told": round(100 * sum(int(j == i) for i, j in enumerate(rr_told)) / len(items), 1),
+            "among_told_plus_5000": round(100 * sum(int(j == i) for i, j in enumerate(rr_full)) / len(items), 1),
+            "right_memory_in_cll_top5": round(100 * sum(int(i in t) for i, t in enumerate(top_told)) / len(items), 1)}
         out = {
             "question_only": accuracy([""] * len(items)),
+            "cll_top5_reranked_by_brain": accuracy([told.docs[j] for j in rr_told]),
+            "cll_top5_reranked_by_brain_plus_5000": accuracy([full.docs[j] for j in rr_full]),
             "true_paragraph": accuracy([c for c, _ in items]),
             "cll_linked_among_told": accuracy([told.docs[j] for j in link_told]),
             "cll_linked_among_told_plus_5000": accuracy([full.docs[j] for j in link_full]),
