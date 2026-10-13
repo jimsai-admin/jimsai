@@ -351,6 +351,24 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
    - **(C) Rebuild: a fresh 10-layer model, 10 passes, same 120M lifetime:** best perplexity **77.5**, next reply **47.8%** (96M), final 78.4 / 47.2%, BLiMP 68.2, supplement 58.2, LAMBADA with fast memory 13.4%, EWoK 49.9%.
    - **Verdict on the same reread corpus:** growth keeps knowledge and beats no growth (A > B). But rebuilding (C) reached a better point at about 1.3× compute. A grew after the corpus was already saturated, and zero-initialized layers wake slowly.
    - **Next fair test:** grow onto NEW data (100M track) against rebuilding on the same new data; also try copy-initialized growth (progressive stacking).
+   - **Grow onto NEW experience** (2026-10-13, T4, 54 min): the 5-pass 6-layer brain grown to 10 layers, then **one pass over the BabyLM 100M corpus** (118M tokens of new text; same vocabulary, validation and tests).
+
+     | Lifetime words | Perplexity | Next reply | BLiMP |
+     |---|---|---|---|
+     | 60M (grown, before) | 85.4 | 42.2% | 67.7 |
+     | +20M | 75.4 | 47.4% | 68.3 |
+     | +40M | 72.0 | 47.8% | 69.7 |
+     | +60M | 67.6 | 48.8% | 71.0 |
+     | +80M | 66.3 | 50.8% | 71.2 |
+     | +118M | **63.7** | **51.8%** | **71.5** (full) |
+
+     - Continuous improvement with no plateau, unlike rereading the 10M corpus.
+     - Supplement 57.2; LAMBADA 0.41% alone, 13.5% with fast memory; EWoK 50.7% (pair accuracy 15.4%).
+     - **Fair comparison is now the BabyLM 2023 strict (100M) track**, multi-epoch GPU baselines (averages computed from the official README tables):
+       - BLiMP: OPT-125m 75.3, RoBERTa-base 75.1, T5-base 56.0;
+       - supplement: OPT 67.8, RoBERTa 42.4, T5 48.0.
+       - MLM - JimsAI beats T5 on both and RoBERTa on the supplement, and trails OPT and RoBERTa by about 4 points on BLiMP after a single pass over the new data.
+     - Rebuild arm on the same data: running.
    - **Experiment arms:**
      - (A) grow the 5-pass model to 10 layers, then 5 more passes;
      - (B) continue the same model without growth for 5 passes;
