@@ -379,7 +379,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
       - The refusal threshold was calibrated only on answerable questions (MRQA has no unanswerables), so it never refuses. **Next:** calibrate with mismatched (question, unrelated chunk) pairs as no-answer cases.
       - **The same pointer on the WIDE brain (not schooled)**, right memory EM / F1: SQuAD 28 / 38.2, NQ 19 / 31.3, TriviaQA-web 21 / 32.4. CLL-linked: SQuAD 22 / 29.1 (25% refused), NQ 11 / 19.7, TriviaQA-web 21 / 28.6.
         - It is no better than the schooled 10-layer brain (NQ 36.0, TriviaQA 39.5 F1): **school matters for writing answers.**
-        - **Next:** school the wide brain (round-2 recipe), then the pointer.
+        - **Wide brain school** (round-2 recipe, 71M words, lr 5e-4; T4, 87 min):
+          - Perplexity 51.3 → **47.2**; BLiMP 74.7 → **75.9** (above OPT 75.3 and RoBERTa 75.1 on the strict track); supplement 60.6.
+          - Next reply 54.8 → 51.8%; EWoK 51.5%.
+          - **Next:** pointer on the schooled wide brain, with the mismatched-pair refusal calibration (running).
 - **Wide brain** (384 wide, 12 layers, dropout 0.1, 2 passes over BabyLM 100M; T4, 315 min; from scratch, same vocabulary).
 
   | Words | Perplexity | Next reply | BLiMP |

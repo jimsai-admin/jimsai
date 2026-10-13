@@ -1,0 +1,21 @@
+{
+  "items": 4374,
+  "wide_school": {
+    "words_studied": 71418252,
+    "acc_half_pct": 51.5,
+    "acc_pair_pct": 16.0,
+    "by_domain_half_pct": {
+      "agent-properties": 50.8,
+      "material-dynamics": 53.8,
+      "material-properties": 46.8,
+      "physical-dynamics": 45.3,
+      "physical-interactions": 49.5,
+      "physical-relations": 50.5,
+      "quantitative-properties": 53.9,
+      "social-interactions": 55.4,
+      "social-properties": 53.2,
+      "social-relations": 50.9,
+      "spatial-relations": 52.7
+    }
+  }
+}
