@@ -66,7 +66,7 @@ def kaggle(*args: str, check: bool = True) -> str:
 
 
 def stage_data(dst: Path) -> None:
-    for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
+    for d in ("babylm10M", "babylm100M", "wiki80M", "filter-data", "lambada", "ewok"):
         if (HERE / "data" / d).exists():
             link_tree(HERE / "data" / d, dst / d)
     link_or_copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
@@ -94,6 +94,8 @@ def stage_extra(dst: Path) -> None:
     link_or_copy(ROOT / "benchmarks" / "data" / "squad_v2_validation.parquet", dst / "squad_v2_validation.parquet")
     link_or_copy(ROOT / "experiments" / "concept_model" / "data" / "squad_v2_train.parquet", dst / "squad_v2_train.parquet")
     link_or_copy(HERE / "data" / "filler_5000.json", dst / "filler_5000.json")
+    if (HERE / "data" / "mrqa" / "real_queries.parquet").exists():               # real-world questions (NQ, TriviaQA-web)
+        link_or_copy(HERE / "data" / "mrqa" / "real_queries.parquet", dst / "real_queries.parquet")
 
 
 def stage_ckpts(names):
@@ -139,8 +141,8 @@ shutil.copytree(code, work / "neural")
 shutil.copytree(find_any("store.py").parent, work / "dbmodel")
 neural = work / "neural"
 data = neural / "data"; data.mkdir()
-for d in ("babylm10M", "babylm100M", "squad_school", "filter-data", "lambada", "ewok"):
-    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "squad_school": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+for d in ("babylm10M", "babylm100M", "wiki80M", "squad_school", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "wiki80M": "train.txt", "squad_school": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
     hit = [p for base in IN2 for p in glob.glob(str(base / "**" / marker), recursive=True) if ("/" + d + "/") in p.replace(chr(92), "/")]
     if not hit:
         continue
@@ -187,13 +189,16 @@ shutil.copytree(find("cll_shadow.py").parent, root / "prototype" / "jimsai")
 (root / "prototype" / "__init__.py").write_text("")
 neural = root / "experiments" / "neural"
 data = neural / "data"; data.mkdir()
-for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
-    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+for d in ("babylm10M", "babylm100M", "wiki80M", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "wiki80M": "train.txt", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
     hit = [p for p in glob.glob(str(IN / "**" / marker), recursive=True) if ("/" + d + "/") in p]
     if hit:
         os.symlink(Path(hit[0]).parent, data / d)
 if find("filler_5000.json"):
     shutil.copy(find("filler_5000.json"), data / "filler_5000.json")
+if find("real_queries.parquet"):
+    (data / "mrqa").mkdir(exist_ok=True)
+    shutil.copy(find("real_queries.parquet"), data / "mrqa" / "real_queries.parquet")
 (root / "benchmarks" / "data").mkdir(parents=True)
 if find("squad_v2_validation.parquet"):
     shutil.copy(find("squad_v2_validation.parquet"), root / "benchmarks" / "data" / "squad_v2_validation.parquet")
@@ -224,7 +229,7 @@ shutil.rmtree(root, ignore_errors=True); shutil.rmtree(cache, ignore_errors=True
 '''
 
 
-def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt: bool) -> None:
+def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt: bool, kernel_src: str = "") -> None:
     """Run any experiment script on Kaggle (CPU when accelerator == "none"), then download its results."""
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]
     with tempfile.TemporaryDirectory() as tmp:
@@ -235,7 +240,8 @@ def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt
             "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
             **({"machine_shape": accelerator} if accelerator != "none" else {}),
             "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}", f"{USER}/{EXTRA_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
-            "competition_sources": [], "kernel_sources": []}), encoding="utf-8")
+            "competition_sources": [],
+            "kernel_sources": [f"{USER}/jimsai-lab-{k.lower().replace('_', '-')[:39]}" for k in kernel_src.split(",") if k]}), encoding="utf-8")
         pushed = kaggle("kernels", "push", "-p", str(d), check=False)
         print(pushed)
         if "error" in pushed.lower():
@@ -243,7 +249,7 @@ def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt
     fetch(label, timeout_h)
 
 
-def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bool = False) -> None:
+def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bool = False, kernel_src: str = "") -> None:
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]       # one kernel per experiment
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -253,7 +259,8 @@ def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bo
             "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
             **({"machine_shape": accelerator} if accelerator != "none" else {}),
             "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
-            "competition_sources": [], "kernel_sources": []}),
+            "competition_sources": [],
+            "kernel_sources": [f"{USER}/jimsai-lab-{k.lower().replace('_', '-')[:39]}" for k in kernel_src.split(",") if k]}),
             encoding="utf-8")
         pushed = kaggle("kernels", "push", "-p", str(d), check=False)
         print(pushed)
@@ -297,6 +304,7 @@ def fetch(label: str, timeout_h: float) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["setup", "code", "data", "ckpt", "extra", "run", "exec", "fetch"])
+    ap.add_argument("--kernel-src", default="", help="labels of earlier runs whose output models to mount (no download)")
     ap.add_argument("--script", default="", help="exec: the experiment command, e.g. 'written_answers.py school2 --qa'")
     ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
     ap.add_argument("--with-ckpt", action="store_true", help="run: mount the uploaded checkpoints")
@@ -320,9 +328,9 @@ def main() -> int:
     elif a.cmd == "extra":
         dataset(EXTRA_SLUG, "JimsAI lab extra (private)", stage_extra, not a.new)
     elif a.cmd == "exec":
-        exec_run(a.label, a.script, a.timeout_h, a.accelerator, a.with_ckpt)
+        exec_run(a.label, a.script, a.timeout_h, a.accelerator, a.with_ckpt, a.kernel_src)
     else:
-        run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt)
+        run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt, a.kernel_src)
     return 0
 
 

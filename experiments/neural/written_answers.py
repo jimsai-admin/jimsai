@@ -115,7 +115,8 @@ def copy_answer(model, vocab, words, ctx: str, para_tokens: list[str], n: int = 
 
 def main() -> int:
     qa_format = "--qa" in sys.argv                     # models taught with "question : ... answer :"
-    args = [a for a in sys.argv[1:] if a != "--qa"]
+    data = next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("--data=")), "squad")
+    args = [a for a in sys.argv[1:] if a != "--qa" and not a.startswith("--data=")]
     name = args[0] if args else "grow_a"
     model, vocab, _ = load_checkpoint(L.CKPT / f"{name}.pt")
     words = {i: w for w, i in vocab.items()}
@@ -127,12 +128,18 @@ def main() -> int:
         by_ctx.setdefault(r["context"], []).append(r)
     contexts = rng.sample(sorted(by_ctx), 100)
     items = [(c, rng.choice(by_ctx[c])) for c in contexts]
+    extra_chunks = []
+    if data != "squad":
+        import real_qa
+        items, extra_chunks = real_qa.load_chunked(data, 100)
     sh = PL.cll()
     idx = PL.ConceptIndex(sh)
     for c, _ in items:
         idx.add(c)
+    for c in extra_chunks:                              # the rest of each long document is stored too
+        idx.add(c)
     noise = random.Random(3)
-    res = {"checkpoint": name, "questions": len(items), "qa_format": qa_format}
+    res = {"checkpoint": name, "questions": len(items), "qa_format": qa_format, "data": data}
     for style in ("clean", "messy"):
         em = f1s = linked_ok = 0.0
         fem = ff1 = 0.0
@@ -144,7 +151,7 @@ def main() -> int:
             q = r["question"] if style == "clean" else messy(r["question"], noise)
             j = idx.link(q)
             linked_ok += j == k
-            para = items[j][0]
+            para = idx.docs[j]
             ptoks = L.tokenize(para)
             ctx = PL.fit(para, vocab, 200) + (f" question : {q} answer :" if qa_format else " " + q)
             # grounded: spans of 1-5 words from the two paragraph sentences closest to the question (by CLL)
@@ -193,7 +200,7 @@ def main() -> int:
         print(style, json.dumps({k2: v for k2, v in res[style].items() if k2 != "examples"}), flush=True)
     path = L.RESULTS / "written_answers.json"
     prev = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    prev[name + ("_qa" if qa_format else "")] = res
+    prev[name + ("_qa" if qa_format else "") + ("" if data == "squad" else "_" + data)] = res
     path.write_text(json.dumps(prev, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
 

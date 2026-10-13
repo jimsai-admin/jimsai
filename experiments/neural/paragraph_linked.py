@@ -77,8 +77,9 @@ def fit(text: str, vocab, budget: int) -> str:
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("--n=")]
+    args = [a for a in sys.argv[1:] if not a.startswith("--n=") and not a.startswith("--data=")]
     n_par = int(next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("--n=")), 60))
+    data = next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("--data=")), "squad")
     names = args or ["d6s256_p5"]
     rows = pq.read_table(SQUAD).to_pylist()
     rng = random.Random(7)
@@ -88,6 +89,10 @@ def main() -> int:
         by_ctx.setdefault(r["context"], []).append(r)
     contexts = rng.sample(sorted(by_ctx), n_par)
     items = [(c, rng.choice(by_ctx[c])) for c in contexts]
+    extra_chunks = []
+    if data != "squad":                                   # real-world queries (see real_qa.py)
+        import real_qa
+        items, extra_chunks = real_qa.load_chunked(data, n_par)
     told_answers = [r["answers"]["text"][0] for _, r in items]
     cands = []
     for i, (_, r) in enumerate(items):
@@ -99,8 +104,12 @@ def main() -> int:
     told = ConceptIndex(shadow)
     for c, _ in items:
         told.add(c)
+    for c in extra_chunks:                              # the rest of each long document is stored too
+        told.add(c)
     full = ConceptIndex(shadow)
     for c, _ in items:
+        full.add(c)
+    for c in extra_chunks:
         full.add(c)
     filler_file = L.HERE / "data" / "filler_5000.json"     # the same 5,000 unseen sentences on every machine
     if filler_file.exists():
@@ -113,7 +122,7 @@ def main() -> int:
         full.add(s)
     link_told = [told.link(r["question"]) for _, r in items]
     link_full = [full.link(r["question"]) for _, r in items]
-    res = {"paragraphs": len(items), "chance_pct": 10.0,
+    res = {"data": data, "paragraphs": len(items), "chance_pct": 10.0,
            "cll_link_correct_pct": {"among_told": round(100 * sum(int(j == i) for i, j in enumerate(link_told)) / len(items), 1),
                                     "among_told_plus_5000": round(100 * sum(int(j == i) for i, j in enumerate(link_full)) / len(items), 1)}}
     print(json.dumps(res), flush=True)
@@ -142,13 +151,13 @@ def main() -> int:
         out = {
             "question_only": accuracy([""] * len(items)),
             "true_paragraph": accuracy([c for c, _ in items]),
-            "cll_linked_among_told": accuracy([items[j][0] for j in link_told]),
+            "cll_linked_among_told": accuracy([told.docs[j] for j in link_told]),
             "cll_linked_among_told_plus_5000": accuracy([full.docs[j] for j in link_full]),
             "random_told_paragraph": accuracy([items[j][0] for j in random_par]),
         }
         res[name] = out
         print(name, json.dumps(out), flush=True)
-    (L.RESULTS / f"paragraph_linked{'' if n_par == 60 else '_n' + str(n_par)}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (L.RESULTS / f"paragraph_linked{'' if data == 'squad' else '_' + data}{'' if n_par == 60 else '_n' + str(n_par)}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 

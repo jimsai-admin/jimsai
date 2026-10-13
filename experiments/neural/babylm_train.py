@@ -51,6 +51,9 @@ PUBLISHED = {  # BabyLM 2023 strict-small baselines, BLiMP (filtered) per catego
 
 
 def lines(split: str, corpus: str = "babylm10M") -> list[str]:
+    txt = DATA / corpus / f"{split}.txt"            # plain text corpora: one sentence per line
+    if txt.exists():
+        return [t.strip() for t in txt.read_text(encoding="utf-8").splitlines() if t.strip()]
     return [t.strip() for t in pq.read_table(DATA / corpus / f"{split}.parquet").column("text").to_pylist() if t.strip()]
 
 

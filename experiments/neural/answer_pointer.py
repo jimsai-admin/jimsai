@@ -107,6 +107,7 @@ def main() -> int:
     ap.add_argument("--tune", type=int, default=0, help="also let the top N layers adapt")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0, help="training examples (0 = all)")
+    ap.add_argument("--data", default="squad", help="test set: squad | nq (real search queries) | trivia (messy web pages)")
     a = ap.parse_args()
     torch.manual_seed(0)
     model, vocab, _ = load_checkpoint(L.CKPT / f"{a.name}.pt")
@@ -163,66 +164,76 @@ def main() -> int:
                 tot = 0.0
     model.eval()
 
-    # Evaluation: the written_answers.py test set (same seed), CLL-linked paragraph.
-    val = pq.read_table(PL.SQUAD).to_pylist()
-    rng = random.Random(7)
-    answerable = [r for r in val if r["answers"]["text"]]
-    by_ctx = {}
-    for r in answerable:
-        by_ctx.setdefault(r["context"], []).append(r)
-    ctx_sorted = sorted(by_ctx)
-    contexts = rng.sample(ctx_sorted, 100)
-    items = [(c, rng.choice(by_ctx[c])) for c in contexts]
-    # threshold set: 300 other validation questions (answerable and not), never the test paragraphs
-    test_ctx = set(contexts)
-    calib = [r for r in val if r["context"] not in test_ctx]
-    random.Random(13).shuffle(calib)
-    calib = calib[:300]
-    margins = []
-    for r in calib:
-        ids, null, start, pt = encode(r["question"], r["context"], vocab)
-        best, nul, _ = predict(model, ptr, ids, null, start, pt)
-        margins.append((best - nul, bool(r["answers"]["text"])))
-    cands = sorted({m for m, _ in margins})
-    thr = max(cands, key=lambda t: sum((m > t) == has for m, has in margins)) if cands else 0.0
-    sh = PL.cll()
-    idx = PL.ConceptIndex(sh)
-    for c, _ in items:
-        idx.add(c)
-    noise = random.Random(3)
-    res = {"checkpoint": a.name, "tune_layers": a.tune, "epochs": a.epochs, "train_examples": len(examples),
-           "refusal_threshold": round(thr, 3)}
-    for style in ("clean", "messy"):
-        em = f1s = em_true = f1_true = refused = 0.0
-        ex = []
-        for k, (c, r) in enumerate(items):
-            q = r["question"] if style == "clean" else messy(r["question"], noise)
-            j = idx.link(q)
-            for para, tag in ((items[j][0], "linked"), (c, "true")):
-                ids, null, start, pt = encode(q, para, vocab)
-                best, nul, ans = predict(model, ptr, ids, null, start, pt)
-                e_, f_ = f1(ans, r["answers"]["text"])
-                if tag == "linked":
-                    if best - nul <= thr:
-                        refused += 1
+    for data_name in a.data.split(","):           # evaluate on several test sets after one training
+        # Evaluation: the written_answers.py test set (same seed), CLL-linked paragraph.
+        val = pq.read_table(PL.SQUAD).to_pylist()
+        rng = random.Random(7)
+        answerable = [r for r in val if r["answers"]["text"]]
+        by_ctx = {}
+        for r in answerable:
+            by_ctx.setdefault(r["context"], []).append(r)
+        ctx_sorted = sorted(by_ctx)
+        contexts = rng.sample(ctx_sorted, 100)
+        items = [(c, rng.choice(by_ctx[c])) for c in contexts]
+        # threshold set: 300 other validation questions (answerable and not), never the test paragraphs
+        test_ctx = set(contexts)
+        calib = [r for r in val if r["context"] not in test_ctx]
+        random.Random(13).shuffle(calib)
+        calib = calib[:300]
+        extra_chunks = []
+        if data_name != "squad":                                 # real-world test set; threshold from 300 OTHER real ones
+            import real_qa
+            items, extra_chunks = real_qa.load_chunked(data_name, 100)
+            test_ctx = {c for c, _ in items}
+            calib = [{"question": r["question"], "context": c, "answers": r["answers"]}
+                     for c, r in real_qa.load_chunked(data_name, 300, seed=13)[0] if c not in test_ctx]
+        margins = []
+        for r in calib:
+            ids, null, start, pt = encode(r["question"], r["context"], vocab)
+            best, nul, _ = predict(model, ptr, ids, null, start, pt)
+            margins.append((best - nul, bool(r["answers"]["text"])))
+        cands = sorted({m for m, _ in margins})
+        thr = max(cands, key=lambda t: sum((m > t) == has for m, has in margins)) if cands else 0.0
+        sh = PL.cll()
+        idx = PL.ConceptIndex(sh)
+        for c, _ in items:
+            idx.add(c)
+        for c in (extra_chunks if data_name != "squad" else []):        # the rest of each long document is stored too
+            idx.add(c)
+        noise = random.Random(3)
+        res = {"checkpoint": a.name, "data": data_name, "tune_layers": a.tune, "epochs": a.epochs, "train_examples": len(examples),
+               "refusal_threshold": round(thr, 3)}
+        for style in ("clean", "messy"):
+            em = f1s = em_true = f1_true = refused = 0.0
+            ex = []
+            for k, (c, r) in enumerate(items):
+                q = r["question"] if style == "clean" else messy(r["question"], noise)
+                j = idx.link(q)
+                for para, tag in ((idx.docs[j], "linked"), (c, "true")):
+                    ids, null, start, pt = encode(q, para, vocab)
+                    best, nul, ans = predict(model, ptr, ids, null, start, pt)
+                    e_, f_ = f1(ans, r["answers"]["text"])
+                    if tag == "linked":
+                        if best - nul <= thr:
+                            refused += 1
+                        else:
+                            em += e_
+                            f1s += f_
+                        if len(ex) < 6:
+                            ex.append({"question": q, "true": r["answers"]["text"][0], "written": ans, "refused": best - nul <= thr})
                     else:
-                        em += e_
-                        f1s += f_
-                    if len(ex) < 6:
-                        ex.append({"question": q, "true": r["answers"]["text"][0], "written": ans, "refused": best - nul <= thr})
-                else:
-                    em_true += e_
-                    f1_true += f_
-        n = len(items)
-        res[style] = {"linked_memory": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
-                                        "refused_pct": round(100 * refused / n, 1)},
-                      "true_paragraph_no_refusal": {"exact_match_pct": round(100 * em_true / n, 1), "f1_pct": round(100 * f1_true / n, 1)},
-                      "made_up_words_pct": 0.0, "examples": ex}
-        print(style, json.dumps({k2: v for k2, v in res[style].items() if k2 != "examples"}), flush=True)
-    out = L.RESULTS / "answer_pointer.json"
-    prev = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
-    prev[f"{a.name}_tune{a.tune}_ep{a.epochs}"] = res
-    out.write_text(json.dumps(prev, indent=2, ensure_ascii=False), encoding="utf-8")
+                        em_true += e_
+                        f1_true += f_
+            n = len(items)
+            res[style] = {"linked_memory": {"exact_match_pct": round(100 * em / n, 1), "f1_pct": round(100 * f1s / n, 1),
+                                            "refused_pct": round(100 * refused / n, 1)},
+                          "true_paragraph_no_refusal": {"exact_match_pct": round(100 * em_true / n, 1), "f1_pct": round(100 * f1_true / n, 1)},
+                          "made_up_words_pct": 0.0, "examples": ex}
+            print(style, json.dumps({k2: v for k2, v in res[style].items() if k2 != "examples"}), flush=True)
+        out = L.RESULTS / "answer_pointer.json"
+        prev = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+        prev[f"{a.name}_tune{a.tune}_ep{a.epochs}_{data_name}"] = res
+        out.write_text(json.dumps(prev, indent=2, ensure_ascii=False), encoding="utf-8")
     torch.save({"pointer": ptr.state_dict(), "base": a.name, "tune": a.tune,
                 "tuned_brain": {k: v.cpu() for k, v in model.state_dict().items()} if a.tune else None},
                L.CKPT / f"pointer_{a.name}_tune{a.tune}.pt")
