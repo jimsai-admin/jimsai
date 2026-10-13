@@ -1,0 +1,1 @@
+{"label": "judge_school2", "cmd": "relevance_judge.py school2 --tune 2 --data nq,trivia,squad", "rc": 0, "seconds": 1614}

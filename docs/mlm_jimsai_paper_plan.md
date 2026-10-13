@@ -307,7 +307,18 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
         - Answer F1 drops (NQ 19.8 → 11.2).
         - Pointer confidence is not comparable across chunks: some answer-like span scores high in almost any chunk.
       - **Verdict:** brain re-ranking failed twice (query likelihood, answer confidence), so CLL top-1 stays the memory finder.
-      - **Next:** a learned relevance judge ("does this memory answer this question?") trained on SQuAD-train positives and CLL hard negatives, used to choose among CLL's top 5 (right memory present 71%).
+      - **Learned relevance judge** (`relevance_judge.py`, `school2`, top 2 layers, listwise over the true paragraph + 2 same-article look-alikes + 1 random; 40k SQuAD-train questions, 1 pass; T4 27 min).
+        - Loss 1.37 → 0.89 (chance 1.39), still falling.
+        - Picked right, against CLL top-1 and the CLL top-5 ceiling:
+
+          | Set | Judge | CLL top-1 | Top-5 ceiling |
+          |---|---|---|---|
+          | NQ | 38% | **66%** | 81% |
+          | TriviaQA-web | 33% | **59%** | 87% |
+          | SQuAD | 62% | **83%** | 90% |
+
+        - **CLL's concept matching remains the stronger finder.**
+        - **Next:** fuse the CLL score with the judge (weight calibrated on separate questions per set), and train the judge on all 86k questions for 2 passes.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

@@ -1,0 +1,25 @@
+{
+  "school2_tune2": {
+    "checkpoint": "school2",
+    "tune_layers": 2,
+    "train_questions": 40000,
+    "nq": {
+      "cll_top1_right_pct": 66.0,
+      "judge_picks_right_pct": 38.0,
+      "right_in_cll_top5_pct": 81.0,
+      "stored_chunks": 119
+    },
+    "trivia": {
+      "cll_top1_right_pct": 59.0,
+      "judge_picks_right_pct": 33.0,
+      "right_in_cll_top5_pct": 87.0,
+      "stored_chunks": 397
+    },
+    "squad": {
+      "cll_top1_right_pct": 83.0,
+      "judge_picks_right_pct": 62.0,
+      "right_in_cll_top5_pct": 90.0,
+      "stored_chunks": 100
+    }
+  }
+}
