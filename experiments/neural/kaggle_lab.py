@@ -147,15 +147,20 @@ def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bo
             "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
             "competition_sources": [], "kernel_sources": []}),
             encoding="utf-8")
-        print(kaggle("kernels", "push", "-p", str(d)))
+        pushed = kaggle("kernels", "push", "-p", str(d), check=False)
+        print(pushed)
+        if "error" in pushed.lower():
+            raise SystemExit(f"Kaggle refused the job: {pushed[-300:]}")
     t0 = time.time()
     status = ""
     while time.time() - t0 < timeout_h * 3600:
         time.sleep(60)
         status = kaggle("kernels", "status", f"{USER}/{kernel}", check=False)
         print(time.strftime("%H:%M"), status.splitlines()[-1] if status else "", flush=True)
-        if any(s in status.lower() for s in ('"complete"', "complete", "error", "cancel")) and "running" not in status.lower() and "queued" not in status.lower():
+        if "push error" in pushed.lower():
             break
+        if any(f"kernelworkerstatus.{s}" in status.lower() for s in ("complete", "error", "cancel")):
+            break                                     # only the kernel's own final states end the wait
     out = HERE / "results" / f"kaggle_{label}"
     out.mkdir(parents=True, exist_ok=True)
     print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), check=False)[-800:])
