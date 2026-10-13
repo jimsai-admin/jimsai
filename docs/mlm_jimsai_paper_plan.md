@@ -320,6 +320,13 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - At 20 passes: supplement **57.9** (beats every published baseline; OPT 54.7); LAMBADA with fast memory 10.95% (14.0% at 5 passes); EWoK 49.9%.
   - The ceiling is the data, as arm A also showed. A child does not reread one corpus 20 times.
   - **Fixes added** (general, no rules): keep the best held-out checkpoint (`--keep-best`, default on); residual dropout (`--dropout`); weight decay (`--wd`); and new experience from the BabyLM 100M track.
+- **Real-world test: messy questions, WRITTEN answers** (`written_answers.py`, 100 SQuAD questions, `new_grow` brain).
+  - **Linking:** CLL links correctly 83% (clean) and 71% (messy: lowercase, a typo, a filler opener).
+  - **Grounded answer** (best 1–5-word paragraph span by PMI): EM 0% / F1 11.0% clean; EM 1% / F1 11.3% messy; **0% made-up words**.
+  - **Free generation:** F1 0.1% clean (it mostly writes nothing); F1 3.2% messy with **32.6% made-up words**.
+  - **Negative.** The model recognizes answers (35–39% picking from 10) but cannot produce them: it has never been taught the question → answer pattern (BabyLM is stories, dialogue and encyclopedia text).
+  - Grounding removes fabrication completely, while ungrounded writing fabricates about a third of its words on messy input. Typos cost the concept layer 12 points of linking.
+  - **Next:** a "school" stage (continue the brain's life on SQuAD *train* question-answer examples, different paragraphs from the test), then rerun this test; and typo-tolerant concept lookup.
 - **Row utilization, closed:** normalized queries alone at 1M give perplexity 330.8 against 321.5, BLiMP 53.7, and rows ever used 18.1%. There is no gain.
 - **Reading so far:** immediate use and forgetting behave as the kid analogy predicts. Understanding and world knowledge do not emerge at 16M words of Wikipedia-style text with this 2-layer, 64-token model. Candidate reasons, each to be tested and none assumed:
   - depth (2 layers);
