@@ -28,6 +28,9 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 USER = "jimsai"
 DATA_SLUG, CODE_SLUG, KERNEL_SLUG, CKPT_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run", "jimsai-lab-ckpt"
+EXTRA_SLUG = "jimsai-lab-extra"     # concept-layer (CLL) lexicon cache, SQuAD validation, fixed filler sentences
+CLL_FILES = ["concept-model__lexicon.jsonl", "concept-model__common_words.jsonl", "concept-model__learned_common.jsonl",
+             "concept-model__grammar.jsonl", "concept-model__senses.jsonl", "concept-model__answer_types.json"]
 USAGE = HERE / "results" / "kaggle_usage.json"
 KAGGLE = str(Path(sys.executable).parent / ("kaggle.exe" if os.name == "nt" else "kaggle"))
 
@@ -70,10 +73,24 @@ def stage_data(dst: Path) -> None:
 def stage_code(dst: Path) -> None:
     (dst / "neural").mkdir(parents=True)
     (dst / "dbmodel").mkdir()
+    shutil.copytree(ROOT / "prototype" / "jimsai", dst / "prototype" / "jimsai",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))     # the concept layer (CLL) and friends
+    (dst / "prototype" / "__init__.py").write_text("", encoding="utf-8")
     for f in HERE.glob("*.py"):
         shutil.copy(f, dst / "neural" / f.name)
     for f in ("run_mdb.py", "realize.py", "store.py"):
         shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
+
+
+def stage_extra(dst: Path) -> None:
+    cache = Path(os.getenv("JIMS_ARTIFACT_CACHE") or Path(tempfile.gettempdir()) / "jims-artifacts")
+    (dst / "jims-artifacts").mkdir()
+    for f in CLL_FILES:
+        link_or_copy(cache / f, dst / "jims-artifacts" / f)
+        if (cache / (f + ".etag")).exists():
+            link_or_copy(cache / (f + ".etag"), dst / "jims-artifacts" / (f + ".etag"))
+    link_or_copy(ROOT / "benchmarks" / "data" / "squad_v2_validation.parquet", dst / "squad_v2_validation.parquet")
+    link_or_copy(HERE / "data" / "filler_5000.json", dst / "filler_5000.json")
 
 
 def stage_ckpts(names):
@@ -152,6 +169,75 @@ shutil.rmtree("/kaggle/working/jims", ignore_errors=True); shutil.rmtree("/kaggl
 '''
 
 
+EXEC_KERNEL = r'''
+import glob, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+LABEL, CMD = __LABEL__, __CMD__
+IN = Path("/kaggle/input")
+def find(name):
+    hits = glob.glob(str(IN / "**" / name), recursive=True)
+    return Path(hits[0]) if hits else None
+root = Path("/kaggle/working/jims")
+shutil.copytree(find("babylm_train.py").parent, root / "experiments" / "neural")
+shutil.copytree(find("store.py").parent, root / "experiments" / "dbmodel")
+shutil.copytree(find("cll_shadow.py").parent, root / "prototype" / "jimsai")
+(root / "prototype" / "__init__.py").write_text("")
+neural = root / "experiments" / "neural"
+data = neural / "data"; data.mkdir()
+for d in ("babylm10M", "babylm100M", "filter-data", "lambada", "ewok"):
+    marker = {"babylm10M": "train.parquet", "babylm100M": "train.parquet", "filter-data": "blimp_filtered", "lambada": "validation.parquet", "ewok": "test.parquet"}[d]
+    hit = [p for p in glob.glob(str(IN / "**" / marker), recursive=True) if ("/" + d + "/") in p]
+    if hit:
+        os.symlink(Path(hit[0]).parent, data / d)
+if find("filler_5000.json"):
+    shutil.copy(find("filler_5000.json"), data / "filler_5000.json")
+(root / "benchmarks" / "data").mkdir(parents=True)
+if find("squad_v2_validation.parquet"):
+    shutil.copy(find("squad_v2_validation.parquet"), root / "benchmarks" / "data" / "squad_v2_validation.parquet")
+(neural / "checkpoints").mkdir(); (neural / "results").mkdir()
+shutil.copy(find("vocab.json"), neural / "checkpoints" / "vocab.json")
+for pt in glob.glob(str(IN / "**" / "*.pt"), recursive=True):
+    shutil.copy(pt, neural / "checkpoints" / Path(pt).name)
+cache = Path("/kaggle/working/jims-artifacts")
+src = find("concept-model__lexicon.jsonl")
+if src:
+    shutil.copytree(src.parent, cache)
+    os.environ["JIMS_ARTIFACT_CACHE"] = str(cache)
+os.chdir(neural)
+import torch; print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", flush=True)
+t0 = time.time()
+r = subprocess.run([sys.executable] + CMD.split(), capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+Path(f"/kaggle/working/{LABEL}.log").write_text(r.stdout + r.stderr)
+print("rc", r.returncode, (r.stdout + r.stderr)[-3000:], flush=True)
+for f in glob.glob(str(neural / "results" / "*.json")):
+    shutil.copy(f, "/kaggle/working/")
+for f in glob.glob(str(neural / "checkpoints" / "*.pt")):
+    if not glob.glob(str(IN / "**" / Path(f).name), recursive=True):
+        shutil.copy(f, "/kaggle/working/")
+Path("/kaggle/working/run_info.json").write_text(json.dumps({"label": LABEL, "cmd": CMD, "rc": r.returncode, "seconds": round(time.time() - t0)}))
+shutil.rmtree(root, ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
+'''
+
+
+def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt: bool) -> None:
+    """Run any experiment script on Kaggle (CPU when accelerator == "none"), then download its results."""
+    kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "run.py").write_text(EXEC_KERNEL.replace("__LABEL__", repr(label)).replace("__CMD__", repr(cmd)), encoding="utf-8")
+        (d / "kernel-metadata.json").write_text(json.dumps({
+            "id": f"{USER}/{kernel}", "title": kernel, "code_file": "run.py", "language": "python",
+            "kernel_type": "script", "is_private": True, "enable_gpu": accelerator != "none", "enable_internet": False,
+            **({"machine_shape": accelerator} if accelerator != "none" else {}),
+            "dataset_sources": [f"{USER}/{DATA_SLUG}", f"{USER}/{CODE_SLUG}", f"{USER}/{EXTRA_SLUG}"] + ([f"{USER}/{CKPT_SLUG}"] if with_ckpt else []),
+            "competition_sources": [], "kernel_sources": []}), encoding="utf-8")
+        pushed = kaggle("kernels", "push", "-p", str(d), check=False)
+        print(pushed)
+        if "error" in pushed.lower():
+            raise SystemExit(f"Kaggle refused the job: {pushed[-300:]}")
+    fetch(label, timeout_h)
+
+
 def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bool = False) -> None:
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]       # one kernel per experiment
     with tempfile.TemporaryDirectory() as tmp:
@@ -205,7 +291,8 @@ def fetch(label: str, timeout_h: float) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "code", "data", "ckpt", "run", "fetch"])
+    ap.add_argument("cmd", choices=["setup", "code", "data", "ckpt", "extra", "run", "exec", "fetch"])
+    ap.add_argument("--script", default="", help="exec: the experiment command, e.g. 'written_answers.py school2 --qa'")
     ap.add_argument("--names", default="", help="ckpt: comma-separated checkpoint names to upload")
     ap.add_argument("--with-ckpt", action="store_true", help="run: mount the uploaded checkpoints")
     ap.add_argument("--new", action="store_true", help="ckpt: create the dataset instead of a new version")
@@ -225,6 +312,10 @@ def main() -> int:
         dataset(CKPT_SLUG, "JimsAI lab checkpoints (private)", stage_ckpts(a.names.split(",")), not a.new)
     elif a.cmd == "fetch":
         fetch(a.label, a.timeout_h)
+    elif a.cmd == "extra":
+        dataset(EXTRA_SLUG, "JimsAI lab extra (private)", stage_extra, not a.new)
+    elif a.cmd == "exec":
+        exec_run(a.label, a.script, a.timeout_h, a.accelerator, a.with_ckpt)
     else:
         run(a.label, a.args, a.timeout_h, a.accelerator, a.with_ckpt)
     return 0

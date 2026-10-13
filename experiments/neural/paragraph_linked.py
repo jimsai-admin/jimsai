@@ -102,8 +102,14 @@ def main() -> int:
     full = ConceptIndex(shadow)
     for c, _ in items:
         full.add(c)
-    train, _ = L.run_mdb.load("en")
-    for s in train[-5000:]:
+    filler_file = L.HERE / "data" / "filler_5000.json"     # the same 5,000 unseen sentences on every machine
+    if filler_file.exists():
+        filler = json.loads(filler_file.read_text(encoding="utf-8"))
+    else:
+        filler = L.run_mdb.load("en")[0][-5000:]
+        filler_file.parent.mkdir(exist_ok=True)
+        filler_file.write_text(json.dumps(filler), encoding="utf-8")
+    for s in filler:
         full.add(s)
     link_told = [told.link(r["question"]) for _, r in items]
     link_full = [full.link(r["question"]) for _, r in items]
