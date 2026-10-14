@@ -1,0 +1,1 @@
+{"label": "wide_wikimix", "args": "--corpus wiki80M --mix babylm100M:0.5 --init-from wide_school --grow 4 --dropout 0.1 --keep-best 0 --seq 256 --batch 64 --passes 1 --checkpoints 40000000,80000000,120000000", "train_rc": 0, "seconds": 18080}
