@@ -131,6 +131,8 @@ def visible(meta: dict, user: dict) -> dict:
     elif "trace.full" not in user["permissions"]:
         meta["trace"] = [{k: v for k, v in step.items() if k not in RAW_KEYS} for step in meta.get("trace", [])]
         meta["why"] = {k: v for k, v in meta.get("why", {}).items() if k in ("coverage", "ms_total")}
+    if meta.get("parts"):
+        meta["parts"] = [visible(x, user) for x in meta["parts"]]
     return meta
 
 

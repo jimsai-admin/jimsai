@@ -42,11 +42,18 @@ import real_qa  # noqa: E402
 from answer_pointer import Pointer, encode, predict  # noqa: E402
 from intent_head import features  # noqa: E402
 from memlm import load_checkpoint  # noqa: E402
-from memory_index import MemoryIndex, background_df  # noqa: E402
+from memory_index import FusedIndex, MemoryIndex, background_df  # noqa: E402
 
 CKPT = Path(os.environ.get("JIMS_MLM_CKPT", L.CKPT))
 DATA = Path(os.environ.get("JIMS_MLM_DATA", ROOT / "data" / "mlm_users"))
-POINTER = os.environ.get("JIMS_MLM_POINTER", "pointer_school2_tune2")
+# What runs is chosen by measurement (mlm/pick.py -> mlm/picks.json), never by date.
+_PICKS_FILE = Path(__file__).with_name("picks.json")
+PICKS = json.loads(_PICKS_FILE.read_text(encoding="utf-8")) if _PICKS_FILE.exists() else {}
+POINTER = os.environ.get("JIMS_MLM_POINTER", PICKS.get("pointer", "pointer_school2_tune2"))
+SPLITTER = PICKS.get("splitter")
+FINDER = PICKS.get("finder", {"kind": "word_vote"})          # word_vote | fused (rule + learned finder)
+_FUSED = FINDER.get("kind") in ("fused", "learned")
+WRITER = PICKS.get("writer")
 # Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
 # nats/word gained:      told    same person's other turns   general text
 #   lr 0.3, 3 steps     +0.001   +0.001                      0.000   (the 2-layer brain's setting: does nothing here)
@@ -57,7 +64,7 @@ LEARN_LR, LEARN_STEPS, LEARN_TOKENS = 100.0, 3, 128
 
 @dataclass
 class Reply:
-    kind: str                       # "tell" | "ask" | "do"
+    kind: str                       # "tell" | "ask" | "do" | "multi"
     text: str                       # what JimsAI says ("" when it refuses)
     known: bool = True              # False = "I don't know"
     memory_ids: list[int] = field(default_factory=list)   # memories used or created
@@ -65,6 +72,7 @@ class Reply:
     why: dict = field(default_factory=dict)               # coverage, lead, confidence, ms
     confidence: float = 0.0         # 0-1: for an answer, how sure it is that it knows; else how sure it heard you
     trace: list = field(default_factory=list)             # every step it took: [{stage, detail..., ms}]
+    parts: list = field(default_factory=list)             # kind "multi": one reply per request in the message
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -106,8 +114,31 @@ class Shared:
         self.intent_mean, self.intent_sd = intent["mean"], intent["sd"]
         self.intent_head = torch.nn.Linear(intent["mean"].shape[0], len(self.intent_classes))
         self.intent_head.load_state_dict(intent["head"])
-        ref = json.loads((CKPT / f"{POINTER}.word_vote.refusal.json").read_text(encoding="utf-8"))
+        ref = json.loads((CKPT / f"{POINTER}.{'fused' if _FUSED else 'word_vote'}.refusal.json").read_text(encoding="utf-8"))
+        self.finder = None
+        if _FUSED:
+            from dense_finder import load_finder
+            self.finder = load_finder(FINDER["checkpoint"])
+            self.finder_weight = float(FINDER.get("fusion_weight", 0.5))
+            self.vec_cache: dict = {}
         self.refusal = ref["model"]
+        self.writer = None
+        if WRITER and (CKPT / f"{WRITER}.pt").exists():
+            wk = torch.load(CKPT / f"{WRITER}.pt", map_location="cpu")
+            wm, _, _ = load_checkpoint(CKPT / f"{wk['base']}.pt")
+            wm.load_state_dict(wk["tuned_brain"])
+            wm.cpu().eval()
+            for p in wm.parameters():
+                p.requires_grad_(False)
+            inv = {i: w for w, i in self.vocab.items()}
+            common = {i for w, i in self.vocab.items() if i < wk["common"] + 3 and w != L.UNK}
+            self.writer = (wm, inv, common)
+        self.splitter = None
+        if SPLITTER and (CKPT / f"{SPLITTER}.pt").exists():
+            sp = torch.load(CKPT / f"{SPLITTER}.pt", map_location="cpu")
+            head = torch.nn.Linear(sp["mean"].shape[0], 1)
+            head.load_state_dict(sp["head"])
+            self.splitter = (head, sp["mean"], sp["sd"])
         self.lock = threading.Lock()            # the brains are shared: one forward pass at a time
 
     def hear(self, text: str) -> tuple[str, dict[str, float]]:
@@ -117,6 +148,47 @@ class Shared:
             p = torch.softmax(self.intent_head(x)[0], 0)
         probs = {c: round(float(v), 3) for c, v in zip(self.intent_classes, p)}
         return max(probs, key=probs.get), probs
+
+    def write(self, question: str, answer: str, memory: str) -> tuple[str, bool]:
+        """(sentence, fell_back): the answer said in a sentence, words only from the question, the
+        memory, the answer and grammar words (reply_writer.py)."""
+        if not self.writer:
+            return answer, True
+        from reply_writer import write
+        wm, inv, common = self.writer
+        with self.lock:
+            sent, fell = write(wm, self.vocab, inv, question, answer, memory, common)
+        if fell:
+            return answer, True
+        sent = sent.strip()
+        return (sent[:1].upper() + sent[1:]).replace(" .", ".").replace(" ,", ",").replace(" ?", "?"), False
+
+    def split(self, text: str) -> list[str]:
+        """A message cut into the separate requests in it (multi_intent.py); one part if no splitter."""
+        if not self.splitter:
+            return [text]
+        head, mu, sd = self.splitter
+        words = L.tokenize(text)
+        if len(words) < 4:
+            return [text]
+        with self.lock, torch.no_grad():
+            ids = torch.tensor([[self.vocab[L.BOS]] + [self.vocab.get(w, self.vocab[L.UNK]) for w in words]])
+            p = torch.sigmoid(head((self.base.hidden(ids)[0, 1:].float() - mu) / sd)[:, 0]).tolist()
+        cuts = [i for i in range(1, len(words)) if p[i] > 0.5]
+        if not cuts:
+            return [text]
+        # cut the ORIGINAL text at the matching word positions, keeping its case and punctuation
+        spans = [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+        tok_at, k = [], 0
+        for a, b in spans:
+            for _ in L.tokenize(text[a:b]):
+                tok_at.append(a)
+                k += 1
+        if len(tok_at) != len(words):
+            return [text]
+        bounds = [0] + [tok_at[c] for c in cuts] + [len(text)]
+        parts = [text[bounds[i]:bounds[i + 1]].strip(" ,;") for i in range(len(bounds) - 1)]
+        return [x for x in parts if x] or [text]
 
     def p_know(self, coverage: float, lead: float, margin: float) -> float:
         """Probability that the found memory really answers the question (learned refusal)."""
@@ -173,7 +245,11 @@ class Brain:
     # ── memories ────────────────────────────────────────────────────────────────────────────
     def _reindex(self) -> None:
         self.rows = self.db.execute("SELECT id, text, source, device, created FROM memories ORDER BY id").fetchall()
-        self.index = MemoryIndex(self.s.shadow, self.s.bg)
+        if self.s.finder is not None:
+            self.index = FusedIndex(self.s.shadow, self.s.finder, self.s.vocab, self.s.finder_weight,
+                                    self.s.bg, self.s.vec_cache)
+        else:
+            self.index = MemoryIndex(self.s.shadow, self.s.bg)
         for r in self.rows:
             self.index.add(r[1])
 
@@ -206,11 +282,16 @@ class Brain:
             W = m.personal.weight
             ids = torch.tensor(L.encode(text, self.s.vocab)[:LEARN_TOKENS])[None]
             try:
+                # Only the memory rows learn and the memory block is the last block, so everything
+                # before its rows is the same on every step: compute it once (memlm.before_memory),
+                # then each step runs only rows -> norm -> output. Same deltas, much less work.
+                resid, mm = self.s.base.before_memory(ids)
                 with torch.no_grad():
-                    self.s.base.hidden(ids)
+                    m(mm)
                 rows = m.last_rows.reshape(-1).unique()
+                resid, mm, targets = resid[:, :-1], mm[:, :-1], ids[:, 1:]
                 for _ in range(LEARN_STEPS):
-                    loss = self.s.base.loss(ids)
+                    loss = self.s.base.loss_after_memory(resid, mm, targets)
                     loss.backward()
                     g = W.grad.coalesce()
                     with torch.no_grad():
@@ -266,6 +347,12 @@ class Brain:
         return plain - mine
 
     # ── asking ──────────────────────────────────────────────────────────────────────────────
+    def _share(self, score: float, k: int) -> float:
+        """Share of the question's meaning found in memory k (the rule's vote; for the fused finder
+        the ranking score is a z-score, so the share is read from the rule's part)."""
+        wv = getattr(self.index, "_wv", None)
+        return float(wv[k]) / self.index.total if wv is not None else score / self.index.total
+
     def ask(self, question: str, trace: list | None = None) -> Reply:
         trace = trace if trace is not None else []
         t0 = time.time()
@@ -276,7 +363,7 @@ class Brain:
         j, coverage, lead = self.index.best(question)
         trace.append({"stage": "find", "ms": round(1000 * (time.time() - t0)),
                       "candidates": [{"memory": self.rows[k][0], "text": self.rows[k][1][:120],
-                                      "matched": round(sc / self.index.total, 3)} for sc, k in ranked[:3]],
+                                      "matched": round(self._share(sc, k), 3)} for sc, k in ranked[:3]],
                       "coverage": round(coverage, 3), "lead": round(lead, 3)})
         mem_id, text = self.rows[j][0], self.rows[j][1]
         t1 = time.time()
@@ -292,11 +379,32 @@ class Brain:
                       "rule": "answer when the learned probability of knowing is above 0.5"})
         why = {"coverage": round(coverage, 3), "lead": round(lead, 3), "confidence": round(margin, 2),
                "closest_memory": mem_id, "ms": round(1000 * (time.time() - t0))}
-        reply = Reply("ask", original_span(ans, text) if known else "", known=known, memory_ids=[mem_id],
+        said = original_span(ans, text) if known else ""
+        if known and self.s.writer:
+            t2 = time.time()
+            sent, fell = self.s.write(question, said, text)
+            trace.append({"stage": "write", "ms": round(1000 * (time.time() - t2)),
+                          "detail": "kept the plain answer" if fell else "said it in a sentence of its own"})
+            said = sent
+        reply = Reply("ask", said, known=known, memory_ids=[mem_id],
                       evidence=text, why=why, confidence=round(p, 3), trace=trace)
         return reply
 
     def handle(self, message: str, device: str = "") -> Reply:
+        """Split the message into its requests (if it holds several), then hear and do each one."""
+        t0 = time.time()
+        parts = self.s.split(message)
+        if len(parts) == 1:
+            return self.handle_one(message, device)
+        replies = [self.handle_one(x, device) for x in parts]
+        return Reply("multi", "", known=all(r.known for r in replies),
+                     memory_ids=[m for r in replies for m in r.memory_ids],
+                     confidence=min(r.confidence for r in replies),
+                     trace=[{"stage": "split", "ms": round(1000 * (time.time() - t0)), "parts": parts}],
+                     why={"ms_total": round(1000 * (time.time() - t0))},
+                     parts=[{"said": x, **r.to_dict()} for x, r in zip(parts, replies)])
+
+    def handle_one(self, message: str, device: str = "") -> Reply:
         """Hear what the person means and do it; every step goes into the reply's trace."""
         t0 = time.time()
         kind, probs = self.s.hear(message)

@@ -157,6 +157,32 @@ def score_tests(model, vocab, suite, per_test: int = 0) -> dict:
     return res
 
 
+def prepared_batches(train: list[str], vocab):
+    """The same packed stream as live_train.stream_batches, but the corpus is turned into token
+    ids ONCE (not again on every pass): one array of ids and the running count of words."""
+    import numpy as np
+    ids, words, seen = [], [], 0
+    for s in train:
+        e = L.encode(s, vocab)
+        seen += len(e) - 2
+        ids.extend(e)
+        words.extend([seen] * len(e))
+    ids_t = torch.from_numpy(np.asarray(ids, dtype=np.int64))
+    words_a = np.asarray(words, dtype=np.int64)
+
+    def gen(_train, _vocab, seq: int, batch: int, budget: int):
+        n = batch * (seq + 1)
+        k = int(np.searchsorted(words_a, budget))            # the sentence that reaches the budget
+        crossing = int(words_a[k]) if k < len(words_a) else int(words_a[-1])
+        for start in range(0, len(ids_t) - n + 1, n):
+            # words seen = sentences fully added when this batch completes (as stream_batches counts)
+            seen_here = int(words_a[start + n - 1])
+            if seen_here > crossing:                         # stream_batches stops after that sentence
+                return
+            yield ids_t[start:start + n].view(batch, seq + 1), seen_here
+    return gen
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoints", default="1000000,2500000,5000000,10000000")
@@ -178,8 +204,13 @@ def main() -> int:
     ap.add_argument("--corpus", default="babylm10M", help="babylm10M (strict-small) or babylm100M (strict); same validation/test")
     ap.add_argument("--keep-best", type=int, default=1, help="1 = the delivered model is the checkpoint with the best held-out perplexity")
     ap.add_argument("--pos", choices=["learned", "alibi"], default="learned", help="position scheme (alibi reads past its window)")
+    ap.add_argument("--fast", type=int, default=1, help="1 (default) = faster reading on GPU, same batches: text prepared once, "
+                                                        "fp16 mixed precision with loss scaling, fused optimizer, "
+                                                        "fast attention kernels")
+    ap.add_argument("--slow-attention", action="store_true", help="the original attention path (for speed comparisons)")
+    ap.add_argument("--seed", type=int, default=0, help="random seed (a second seed measures run-to-run noise)")
     args = ap.parse_args()
-    torch.manual_seed(0)
+    torch.manual_seed(args.seed)
     train, valid = lines("train", args.corpus), lines("validation", args.corpus)
     if args.mix:                                      # interleave a second corpus so it makes up `share` of the words
         other_name, share = args.mix.split(":")
@@ -232,8 +263,12 @@ def main() -> int:
         print(f"continuing the life of {args.init_from}: {lifetime_start:,} words already studied; now {args.layers} layers", flush=True)
     if torch.cuda.is_available():
         model = model.cuda()
-    opt_d = (torch.optim.AdamW(model.dense_parameters(), lr=args.lr, weight_decay=args.wd) if args.wd
-             else torch.optim.Adam(model.dense_parameters(), lr=args.lr))
+    from memlm import Block
+    Block.fast_attention = not args.slow_attention
+    fused = bool(args.fast) and torch.cuda.is_available()
+    opt_d = (torch.optim.AdamW(model.dense_parameters(), lr=args.lr, weight_decay=args.wd, **({"fused": True} if fused else {})) if args.wd
+             else torch.optim.Adam(model.dense_parameters(), lr=args.lr, **({"fused": True} if fused else {})))
+    scaler = torch.amp.GradScaler("cuda", enabled=fused)
     opt_r = torch.optim.SparseAdam(list(model.memory.values.parameters()), lr=args.lr)
     total = sum(len(tokenize(s)) for s in train)
     if args.budget:
@@ -264,11 +299,22 @@ def main() -> int:
     seen = 0
     if base_ck:
         evaluate(0, full=False)                       # the starting point: what it already knew
+    batches = L.stream_batches
+    if fused:                                         # text prepared once: the SAME batches, in the same order
+        batches = prepared_batches(train, vocab)
     for p in range(args.passes):
-        for chunk, seen_p in L.stream_batches(train, vocab, args.seq, args.batch, total):
+        for chunk, seen_p in batches(train, vocab, args.seq, args.batch, total):
             ts = time.perf_counter()
-            loss = model.loss(chunk)
-            opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
+            if fused:
+                chunk = chunk.pin_memory().cuda(non_blocking=True)
+                with torch.autocast("cuda", dtype=torch.float16):
+                    loss = model.loss(chunk)
+                opt_d.zero_grad(); opt_r.zero_grad()
+                scaler.scale(loss).backward()
+                scaler.step(opt_d); scaler.step(opt_r); scaler.update()
+            else:
+                loss = model.loss(chunk)
+                opt_d.zero_grad(); opt_r.zero_grad(); loss.backward(); opt_d.step(); opt_r.step()
             learn += time.perf_counter() - ts
             seen = offset + seen_p
             if next_cp < len(cps) and seen >= cps[next_cp]:

@@ -3,13 +3,15 @@ export const API = process.env.NEXT_PUBLIC_JIMS_API ?? "http://localhost:8000";
 export type Thread = { id: number; title: string; created: number; updated: number };
 
 export type TraceStep = {
-  stage: "hear" | "find" | "read" | "decide" | "remember" | "do";
+  stage: "hear" | "find" | "read" | "decide" | "remember" | "do" | "split" | "write";
   ms: number;
   [key: string]: unknown;
 };
 
 export type ReplyMeta = {
-  kind: "tell" | "ask" | "do";
+  kind: "tell" | "ask" | "do" | "multi";
+  said?: string;
+  parts?: ReplyMeta[];
   text: string;
   known: boolean;
   memory_ids: number[];

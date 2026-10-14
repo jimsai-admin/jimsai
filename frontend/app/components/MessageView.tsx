@@ -113,10 +113,6 @@ function Evidence({ m }: { m: Message }) {
 type Props = { m: Message; question?: string; onUndo: (ids: number[]) => Promise<void>; onRetry: (q: string) => void };
 
 export default function MessageView({ m, question, onUndo, onRetry }: Props) {
-  const [copied, setCopied] = useState(false);
-  const [undone, setUndone] = useState(false);
-  const [showTrace, setShowTrace] = useState(false);
-
   if (m.role === "user") {
     return (
       <div className="msg user">
@@ -137,12 +133,41 @@ export default function MessageView({ m, question, onUndo, onRetry }: Props) {
     );
   }
 
+  if (m.meta?.kind === "multi" && m.meta.parts?.length) {
+    return (
+      <div className="msg assistant">
+        {m.meta.parts.map((part, i) => (
+          <div className="part" key={i}>
+            <p className="said">{part.said}</p>
+            <ReplyBody
+              m={{ id: m.id * 100 + i, role: "assistant", text: part.text, meta: part }}
+              question={part.kind === "ask" ? part.said : undefined}
+              onUndo={onUndo}
+              onRetry={onRetry}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="msg assistant">
+      <ReplyBody m={m} question={question} onUndo={onUndo} onRetry={onRetry} />
+    </div>
+  );
+}
+
+function ReplyBody({ m, question, onUndo, onRetry }: Props) {
+  const [copied, setCopied] = useState(false);
+  const [undone, setUndone] = useState(false);
+  const [showTrace, setShowTrace] = useState(false);
   const text = replyText(m);
   const meta = m.meta;
   const refused = meta && meta.kind === "ask" && !meta.known;
 
   return (
-    <div className="msg assistant">
+    <>
       <div className={`answer ${refused ? "refused" : ""}`}>{text}</div>
       {meta?.kind === "ask" && <Evidence m={m} />}
       <div className="actions">
@@ -194,6 +219,6 @@ export default function MessageView({ m, question, onUndo, onRetry }: Props) {
         {meta?.confidence != null && !showTrace && <span className="confHint">{pct(meta.confidence)}</span>}
       </div>
       {showTrace && <Trace m={m} />}
-    </div>
+    </>
   );
 }

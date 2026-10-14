@@ -42,6 +42,8 @@ export const t = {
     decide: "Decided",
     remember: "Remembered and learned",
     do: "Action",
+    split: "Split your message",
+    write: "Wrote the reply",
   } as Record<string, string>,
   heardAs: { tell: "telling me something", ask: "asking me something", do: "asking me to do something" } as Record<string, string>,
   signIn: "Sign in",

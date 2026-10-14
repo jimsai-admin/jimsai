@@ -1,0 +1,24 @@
+{
+  "brain": "school2",
+  "train_messages": 15663,
+  "held_conversation_boundaries": {
+    "precision_pct": 25.8,
+    "recall_pct": 42.4
+  },
+  "MixSNIPS_clean": {
+    "messages": 2199,
+    "counted_requests_right_pct": 43.1,
+    "if_it_always_said_one_request_pct": 20.5,
+    "every_part_heard_right_pct": 19.2
+  },
+  "MixATIS_clean": {
+    "messages": 828,
+    "counted_requests_right_pct": 41.1,
+    "if_it_always_said_one_request_pct": 17.3
+  },
+  "demo": [
+    "my sister",
+    "tolu is a nurse",
+    "how old am i and turn off the lights in the kitchen"
+  ]
+}

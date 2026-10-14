@@ -1,0 +1,31 @@
+{
+  "brain": "school2",
+  "tune": 2,
+  "train_pairs": 254015,
+  "temp": 0.05,
+  "batch": 64,
+  "locomo_test_conversations_2_9": {
+    "questions": 1305,
+    "fusion_weight_from_conversations_0_1": 0.5,
+    "word_vote_top1": 36.5,
+    "learned_top1": 19.7,
+    "fused_top1": 39.8,
+    "word_vote_top5": 57.5,
+    "learned_top5": 37.0,
+    "fused_top5": 60.9
+  },
+  "nq": {
+    "questions": 300,
+    "memories": 357,
+    "word_vote_top1": 75.0,
+    "learned_top1": 55.0,
+    "fused_top1_same_weight": 78.0
+  },
+  "trivia": {
+    "questions": 300,
+    "memories": 1186,
+    "word_vote_top1": 54.7,
+    "learned_top1": 33.0,
+    "fused_top1_same_weight": 55.3
+  }
+}

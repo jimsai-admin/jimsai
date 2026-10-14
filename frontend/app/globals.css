@@ -359,3 +359,10 @@ input, textarea { font: inherit; color: inherit; }
 .confRow .bar div { transition: width 0.5s var(--ease); }
 .scrim { transition: opacity 0.26s var(--ease); }
 .iconBtn, .sideItem, .threadRow, .pillBtn, .suggestions button, .chip button { transition: background 0.15s, color 0.15s; }
+
+/* ── several requests in one message ────────────────────────────────── */
+.part { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
+.part + .part { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.said { margin: 0; font-size: 13px; color: var(--faint); quotes: "\201C" "\201D"; }
+.said::before { content: open-quote; }
+.said::after { content: close-quote; }

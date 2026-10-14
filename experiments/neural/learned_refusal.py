@@ -10,8 +10,9 @@ store that HOLDS its answer (answer only if the picked memory is the right one) 
 store with the answer REMOVED (the true "not in my memory" case). A small logistic model is
 trained on half the questions and judged on the other half, against pointer confidence alone.
 Saves checkpoints/<pointer>.refusal.json for jimsai_console.py.
-Run: .venv/Scripts/python.exe experiments/neural/learned_refusal.py pointer_school2_tune2 [word_vote]
-(word_vote = memory_index.MemoryIndex as the finder; default = the CLL ConceptIndex)
+Run: .venv/Scripts/python.exe experiments/neural/learned_refusal.py pointer_school2_tune2 [word_vote | fused:<finder>:<weight>]
+(word_vote = memory_index.MemoryIndex; fused = memory_index.FusedIndex with a dense_finder.py model;
+default = the CLL ConceptIndex)
 """
 from __future__ import annotations
 
@@ -86,6 +87,11 @@ def main() -> int:
     if finder == "word_vote":
         from memory_index import MemoryIndex
         index = MemoryIndex(PL.cll())
+    elif finder.startswith("fused:"):
+        from dense_finder import load_finder
+        from memory_index import FusedIndex
+        _, fname, w = finder.split(":")
+        index = FusedIndex(PL.cll(), load_finder(fname), vocab, float(w))
     else:
         index = PL.ConceptIndex(PL.cll())
     for c, _ in held:
@@ -94,21 +100,21 @@ def main() -> int:
     # A personal brain holds 1 memory on day one and thousands later; the decision must hold at
     # every size (a model fit only on 300-memory stores refused "how old am i" with 1 memory).
     # word_vote: stores of 1, 3, 10 and 300 memories; the answer present or removed.
-    sizes = (1, 3, 10, len(held)) if finder == "word_vote" else (len(held),)
+    learned_finder = finder != "concept_index"
+    sizes = (1, 3, 10, len(held)) if learned_finder else (len(held),)
     srng = random.Random(57)
     for k, (c, r) in enumerate(held):
         for size in sizes:
             for removed in (False, True):
                 if size == len(held):
                     sub, ex = index, (k if removed else None)
-                    pick = lambda q: (index.best(q, exclude=ex) if finder == "word_vote" else cll_rank(index, q, ex))
+                    pick = lambda q: (index.best(q, exclude=ex) if learned_finder else cll_rank(index, q, ex))
                     j, cov, lead = pick(r["question"])
                     text, right = index.docs[j], (not removed and j == k)
                 else:
                     others = srng.sample([i for i in range(len(held)) if i != k], size if removed else size - 1)
                     members = others + ([] if removed else [k])
-                    sub = MemoryIndex(index.shadow, (index.bg_df, index.bg_n))
-                    sub._word_keys = index._word_keys
+                    sub = index.empty()
                     for i in members:
                         sub.add_keys(index.docs[i], index.keys[i])
                     jj, cov, lead = sub.best(r["question"])
@@ -141,7 +147,7 @@ def main() -> int:
            "test_answers_when_it_should_pct": round(100 * sum(learned(r) for r in te if r["label"]) / max(sum(r["label"] for r in te), 1), 1),
            "test_refuses_when_it_should_pct": round(100 * sum(not learned(r) for r in te if not r["label"]) / max(sum(1 - r["label"] for r in te), 1), 1),
            "model": {"weights": w, "mean": mu, "sd": sd, "features": ["cll_coverage", "cll_lead", "pointer_margin"]}}
-    (L.CKPT / f"{name}{'' if finder == 'concept_index' else '.' + finder}.refusal.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    (L.CKPT / f"{name}{'' if finder == 'concept_index' else '.' + finder.split(':')[0]}.refusal.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k != "model"}), flush=True)
     return 0
 

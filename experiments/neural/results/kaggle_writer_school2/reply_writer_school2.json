@@ -1,0 +1,113 @@
+{
+  "brain": "school2",
+  "tune": 2,
+  "train": 60709,
+  "common_words_allowed": 400,
+  "qa2d_dev": {
+    "n": 500,
+    "wrote_a_sentence_with_the_answer_pct": 41.8,
+    "fell_back_to_plain_answer_pct": 58.2,
+    "word_f1_vs_person_pct": 56.7,
+    "samples": [
+      {
+        "q": "The author , Rex Stout , created a fictional detection that is fond of solving London Times ' crossword puzzles that goes by what name ?",
+        "a": "Nero Wolfe",
+        "wrote": "the author , rex stout , created a fictional detection that goes by the nero wolfe .",
+        "person": "The author , Rex Stout , created a fictional detection that is fond of solving London Times ' crossword puzzles that goes by Nero Wolfe ."
+      },
+      {
+        "q": "What does Civitas Dei mean ?",
+        "a": "City of God",
+        "wrote": "City of God",
+        "person": "Civitas Dei means City of God ."
+      },
+      {
+        "q": "What was the name of the attack the Japanese had planned against San Diego ?",
+        "a": "Operation Cherry Blossoms at Night",
+        "wrote": "the name of the attack the japanese had planned against san diego was operation cherry blossoms at night .",
+        "person": "The name of the attack the Japanese had planned against San Diego was Operation Cherry Blossoms at Night ."
+      },
+      {
+        "q": "What is the title and name of the ruler whose son Chopin was friends with ?",
+        "a": "Grand Duke Constantine",
+        "wrote": "Grand Duke Constantine",
+        "person": "The ruler with whose son Chopin was friends was Grand Duke Constantine ."
+      },
+      {
+        "q": "What 's the best title for the passage ?",
+        "a": "Ways to Create Your New Future",
+        "wrote": "Ways to Create Your New Future",
+        "person": "The best title for the passage is `` Ways to Create Your New Future . ''"
+      },
+      {
+        "q": "Other than gumbe , what are two popular music genres ?",
+        "a": "Tina and tinga",
+        "wrote": "Tina and tinga",
+        "person": "Tina and tinga are two popular music genres other than gumbe ."
+      },
+      {
+        "q": "What was he watching ?",
+        "a": "chemicals",
+        "wrote": "he was watching chemicals .",
+        "person": "He was watching chemicals ."
+      },
+      {
+        "q": "When was his birthday recorded as being ?",
+        "a": "22 February 1810",
+        "wrote": "his birthday was recorded as being on 22 february 1810 .",
+        "person": "His birthday was recorded as being February 22 , 1810 ."
+      },
+      {
+        "q": "What remained an important focus during the 1950s and 1960s ?",
+        "a": "Communism",
+        "wrote": "communism was the only important focus during the 1960s and 1960s .",
+        "person": "Communism remained an important focus during the 1950s and 1960s ."
+      },
+      {
+        "q": "In the 18th century , what changed geology drastically ?",
+        "a": "comprehensive classification systems for rocks and minerals",
+        "wrote": "in the 18th century , the comprehensive classification systems for rocks and minerals changed geology .",
+        "person": "In the 18th century a comprehensive classification systems for rocks and minerals changed geology drstically ."
+      },
+      {
+        "q": "Who formulated the classifications of strategic manipulator , pastiche personality and the relational self ?",
+        "a": "Kenneth Gergen",
+        "wrote": "Kenneth Gergen",
+        "person": "Kenneth Gergen formulated the classifications of strategic manipulator , pastiche personality and the relational self ."
+      },
+      {
+        "q": "To whom did Chopin reveal in letters which parts of his work were about the singing student he was infatuated with ?",
+        "a": "Tytus Woyciechowski",
+        "wrote": "Tytus Woyciechowski",
+        "person": "Chopin revealed which parts of his work were about the singing student he was infatuated with in letters to Tytus Woyciechowski ."
+      }
+    ]
+  },
+  "probes": [
+    {
+      "q": "how old am i",
+      "answer": "23 years",
+      "wrote": "23 years"
+    },
+    {
+      "q": "what does my sister do",
+      "answer": "a nurse",
+      "wrote": "my sister is a nurse ."
+    },
+    {
+      "q": "what did Caroline research?",
+      "answer": "adoption agencies",
+      "wrote": "adoption agencies"
+    },
+    {
+      "q": "where does tolu work",
+      "answer": "uch ibadan",
+      "wrote": "uch ibadan"
+    },
+    {
+      "q": "what food do i love",
+      "answer": "jollof rice",
+      "wrote": "jollof rice"
+    }
+  ]
+}

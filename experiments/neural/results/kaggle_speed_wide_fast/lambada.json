@@ -1,0 +1,9 @@
+{
+  "passages": 5153,
+  "speed_wide_fast": {
+    "words_studied": 9992751,
+    "target_in_vocab_pct": 87.8,
+    "acc_model_pct": 0.0,
+    "acc_with_fast_memory_pct": 10.48
+  }
+}

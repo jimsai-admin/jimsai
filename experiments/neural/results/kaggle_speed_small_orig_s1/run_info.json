@@ -1,0 +1,1 @@
+{"label": "speed_small_orig_s1", "args": "--corpus babylm100M --layers 10 --d 192 --pos alibi --seq 256 --batch 64 --budget 20000000 --checkpoints 10000000,20000000 --keep-best 0 --seed 1 --slow-attention --fast 0 --label speed_small_orig_s1", "train_rc": 0, "seconds": 795}

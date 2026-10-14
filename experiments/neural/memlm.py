@@ -88,9 +88,24 @@ class Block(nn.Module):
         self.memory = memory
         self.ff = None if memory is not None else nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
 
+    # Fast attention (PyTorch scaled_dot_product_attention) computed with the SAME weights as
+    # nn.MultiheadAttention: same function, faster kernels. False = the original path (for checks).
+    fast_attention = True
+
+    def attend(self, a: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        if not Block.fast_attention:
+            return self.attn(a, a, a, attn_mask=mask, need_weights=False)[0]
+        b, t, d = a.shape
+        h = self.attn.num_heads
+        q, k, v = F.linear(a, self.attn.in_proj_weight, self.attn.in_proj_bias).chunk(3, dim=-1)
+        q, k, v = (z.view(b, t, h, d // h).transpose(1, 2) for z in (q, k, v))
+        m = mask.view(b, h, t, t) if mask.dim() == 3 else mask
+        o = F.scaled_dot_product_attention(q, k, v, attn_mask=m.to(q.dtype))
+        return self.attn.out_proj(o.transpose(1, 2).reshape(b, t, d))
+
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         a = self.ln1(x)
-        x = x + self.drop(self.attn(a, a, a, attn_mask=mask, need_weights=False)[0])
+        x = x + self.drop(self.attend(a, mask))
         m = self.ln2(x)
         return x + self.drop(self.memory(m) if self.memory is not None else self.ff(m))
 
@@ -138,6 +153,33 @@ class MemLM(nn.Module):
         for blk in self.blocks:
             x = blk(x, mask)
         return self.ln(x)
+
+    @torch.no_grad()
+    def before_memory(self, ids: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Everything the memory block's rows cannot change: the residual stream entering the
+        memory sublayer and its normalised input. The memory block is the LAST block, so for
+        learning personal rows this is computed once instead of on every step (exactly)."""
+        ids = ids.to(self.embed.weight.device)
+        b, t = ids.shape
+        causal = torch.triu(torch.full((t, t), float("-inf"), device=ids.device), diagonal=1)
+        if self.pos is not None:
+            x, mask = self.embed(ids) + self.pos(torch.arange(t, device=ids.device))[None], causal
+        else:
+            x = self.embed(ids)
+            ar = torch.arange(t, device=ids.device)
+            dist = (ar[:, None] - ar[None, :]).clamp(min=0).float()
+            mask = (causal[None] - self.slopes[:, None, None] * dist[None]).repeat(b, 1, 1)
+        for blk in self.blocks[:-1]:
+            x = blk(x, mask)
+        last = self.blocks[-1]
+        x = x + last.drop(last.attend(last.ln1(x), mask))
+        return x, last.ln2(x)
+
+    def loss_after_memory(self, resid: torch.Tensor, m: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        """The next-word loss given before_memory()'s output: memory rows -> norm -> output."""
+        last = self.blocks[-1]
+        h = self.ln(resid + last.drop(last.memory(m)))
+        return self.out(h.reshape(-1, h.shape[-1]), targets.reshape(-1).to(h.device)).loss
 
     def loss(self, ids: torch.Tensor) -> torch.Tensor:
         """Next-word loss over a batch of token sequences (b, t+1)."""
