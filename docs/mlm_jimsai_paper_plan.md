@@ -340,7 +340,10 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
   - **Refusal calibration** (`calibrate_refusal.py`, 300 held-out SQuAD + NQ questions, each with its true memory and an unrelated one, balanced accuracy): threshold −2.72; balanced accuracy only **0.635**.
     - It answers 76.7% with the true memory but refuses just 50.3% with an unrelated memory.
     - Pointer confidence alone cannot tell a fitting memory from an unfitting one.
-  - **Next:** a learned refusal decision over CLL match strength plus pointer confidence, calibrated on held-out true/unrelated pairs.
+  - **Learned refusal** (`learned_refusal.py`): 300 held-out questions; each asked of a store that holds its answer, and of the same store with the answer removed (600 cases). Logistic model over CLL coverage, CLL lead and pointer confidence, trained on half and tested on the other half.
+    - Balanced accuracy: pointer confidence alone **0.567**; CLL coverage alone **0.797**; three signals **0.814**. It answers 82.7% when it should and refuses 80.0% when it should.
+    - **CLL's measure of how much of the question's meaning a memory covers is the key "do I know this?" signal.**
+    - Console test drive rerun: brazil ✓, 1884 ✓, the telephone question (not in memory) → "I don't know" ✓, the forgotten memory → "I don't know" ✓, "where does grace work" → "I don't know" (over-cautious), "capital of nigeria now" → lagos ✗ (reasoning). It no longer gives confident wrong answers from unrelated memories.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

@@ -40,6 +40,8 @@ BRAIN = HERE / "data" / "brain.sqlite"
 POINTER = "pointer_school2_tune2"
 _thr_file = L.CKPT / f"{POINTER}.threshold.json"   # set by calibrate_refusal.py on held-out questions
 THRESHOLD = __import__("json").loads(_thr_file.read_text(encoding="utf-8"))["threshold"] if _thr_file.exists() else -4.262
+_ref_file = L.CKPT / f"{POINTER}.refusal.json"     # learned "I don't know" decision (learned_refusal.py)
+REFUSAL = __import__("json").loads(_ref_file.read_text(encoding="utf-8"))["model"] if _ref_file.exists() else None
 
 
 class Brain:
@@ -86,19 +88,27 @@ class Brain:
             print("  I don't know anything yet. Tell me something first (tell ... / read ... / demo).")
             return
         t0 = time.time()
-        top = self.index.link_top(q, 3)
-        j = top[0]
+        if len(self.rows) >= 2:
+            from learned_refusal import cll_rank
+            j, coverage, lead = cll_rank(self.index, q, exclude=None)
+        else:
+            j, coverage, lead = 0, 1.0, 1.0
         mem_id, text, source = self.rows[j]
         ids, null, start, pt = encode(q, text, self.vocab)
         best, nul, ans = predict(self.model, self.ptr, ids, null, start, pt)
         margin = best - nul
         took = time.time() - t0
-        if margin <= THRESHOLD or not ans:
-            print(f"  I don't know.  (confidence {margin:+.2f}, below {THRESHOLD:+.2f})")
+        if REFUSAL:                                   # learned decision over three signals
+            z = [(a - m) / sd for a, m, sd in zip([coverage, lead, margin], REFUSAL["mean"], REFUSAL["sd"])]
+            knows = REFUSAL["weights"][0] + sum(w * x for w, x in zip(REFUSAL["weights"][1:], z)) > 0
+        else:
+            knows = margin > THRESHOLD
+        if not knows or not ans:
+            print(f"  I don't know.  (meaning covered {coverage:.0%}, answer confidence {margin:+.2f})")
             print(f"  Closest memory #{mem_id}: {text[:160]}...")
         else:
             print(f"  {ans}")
-            print(f"  (from memory #{mem_id}, told by {source}; confidence {margin:+.2f}; {took:.1f}s)")
+            print(f"  (from memory #{mem_id}, told by {source}; meaning covered {coverage:.0%}; confidence {margin:+.2f}; {took:.1f}s)")
             print(f"  memory: {text[:160]}...")
 
     def list(self) -> None:
