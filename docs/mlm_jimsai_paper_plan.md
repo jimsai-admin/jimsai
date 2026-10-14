@@ -329,6 +329,18 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
         - **Calibration gives the judge zero weight on real queries.** A judge trained on SQuAD's annotator-written questions does not transfer to real search queries.
         - **CLL concept matching stays the best memory finder.**
         - **Next:** train the judge on real NQ-train queries (separate from the test), or improve CLL's handling of real query phrasing, learned from data.
+- **Console** (`jimsai_console.py`): tell / ask / memories / forget, on a laptop CPU (~1 s per answer). It uses the CLL memory finder, the schooled 10-layer brain plus its pointer, and a refusal threshold.
+  - **Test drive, 6 questions in the user's style:**
+    - right: "which country has most of the amazon" → brazil; "wen did tesla move to america" → 1884;
+    - wrong:
+      - "capital of nigeria now" → lagos (the memory says Abuja since 1991);
+      - "where does grace work" → ibadan (where she lives);
+      - "who invented the telephone" (not in memory) and a question about a forgotten memory were both answered from unrelated memories instead of refused.
+    - Forgetting itself worked.
+  - **Refusal calibration** (`calibrate_refusal.py`, 300 held-out SQuAD + NQ questions, each with its true memory and an unrelated one, balanced accuracy): threshold −2.72; balanced accuracy only **0.635**.
+    - It answers 76.7% with the true memory but refuses just 50.3% with an unrelated memory.
+    - Pointer confidence alone cannot tell a fitting memory from an unfitting one.
+  - **Next:** a learned refusal decision over CLL match strength plus pointer confidence, calibrated on held-out true/unrelated pairs.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
