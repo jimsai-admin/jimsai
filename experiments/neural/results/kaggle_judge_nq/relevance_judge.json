@@ -1,0 +1,32 @@
+{
+  "school2_tune2_nq": {
+    "checkpoint": "school2",
+    "tune_layers": 2,
+    "train_questions": 86000,
+    "train_source": "nq",
+    "nq": {
+      "cll_top1_right_pct": 66.0,
+      "judge_picks_right_pct": 63.0,
+      "fused_picks_right_pct": 70.0,
+      "fusion_weight_from_calibration": 1.0,
+      "right_in_cll_top5_pct": 81.0,
+      "stored_chunks": 119
+    },
+    "trivia": {
+      "cll_top1_right_pct": 59.0,
+      "judge_picks_right_pct": 26.0,
+      "fused_picks_right_pct": 59.0,
+      "fusion_weight_from_calibration": 0.0,
+      "right_in_cll_top5_pct": 87.0,
+      "stored_chunks": 397
+    },
+    "squad": {
+      "cll_top1_right_pct": 83.0,
+      "judge_picks_right_pct": 50.0,
+      "fused_picks_right_pct": 81.0,
+      "fusion_weight_from_calibration": 0.1,
+      "right_in_cll_top5_pct": 90.0,
+      "stored_chunks": 100
+    }
+  }
+}
