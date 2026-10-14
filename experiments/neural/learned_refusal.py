@@ -10,7 +10,8 @@ store that HOLDS its answer (answer only if the picked memory is the right one) 
 store with the answer REMOVED (the true "not in my memory" case). A small logistic model is
 trained on half the questions and judged on the other half, against pointer confidence alone.
 Saves checkpoints/<pointer>.refusal.json for jimsai_console.py.
-Run: .venv/Scripts/python.exe experiments/neural/learned_refusal.py pointer_school2_tune2
+Run: .venv/Scripts/python.exe experiments/neural/learned_refusal.py pointer_school2_tune2 [word_vote]
+(word_vote = memory_index.MemoryIndex as the finder; default = the CLL ConceptIndex)
 """
 from __future__ import annotations
 
@@ -70,6 +71,7 @@ def balanced_acc(decide, rows):
 
 def main() -> int:
     name = sys.argv[1] if len(sys.argv) > 1 else "pointer_school2_tune2"
+    finder = sys.argv[2] if len(sys.argv) > 2 else "concept_index"
     ck = torch.load(L.CKPT / f"{name}.pt", map_location="cpu")
     model, vocab, _ = load_checkpoint(L.CKPT / f"{ck['base']}.pt")
     if ck.get("tuned_brain"):
@@ -81,16 +83,39 @@ def main() -> int:
     test_docs = {c for c, _ in real_qa.load("squad", 100)} | {c for c, _ in real_qa.load_chunked("nq", 100)[0]}
     held = [x for x in real_qa.load("squad", 500, seed=51) if x[0] not in test_docs][:150]
     held += real_qa.load_chunked("nq", 150, seed=51, exclude=test_docs)[0]
-    index = PL.ConceptIndex(PL.cll())
+    if finder == "word_vote":
+        from memory_index import MemoryIndex
+        index = MemoryIndex(PL.cll())
+    else:
+        index = PL.ConceptIndex(PL.cll())
     for c, _ in held:
         index.add(c)
     rows = []
+    # A personal brain holds 1 memory on day one and thousands later; the decision must hold at
+    # every size (a model fit only on 300-memory stores refused "how old am i" with 1 memory).
+    # word_vote: stores of 1, 3, 10 and 300 memories; the answer present or removed.
+    sizes = (1, 3, 10, len(held)) if finder == "word_vote" else (len(held),)
+    srng = random.Random(57)
     for k, (c, r) in enumerate(held):
-        for removed in (False, True):
-            j, cov, lead = cll_rank(index, r["question"], exclude=k if removed else None)
-            ids, null, start, pt = encode(r["question"], index.docs[j], vocab)
-            best, nul, _ = predict(model, ptr, ids, null, start, pt)
-            rows.append({"q": k, "label": int(not removed and j == k), "x": [cov, lead, best - nul]})
+        for size in sizes:
+            for removed in (False, True):
+                if size == len(held):
+                    sub, ex = index, (k if removed else None)
+                    pick = lambda q: (index.best(q, exclude=ex) if finder == "word_vote" else cll_rank(index, q, ex))
+                    j, cov, lead = pick(r["question"])
+                    text, right = index.docs[j], (not removed and j == k)
+                else:
+                    others = srng.sample([i for i in range(len(held)) if i != k], size if removed else size - 1)
+                    members = others + ([] if removed else [k])
+                    sub = MemoryIndex(index.shadow, (index.bg_df, index.bg_n))
+                    sub._word_keys = index._word_keys
+                    for i in members:
+                        sub.add_keys(index.docs[i], index.keys[i])
+                    jj, cov, lead = sub.best(r["question"])
+                    text, right = sub.docs[jj], (not removed and members[jj] == k)
+                ids, null, start, pt = encode(r["question"], text, vocab)
+                best, nul, _ = predict(model, ptr, ids, null, start, pt)
+                rows.append({"q": k, "size": size, "label": int(right), "x": [cov, lead, best - nul]})
     rng = random.Random(53)
     qs = list(range(len(held)))
     rng.shuffle(qs)
@@ -108,14 +133,15 @@ def main() -> int:
     thr = max(cands, key=lambda t: balanced_acc(lambda r: r["x"][2] > t, tr))
     pointer_only = lambda r: r["x"][2] > thr
     cov_only_thr = max(sorted({r["x"][0] for r in tr}), key=lambda t: balanced_acc(lambda r: r["x"][0] > t, tr))
-    out = {"pointer": name, "held_out_questions": len(held), "cases": len(rows),
+    out = {"pointer": name, "finder": finder, "held_out_questions": len(held), "cases": len(rows),
            "test_balanced_accuracy": {"pointer_confidence_only": round(balanced_acc(pointer_only, te), 3),
                                       "cll_coverage_only": round(balanced_acc(lambda r: r["x"][0] > cov_only_thr, te), 3),
                                       "learned_three_signals": round(balanced_acc(learned, te), 3)},
+           "test_balanced_accuracy_by_store_size": {str(z): round(balanced_acc(learned, [r for r in te if r["size"] == z]), 3) for z in sizes},
            "test_answers_when_it_should_pct": round(100 * sum(learned(r) for r in te if r["label"]) / max(sum(r["label"] for r in te), 1), 1),
            "test_refuses_when_it_should_pct": round(100 * sum(not learned(r) for r in te if not r["label"]) / max(sum(1 - r["label"] for r in te), 1), 1),
            "model": {"weights": w, "mean": mu, "sd": sd, "features": ["cll_coverage", "cll_lead", "pointer_margin"]}}
-    (L.CKPT / f"{name}.refusal.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    (L.CKPT / f"{name}{'' if finder == 'concept_index' else '.' + finder}.refusal.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k != "model"}), flush=True)
     return 0
 

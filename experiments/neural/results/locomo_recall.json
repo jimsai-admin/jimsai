@@ -1,0 +1,78 @@
+{
+  "concept_index": {
+    "locomo": {
+      "temporal": {
+        "top1_pct": 32.4,
+        "top5_pct": 47.0,
+        "n": 321
+      },
+      "inference": {
+        "top1_pct": 8.7,
+        "top5_pct": 18.5,
+        "n": 92
+      },
+      "multi_hop": {
+        "top1_pct": 13.5,
+        "top5_pct": 30.5,
+        "n": 282
+      },
+      "single_hop": {
+        "top1_pct": 21.0,
+        "top5_pct": 37.3,
+        "n": 841
+      },
+      "all": {
+        "top1_pct": 21.3,
+        "top5_pct": 37.0,
+        "n": 1536
+      }
+    },
+    "squad": {
+      "top1_pct": 83.0
+    },
+    "nq": {
+      "top1_pct": 66.0
+    },
+    "trivia": {
+      "top1_pct": 59.0
+    }
+  },
+  "word_vote": {
+    "locomo": {
+      "temporal": {
+        "top1_pct": 46.1,
+        "top5_pct": 66.0,
+        "n": 321
+      },
+      "inference": {
+        "top1_pct": 19.6,
+        "top5_pct": 34.8,
+        "n": 92
+      },
+      "multi_hop": {
+        "top1_pct": 25.2,
+        "top5_pct": 46.8,
+        "n": 282
+      },
+      "single_hop": {
+        "top1_pct": 39.1,
+        "top5_pct": 60.4,
+        "n": 841
+      },
+      "all": {
+        "top1_pct": 36.8,
+        "top5_pct": 57.6,
+        "n": 1536
+      }
+    },
+    "squad": {
+      "top1_pct": 91.0
+    },
+    "nq": {
+      "top1_pct": 80.0
+    },
+    "trivia": {
+      "top1_pct": 54.0
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 Everything here is a part already measured in this project:
   memory    your memories are rows in a small database file (brain.sqlite), like the cross-device brain
-  find      the CLL concept layer picks the memory by meaning (any wording, any language it knows)
+  find      one vote per word, through its CLL meanings or the word itself (memory_index.py)
   answer    the schooled 10-layer brain + its answer pointer writes the answer ONLY from that memory
   refuse    below the calibrated confidence threshold it says "I don't know" and shows what it considered
   forget    deleting a memory removes it from the brain exactly
@@ -43,7 +43,7 @@ BRAIN = Path(__import__("os").environ.get("JIMS_BRAIN", HERE / "data" / "brain.s
 POINTER = "pointer_school2_tune2"
 _thr_file = L.CKPT / f"{POINTER}.threshold.json"   # set by calibrate_refusal.py on held-out questions
 THRESHOLD = __import__("json").loads(_thr_file.read_text(encoding="utf-8"))["threshold"] if _thr_file.exists() else -4.262
-_ref_file = L.CKPT / f"{POINTER}.refusal.json"     # learned "I don't know" decision (learned_refusal.py)
+_ref_file = L.CKPT / f"{POINTER}.word_vote.refusal.json"   # learned "I don't know" for the word-vote finder
 REFUSAL = __import__("json").loads(_ref_file.read_text(encoding="utf-8"))["model"] if _ref_file.exists() else None
 _intent_file = L.CKPT / "intent_school2.pt"            # learned tell-vs-ask (intent_head.py)
 
@@ -88,7 +88,9 @@ class Brain:
 
     def reindex(self) -> None:
         self.rows = self.db.execute("SELECT id, text, source FROM memories ORDER BY id").fetchall()
-        self.index = PL.ConceptIndex(self.shadow)
+        from memory_index import MemoryIndex
+        self.index = MemoryIndex(self.shadow, getattr(self, "_bg", None))
+        self._bg = (self.index.bg_df, self.index.bg_n)
         for _, text, _ in self.rows:
             self.index.add(text)
 
@@ -113,11 +115,7 @@ class Brain:
             print("  I don't know anything yet. Tell me something first (tell ... / read ... / demo).")
             return
         t0 = time.time()
-        if len(self.rows) >= 2:
-            from learned_refusal import cll_rank
-            j, coverage, lead = cll_rank(self.index, q, exclude=None)
-        else:
-            j, coverage, lead = 0, 1.0, 1.0
+        j, coverage, lead = self.index.best(q)
         mem_id, text, source = self.rows[j]
         ids, null, start, pt = encode(q, text, self.vocab)
         best, nul, ans = predict(self.model, self.ptr, ids, null, start, pt)
