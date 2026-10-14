@@ -37,5 +37,125 @@
     "wall_minutes": 4.6,
     "status": "jimsai/jimsai-lab-gpu-check has status \"KernelWorkerStatus.COMPLETE\"",
     "at": "2026-10-13T06:45:06"
+  },
+  {
+    "label": "d6s256_p9",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --passes 9 --checkpoints 24000000,48000000,72000000,96000000",
+    "accelerator": "none",
+    "wall_minutes": 58.5,
+    "status": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))",
+    "at": "2026-10-13T07:36:41"
+  },
+  {
+    "label": "grow_a",
+    "args": "--init-from d6s256_p5 --grow 4 --seq 256 --batch 64 --passes 5 --checkpoints 12000000,24000000,36000000,48000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 30.7,
+    "status": "jimsai/jimsai-lab-grow-a has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T07:52:45"
+  },
+  {
+    "label": "d6s256_p20",
+    "args": "--layers 6 --seq 256 --pos alibi --batch 64 --passes 20 --checkpoints 24000000,48000000,96000000,144000000,192000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 75.9,
+    "status": "jimsai/jimsai-lab-d6s256-p20 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T08:17:39"
+  },
+  {
+    "label": "grow_c",
+    "args": "--layers 10 --seq 256 --pos alibi --batch 64 --passes 10 --checkpoints 12000000,24000000,36000000,48000000,60000000,72000000,96000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 56.0,
+    "status": "jimsai/jimsai-lab-grow-c has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T08:49:42"
+  },
+  {
+    "label": "grow_b",
+    "args": "--init-from d6s256_p5 --seq 256 --batch 64 --passes 5 --checkpoints 12000000,24000000,36000000,48000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 36.5,
+    "status": "jimsai/jimsai-lab-grow-b has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T08:55:18"
+  },
+  {
+    "label": "d6s64_p5",
+    "args": "--layers 6 --seq 64 --batch 64 --passes 5 --checkpoints 12000000,24000000,36000000,48000000",
+    "accelerator": "none",
+    "wall_minutes": 140.5,
+    "status": "rl: /v1/security.OAuthService/IntrospectToken (Caused by NameResolutionError(\"HTTPSConnection(host='api.kaggle.com', port=443): Failed to resolve 'api.kaggle.com' ([Errno 11001] getaddrinfo failed)\"))",
+    "at": "2026-10-13T08:58:46"
+  },
+  {
+    "label": "new_grow",
+    "args": "--corpus babylm100M --init-from d6s256_p5 --grow 4 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 56.7,
+    "status": "jimsai/jimsai-lab-new-grow has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T11:44:56"
+  },
+  {
+    "label": "new_rebuild",
+    "args": "--corpus babylm100M --vocab-from d6s256_p5 --layers 10 --seq 256 --pos alibi --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 58.5,
+    "status": "jimsai/jimsai-lab-new-rebuild has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T11:47:05"
+  },
+  {
+    "label": "grow16",
+    "args": "--corpus babylm100M --init-from new_grow --grow 6 --dropout 0.1 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000,100000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 84.6,
+    "status": "jimsai/jimsai-lab-grow16 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T14:21:15"
+  },
+  {
+    "label": "school",
+    "args": "--corpus squad_school --init-from new_grow --seq 256 --batch 64 --passes 2 --checkpoints 10000000,20000000,30000000,40000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 37.6,
+    "status": "jimsai/jimsai-lab-school has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T14:59:28"
+  },
+  {
+    "label": "school2",
+    "args": "--corpus squad_school --init-from new_grow --lr 5e-4 --keep-best 0 --seq 256 --batch 64 --passes 1 --checkpoints 15000000,30000000,45000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 35.1,
+    "status": "jimsai/jimsai-lab-school2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T15:45:08"
+  },
+  {
+    "label": "wide384",
+    "args": "--corpus babylm100M --vocab-from d6s256_p5 --layers 12 --d 384 --dropout 0.1 --seq 256 --pos alibi --batch 64 --passes 2 --checkpoints 30000000,60000000,90000000,120000000,150000000,180000000,210000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 320.2,
+    "status": "jimsai/jimsai-lab-wide384 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T18:17:12"
+  },
+  {
+    "label": "wide_school",
+    "args": "--corpus squad_school --init-from wide384 --lr 5e-4 --keep-best 0 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 90.4,
+    "status": "jimsai/jimsai-lab-wide-school has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T21:25:47"
+  },
+  {
+    "label": "wide_wiki",
+    "args": "--corpus wiki80M --init-from wide384 --grow 4 --dropout 0.1 --seq 256 --batch 64 --passes 1 --checkpoints 20000000,40000000,60000000,80000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 145.8,
+    "status": "jimsai/jimsai-lab-wide-wiki has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-13T21:40:08"
+  },
+  {
+    "label": "wide_wikimix",
+    "args": "--corpus wiki80M --mix babylm100M:0.5 --init-from wide_school --grow 4 --dropout 0.1 --keep-best 0 --seq 256 --batch 64 --passes 1 --checkpoints 40000000,80000000,120000000",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 303.5,
+    "status": "jimsai/jimsai-lab-wide-wikimix has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-14T02:46:45"
   }
 ]
