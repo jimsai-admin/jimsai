@@ -1,45 +1,32 @@
 import "./globals.css";
-import "./enhancements.css";
-import type { Metadata } from "next";
-import AppNav from "./AppNav";
-import { I18nProvider } from "./i18n";
+import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
   title: "JimsAI",
-  description: "Persistent memory reasoning runtime — grounded, verified answers.",
-  icons: {
-    icon: "/icon.svg",
-  },
+  description: "A second brain that remembers you, says when it doesn't know, and forgets on request.",
+  icons: { icon: "/icon.svg" },
 };
 
-// Applied BEFORE paint so the saved theme/language never flashes.
-const bootScript = `(function(){try{
-  var m=localStorage.getItem('jimsai:theme');
-  if(m==='dark'||m==='light')document.documentElement.setAttribute('data-theme',m);
-  var l=localStorage.getItem('jimsai:lang');
-  if(l){document.documentElement.lang=l;document.documentElement.dir=(l==='ar')?'rtl':'ltr';}
-}catch(e){}})();`;
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#212121" },
+  ],
+};
+
+// Applied before paint so a saved theme never flashes.
+const bootScript = `(function(){try{var m=localStorage.getItem('jimsai:theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-theme',m);}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
-      <body>
-        <I18nProvider>
-          {/*
-            The global appHeader is only shown on training/other pages.
-            The /user (chat) route renders its own ChatLayout which includes
-            a sidebar + mobile nav bar — it does NOT use this header.
-          */}
-          <header className="appHeader appHeaderGlobal">
-            <AppNav />
-          </header>
-          {children}
-        </I18nProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

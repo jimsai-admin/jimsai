@@ -1,0 +1,358 @@
+"""brain.py — MLM - JimsAI: one brain per person, behind tell / ask / forget / do.
+
+Every part here was measured on its own first (experiments/neural); this file joins them:
+  hear      tell / ask / do, a head learned from conversation + real assistant requests
+            (intent_head.py; real queries vs web 91.6%, MASSIVE test 88.5%)
+  remember  each memory is a row in the person's database (brain.sqlite) ...
+  learn     ... AND is taught into the person's own personal rows of the neural brain, live, on
+            CPU: a per-memory row delta (doc_rows_test.py: 3 steps, lr 0.3, summed in memory order)
+  find      one vote per word through CLL meanings or the word itself (memory_index.py;
+            LoCoMo 36.8% top-1, NQ 75%)
+  answer    the schooled brain's answer pointer reads ONLY the memory it found
+  refuse    a decision learned over meaning covered, lead and answer confidence, across memory
+            stores of 1-300 (learned_refusal.py; balanced accuracy 0.921)
+  forget    deletes the memory and rebuilds exactly the personal rows it touched from the
+            remaining deltas: the brain is bit-identical to one that never learned it
+Shared, read-only parts (brains, heads, the concept layer) load once per process; each person
+has their own database and personal rows.
+"""
+from __future__ import annotations
+
+import io
+import json
+import math
+import os
+import re
+import sqlite3
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+NEURAL = ROOT / "experiments" / "neural"
+import sys  # noqa: E402
+
+sys.path.insert(0, str(NEURAL))
+import live_train as L  # noqa: E402
+import paragraph_linked as PL  # noqa: E402
+import real_qa  # noqa: E402
+from answer_pointer import Pointer, encode, predict  # noqa: E402
+from intent_head import features  # noqa: E402
+from memlm import load_checkpoint  # noqa: E402
+from memory_index import MemoryIndex, background_df  # noqa: E402
+
+CKPT = Path(os.environ.get("JIMS_MLM_CKPT", L.CKPT))
+DATA = Path(os.environ.get("JIMS_MLM_DATA", ROOT / "data" / "mlm_users"))
+POINTER = os.environ.get("JIMS_MLM_POINTER", "pointer_school2_tune2")
+# Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
+# nats/word gained:      told    same person's other turns   general text
+#   lr 0.3, 3 steps     +0.001   +0.001                      0.000   (the 2-layer brain's setting: does nothing here)
+#   lr 100, 3 steps     +0.263   +0.176                      -0.024  (chosen)
+#   lr 100, 10 steps    +0.514   +0.220                      -0.383  (damages general language)
+LEARN_LR, LEARN_STEPS, LEARN_TOKENS = 100.0, 3, 128
+
+
+@dataclass
+class Reply:
+    kind: str                       # "tell" | "ask" | "do"
+    text: str                       # what JimsAI says ("" when it refuses)
+    known: bool = True              # False = "I don't know"
+    memory_ids: list[int] = field(default_factory=list)   # memories used or created
+    evidence: str = ""              # the memory it answered from
+    why: dict = field(default_factory=dict)               # coverage, lead, confidence, ms
+    confidence: float = 0.0         # 0-1: for an answer, how sure it is that it knows; else how sure it heard you
+    trace: list = field(default_factory=list)             # every step it took: [{stage, detail..., ms}]
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class Shared:
+    """Read-only parts, loaded once per process and shared by every person's brain."""
+    _inst: "Shared | None" = None
+    _lock = threading.Lock()
+
+    @classmethod
+    def get(cls) -> "Shared":
+        with cls._lock:
+            if cls._inst is None:
+                cls._inst = cls()
+            return cls._inst
+
+    def __init__(self):
+        torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+        self.shadow = PL.cll()
+        self.bg = background_df()
+        ck = torch.load(CKPT / f"{POINTER}.pt", map_location="cpu")
+        # answering brain: the base brain with the pointer's tuned top layers
+        self.answer, self.vocab, _ = load_checkpoint(CKPT / f"{ck['base']}.pt")
+        if ck.get("tuned_brain"):
+            self.answer.load_state_dict(ck["tuned_brain"])
+        self.answer.cpu().eval()
+        self.ptr = Pointer(self.answer.embed.weight.shape[1])
+        self.ptr.load_state_dict(ck["pointer"])
+        self.ptr.eval()
+        # the untuned base brain: hearing (the head was learned on it) and personal rows
+        intent = torch.load(CKPT / f"intent_{ck['base']}.pt", map_location="cpu")
+        self.base, _, _ = load_checkpoint(CKPT / f"{intent['brain']}.pt")
+        self.base.cpu().eval()
+        for brain in (self.answer, self.base):
+            for p in brain.parameters():
+                p.requires_grad_(False)                  # shared brains never change; only personal rows learn
+        self.intent_classes = intent.get("classes", ["tell", "ask"])
+        self.intent_mean, self.intent_sd = intent["mean"], intent["sd"]
+        self.intent_head = torch.nn.Linear(intent["mean"].shape[0], len(self.intent_classes))
+        self.intent_head.load_state_dict(intent["head"])
+        ref = json.loads((CKPT / f"{POINTER}.word_vote.refusal.json").read_text(encoding="utf-8"))
+        self.refusal = ref["model"]
+        self.lock = threading.Lock()            # the brains are shared: one forward pass at a time
+
+    def hear(self, text: str) -> tuple[str, dict[str, float]]:
+        """(tell | ask | do, probability of each)."""
+        with self.lock, torch.no_grad():
+            x = (features(self.base, self.vocab, [text]) - self.intent_mean) / self.intent_sd
+            p = torch.softmax(self.intent_head(x)[0], 0)
+        probs = {c: round(float(v), 3) for c, v in zip(self.intent_classes, p)}
+        return max(probs, key=probs.get), probs
+
+    def p_know(self, coverage: float, lead: float, margin: float) -> float:
+        """Probability that the found memory really answers the question (learned refusal)."""
+        r = self.refusal
+        z = [(a - m) / s for a, m, s in zip([coverage, lead, margin], r["mean"], r["sd"])]
+        logit = r["weights"][0] + sum(w * x for w, x in zip(r["weights"][1:], z))
+        return 1 / (1 + math.exp(-max(min(logit, 30), -30)))
+
+
+def original_span(answer_tokens: str, memory: str) -> str:
+    """The answer as written in the memory (case, punctuation), not the brain's lowercase tokens."""
+    toks = answer_tokens.split()
+    if not toks:
+        return ""
+    m = re.search(r"\W*".join(re.escape(t) for t in toks), memory, flags=re.IGNORECASE)
+    return m.group(0) if m else answer_tokens
+
+
+def _tensor_blob(t: torch.Tensor) -> bytes:
+    buf = io.BytesIO()
+    torch.save(t, buf)
+    return buf.getvalue()
+
+
+def _blob_tensor(b: bytes) -> torch.Tensor:
+    return torch.load(io.BytesIO(b), map_location="cpu")
+
+
+class Brain:
+    """One person's brain: their memories (rows in brain.sqlite) + their personal neural rows."""
+
+    def __init__(self, user: str = "me", data_dir: Path | None = None):
+        self.s = Shared.get()
+        self.user = re.sub(r"[^A-Za-z0-9_.-]", "_", user)
+        self.dir = (data_dir or DATA) / self.user
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.dir / "brain.sqlite", check_same_thread=False)
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, text TEXT NOT NULL, source TEXT,
+                device TEXT, created REAL);
+            CREATE TABLE IF NOT EXISTS deltas (memory_id INTEGER PRIMARY KEY, rows BLOB, vals BLOB);
+            CREATE TABLE IF NOT EXISTS threads (id INTEGER PRIMARY KEY, title TEXT, created REAL, updated REAL);
+            CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, thread_id INTEGER, role TEXT, text TEXT,
+                meta TEXT, created REAL);
+        """)
+        self.db.commit()
+        self.lock = threading.RLock()
+        n_rows, d = self.s.base.memory.n_rows, self.s.base.embed.weight.shape[1]
+        self.personal = torch.zeros(n_rows, d)              # this person's rows (sum of deltas)
+        for mid, rows, vals in self.db.execute("SELECT memory_id, rows, vals FROM deltas ORDER BY memory_id"):
+            self.personal.index_add_(0, _blob_tensor(rows), _blob_tensor(vals).float())
+        self._reindex()
+
+    # ── memories ────────────────────────────────────────────────────────────────────────────
+    def _reindex(self) -> None:
+        self.rows = self.db.execute("SELECT id, text, source, device, created FROM memories ORDER BY id").fetchall()
+        self.index = MemoryIndex(self.s.shadow, self.s.bg)
+        for r in self.rows:
+            self.index.add(r[1])
+
+    def memories(self) -> list[dict]:
+        return [{"id": i, "text": t, "source": s, "device": d, "created": c} for i, t, s, d, c in self.rows]
+
+    def tell(self, text: str, source: str = "you", device: str = "") -> list[int]:
+        """Remember (database row) and learn (personal rows), one memory per ~200-word chunk."""
+        ids = []
+        with self.lock:
+            for part in real_qa.chunks(text.strip()):
+                cur = self.db.execute("INSERT INTO memories (text, source, device, created) VALUES (?, ?, ?, ?)",
+                                      (part, source, device, time.time()))
+                mid = cur.lastrowid
+                rows, delta = self._learn(part)
+                self.db.execute("INSERT INTO deltas (memory_id, rows, vals) VALUES (?, ?, ?)",
+                                (mid, _tensor_blob(rows), _tensor_blob(delta.half())))
+                self.personal.index_add_(0, rows, delta.half().float())
+                ids.append(mid)
+            self.db.commit()
+            self._reindex()
+        return ids
+
+    def _learn(self, text: str) -> tuple[torch.Tensor, torch.Tensor]:
+        """A row delta trained on this memory alone, from zero, against the frozen base brain.
+        Which rows fire never depends on personal values, so the delta is fixed per memory."""
+        m = self.s.base.memory
+        with self.s.lock:
+            m.add_personal()
+            W = m.personal.weight
+            ids = torch.tensor(L.encode(text, self.s.vocab)[:LEARN_TOKENS])[None]
+            try:
+                with torch.no_grad():
+                    self.s.base.hidden(ids)
+                rows = m.last_rows.reshape(-1).unique()
+                for _ in range(LEARN_STEPS):
+                    loss = self.s.base.loss(ids)
+                    loss.backward()
+                    g = W.grad.coalesce()
+                    with torch.no_grad():
+                        W.index_add_(0, g.indices()[0], -LEARN_LR * g.values())
+                    W.grad = None
+                delta = W.detach()[rows].clone()
+            finally:
+                m.drop_personal()
+        return rows, delta
+
+    def forget(self, memory_id: int) -> bool:
+        """Delete the memory and exactly undo its learning: the rows it touched are rebuilt from
+        the remaining deltas in memory order (the same order the table was built in)."""
+        with self.lock:
+            got = self.db.execute("SELECT rows FROM deltas WHERE memory_id = ?", (memory_id,)).fetchone()
+            n = self.db.execute("DELETE FROM memories WHERE id = ?", (memory_id,)).rowcount
+            self.db.execute("DELETE FROM deltas WHERE memory_id = ?", (memory_id,))
+            self.db.commit()
+            if got:
+                touched = _blob_tensor(got[0])
+                sel = torch.zeros(self.personal.shape[0], dtype=torch.bool)
+                sel[touched] = True
+                acc = torch.zeros_like(self.personal)
+                for rows, vals in self.db.execute("SELECT rows, vals FROM deltas ORDER BY memory_id"):
+                    r, v = _blob_tensor(rows), _blob_tensor(vals).float()
+                    keep = sel[r]
+                    if keep.any():
+                        acc.index_add_(0, r[keep], v[keep])
+                self.personal[touched] = acc[touched]
+            self._reindex()
+        return n > 0
+
+    def rebuilt_personal(self) -> torch.Tensor:
+        """The personal rows built from scratch from the current deltas (for the exactness check)."""
+        P = torch.zeros_like(self.personal)
+        for rows, vals in self.db.execute("SELECT rows, vals FROM deltas ORDER BY memory_id"):
+            P.index_add_(0, _blob_tensor(rows), _blob_tensor(vals).float())
+        return P
+
+    def familiarity(self, text: str) -> float:
+        """How much better the brain predicts `text` with this person's rows than without
+        (nats per word): learned familiarity, independent of the text lookup."""
+        m = self.s.base.memory
+        ids = torch.tensor(L.encode(text, self.s.vocab)[:LEARN_TOKENS])[None]
+        with self.s.lock, torch.no_grad():
+            plain = float(self.s.base.loss(ids))
+            m.add_personal()
+            m.personal.weight.data.copy_(self.personal)
+            try:
+                mine = float(self.s.base.loss(ids))
+            finally:
+                m.drop_personal()
+        return plain - mine
+
+    # ── asking ──────────────────────────────────────────────────────────────────────────────
+    def ask(self, question: str, trace: list | None = None) -> Reply:
+        trace = trace if trace is not None else []
+        t0 = time.time()
+        if not self.rows:
+            trace.append({"stage": "find", "detail": "no memories yet", "ms": 0})
+            return Reply("ask", "", known=False, why={"reason": "no memories yet"}, trace=trace)
+        ranked = self.index.rank(question)
+        j, coverage, lead = self.index.best(question)
+        trace.append({"stage": "find", "ms": round(1000 * (time.time() - t0)),
+                      "candidates": [{"memory": self.rows[k][0], "text": self.rows[k][1][:120],
+                                      "matched": round(sc / self.index.total, 3)} for sc, k in ranked[:3]],
+                      "coverage": round(coverage, 3), "lead": round(lead, 3)})
+        mem_id, text = self.rows[j][0], self.rows[j][1]
+        t1 = time.time()
+        ids, null, start, pt = encode(question, text, self.s.vocab)
+        with self.s.lock:
+            best, nul, ans = predict(self.s.answer, self.s.ptr, ids, null, start, pt)
+        margin = best - nul
+        trace.append({"stage": "read", "ms": round(1000 * (time.time() - t1)), "memory": mem_id,
+                      "span": original_span(ans, text), "pointer_margin": round(margin, 2)})
+        p = self.s.p_know(coverage, lead, margin)
+        known = bool(ans) and p > 0.5
+        trace.append({"stage": "decide", "ms": 0, "p_know": round(p, 3), "answered": known,
+                      "rule": "answer when the learned probability of knowing is above 0.5"})
+        why = {"coverage": round(coverage, 3), "lead": round(lead, 3), "confidence": round(margin, 2),
+               "closest_memory": mem_id, "ms": round(1000 * (time.time() - t0))}
+        reply = Reply("ask", original_span(ans, text) if known else "", known=known, memory_ids=[mem_id],
+                      evidence=text, why=why, confidence=round(p, 3), trace=trace)
+        return reply
+
+    def handle(self, message: str, device: str = "") -> Reply:
+        """Hear what the person means and do it; every step goes into the reply's trace."""
+        t0 = time.time()
+        kind, probs = self.s.hear(message)
+        trace = [{"stage": "hear", "ms": round(1000 * (time.time() - t0)), "heard": kind, "probabilities": probs}]
+        if kind == "ask":
+            with self.lock:                                   # never read the index while a tell rebuilds it
+                reply = self.ask(message, trace)
+        elif kind == "do":
+            trace.append({"stage": "do", "ms": 0, "detail": "device and app control is not built yet"})
+            reply = Reply("do", "", known=False, why={"reason": "device and app control is not built yet"},
+                          confidence=probs[kind], trace=trace)
+        else:
+            t1 = time.time()
+            ids = self.tell(message, device=device)
+            trace.append({"stage": "remember", "ms": round(1000 * (time.time() - t1)), "memories": ids,
+                          "detail": f"stored and learned into personal rows (lr {LEARN_LR:g}, {LEARN_STEPS} steps)"})
+            reply = Reply("tell", "", memory_ids=ids, confidence=probs[kind], trace=trace)
+        reply.why["ms_total"] = round(1000 * (time.time() - t0))
+        return reply
+
+    # ── conversations ───────────────────────────────────────────────────────────────────────
+    def threads(self) -> list[dict]:
+        with self.lock:
+            return [{"id": i, "title": t, "created": c, "updated": u}
+                    for i, t, c, u in self.db.execute("SELECT id, title, created, updated FROM threads ORDER BY updated DESC")]
+
+    def new_thread(self, title: str = "New chat") -> int:
+        with self.lock:
+            now = time.time()
+            cur = self.db.execute("INSERT INTO threads (title, created, updated) VALUES (?, ?, ?)", (title, now, now))
+            self.db.commit()
+            return cur.lastrowid
+
+    def delete_thread(self, thread_id: int) -> None:
+        with self.lock:
+            self.db.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
+            self.db.execute("DELETE FROM threads WHERE id = ?", (thread_id,))
+            self.db.commit()
+
+    def rename_thread(self, thread_id: int, title: str) -> None:
+        with self.lock:
+            self.db.execute("UPDATE threads SET title = ? WHERE id = ?", (title, thread_id))
+            self.db.commit()
+
+    def messages(self, thread_id: int) -> list[dict]:
+        with self.lock:
+            return [{"id": i, "role": r, "text": t, "meta": json.loads(m or "{}"), "created": c}
+                    for i, r, t, m, c in self.db.execute(
+                        "SELECT id, role, text, meta, created FROM messages WHERE thread_id = ? ORDER BY id", (thread_id,))]
+
+    def add_message(self, thread_id: int, role: str, text: str, meta: dict | None = None) -> int:
+        with self.lock:
+            now = time.time()
+            cur = self.db.execute("INSERT INTO messages (thread_id, role, text, meta, created) VALUES (?, ?, ?, ?, ?)",
+                                  (thread_id, role, text, json.dumps(meta or {}), now))
+            self.db.execute("UPDATE threads SET updated = ? WHERE id = ?", (now, thread_id))
+            self.db.commit()
+            return cur.lastrowid
+

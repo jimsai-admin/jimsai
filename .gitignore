@@ -69,3 +69,6 @@ benchmarks/data/
 # Reading-comprehension eval data (NaijaRC is CC-BY-NC: research eval only, never shipped)
 experiments/qa/data/
 experiments/qa/results/
+
+# MLM - JimsAI: every person's brain (memories, personal rows, accounts, auth secret) - never commit
+data/mlm_users/
