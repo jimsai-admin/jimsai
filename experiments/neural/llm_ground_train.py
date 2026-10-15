@@ -106,6 +106,9 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--debug-steps", type=int, default=0, help="print every step's loss for this many steps, then stop")
+    ap.add_argument("--no-checkpointing", action="store_true", help="turn gradient checkpointing off")
+    ap.add_argument("--fp32", action="store_true", help="compute in full precision (no fp16), e.g. for adapters")
     ap.add_argument("--accum", type=int, default=1, help="add gradients over this many batches (same effective batch, less memory)")
     ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
     ap.add_argument("--adapters", type=int, default=0, help="LoRA rank: freeze the base, train only adapters (0 = full fine-tune)")
@@ -117,10 +120,12 @@ def main() -> int:
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float32).to(dev)
-    lm.gradient_checkpointing_enable()
+    if not a.no_checkpointing:
+        lm.gradient_checkpointing_enable()
     if a.adapters:
         from peft import LoraConfig, get_peft_model
-        lm.enable_input_require_grads()
+        if not a.no_checkpointing:
+            lm.enable_input_require_grads()
         lm = get_peft_model(lm, LoraConfig(r=a.adapters, lora_alpha=2 * a.adapters, lora_dropout=0.05, task_type="CAUSAL_LM",
                                            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
         trainable = sum(p.numel() for p in lm.parameters() if p.requires_grad)
@@ -156,9 +161,9 @@ def main() -> int:
         return pi + ti, [-100] * len(pi) + ti
 
     opt = torch.optim.AdamW([p for p in lm.parameters() if p.requires_grad], lr=a.lr, weight_decay=0.0)
-    scaler = torch.amp.GradScaler("cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=not a.fp32)
     lm.train()
-    t0, tot, steps = time.time(), 0.0, 0
+    t0, tot, steps, skipped = time.time(), 0.0, 0, 0
     total_steps = a.epochs * len(examples) // (a.batch * a.accum)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 100) * max(0.0, 1 - s / max(total_steps, 1)))
     for ep in range(a.epochs):
@@ -169,8 +174,23 @@ def main() -> int:
             ids = torch.tensor([x + [tok.pad_token_id] * (n - len(x)) for x, _ in batch], device=dev)
             lab = torch.tensor([y + [-100] * (n - len(y)) for _, y in batch], device=dev)
             att = torch.tensor([[1] * len(x) + [0] * (n - len(x)) for x, _ in batch], device=dev)
-            with torch.autocast("cuda", dtype=torch.float16):
+            with torch.autocast("cuda", dtype=torch.float16, enabled=not a.fp32):
                 loss = lm(input_ids=ids, attention_mask=att, labels=lab).loss / a.accum
+            if not torch.isfinite(loss):
+                # a non-finite loss is never applied: drop this batch's gradients and count it
+                skipped += 1
+                opt.zero_grad()
+                if skipped <= 5:
+                    print(f"  skipped a non-finite loss at batch {i // a.batch} (seq {ids.shape[1]}, "
+                          f"labelled {int((lab != -100).sum())})", flush=True)
+                continue
+            if a.debug_steps:
+                labelled = int((lab != -100).sum())
+                print(f"  debug step {i // a.batch}: loss {float(loss.detach()):.4f} labelled tokens {labelled} "
+                      f"seq {ids.shape[1]} scale {scaler.get_scale():.0f}", flush=True)
+                if i // a.batch >= a.debug_steps:
+                    print("debug done", flush=True)
+                    return 0
             scaler.scale(loss).backward()
             micro = i // a.batch + 1
             if micro % a.accum:
@@ -187,6 +207,18 @@ def main() -> int:
                 print(f"  step {steps:,}/{total_steps:,} loss {tot / 200:.3f} {(time.time() - t0) / 60:.1f} min", flush=True)
                 tot = 0.0
     lm.eval()
+    print(f"skipped non-finite batches: {skipped}", flush=True)
+    bad = [n for n, p in lm.named_parameters() if p.requires_grad and not torch.isfinite(p).all()]
+    if bad:
+        raise SystemExit(f"refusing to save: non-finite weights in {len(bad)} tensors, e.g. {bad[:3]}")
+    with torch.no_grad():
+        probe = tok.apply_chat_template([{"role": "user", "content": "What is 2 + 7?"}], tokenize=False, add_generation_prompt=True)
+        enc = tok(probe, return_tensors="pt").to(dev)
+        said = tok.decode(lm.generate(**enc, max_new_tokens=16, do_sample=False)[0][enc["input_ids"].shape[1]:],
+                          skip_special_tokens=True).strip()
+    print(f"sanity probe before saving: 'What is 2 + 7?' -> {said!r}", flush=True)
+    if not said:
+        raise SystemExit("refusing to save: the model produces no text")
     if a.adapters:
         lm.save_pretrained(a.out + "-adapter")             # the added parts alone (a few MB)
         lm = lm.merge_and_unload()
