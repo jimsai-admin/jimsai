@@ -10,5 +10,6 @@
   "llm": {
     "path": "jimsai-360m-mix",
     "k": 5
-  }
+  },
+  "hearing": "intent_school2_v2"
 }

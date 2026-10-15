@@ -30,10 +30,15 @@ def main() -> int:
     from mlm.brain import Brain
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         b = Brain("product", Path(d))
+        told_ok = True
         for fact in ["My name is Ajibewa Irekanmi", "I am 23 years old", "My brother - Iyiola is 21",
-                     "My mum's name is Asabi", "I schooled in AUCA"]:
+                     "My mum's name is Asabi", "I schooled in AUCA",
+                     # typed by the owner; the first hearing head took it for a question (tell 47% vs ask 48%)
+                     "So middle name is Johnson, I am a programmer with about 6+ years of experience. I love to build "
+                     "and love build solutions to any problems like and engineer"]:
             r = b.handle(fact)
-            print(f"tell {fact!r} -> {r.kind}", flush=True)
+            told_ok &= r.kind == "tell"
+            print(f"{'PASS' if r.kind == 'tell' else 'FAIL'} tell {fact[:60]!r} -> heard as {r.kind}", flush=True)
         cases = [
             ("What is my name", lambda r: r.known and "ajibewa" in r.text.lower()),
             ("Where did i attend my school?", lambda r: r.known and "auca" in r.text.lower()),
@@ -42,7 +47,8 @@ def main() -> int:
             ("What is my sister's name?", lambda r: not r.known or not r.memory_ids),   # never told: no memory may be cited
             ("What is 2 + 7?", lambda r: r.known and "9" in r.text and not r.memory_ids),   # solved, and no false citation
         ]
-        ok = True
+        cases.append(("What is my middle name?", lambda r: r.known and "johnson" in r.text.lower()))
+        ok = told_ok
         for q, test in cases:
             r = b.handle(q)
             passed = bool(test(r))

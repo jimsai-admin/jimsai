@@ -1,0 +1,36 @@
+{
+  "brain": "school2",
+  "train_lines": 18394,
+  "classes": [
+    "tell",
+    "ask",
+    "do"
+  ],
+  "held_conversation_no_mark": {
+    "accuracy_pct": 80.6,
+    "tell_heard_right_pct": 85.2,
+    "ask_heard_right_pct": 76.0
+  },
+  "real_queries_vs_web_sentences": {
+    "accuracy_pct": 91.3,
+    "tell_heard_right_pct": 91.2,
+    "ask_heard_right_pct": 91.4
+  },
+  "massive_test": {
+    "accuracy_pct": 88.4,
+    "tell_heard_right_pct": 50.0,
+    "ask_heard_right_pct": 85.3,
+    "do_heard_right_pct": 93.5
+  },
+  "longmemeval_test_told_vs_asked": {
+    "accuracy_pct": 94.6,
+    "tell_heard_right_pct": 95.0,
+    "ask_heard_right_pct": 93.8
+  },
+  "owner_probe": {
+    "text": "So middle name is Johnson, I am a programmer with about 6+ years of experience. I love to build and love build solutions to any problems like and engineer",
+    "tell": 0.766,
+    "ask": 0.204,
+    "do": 0.03
+  }
+}
