@@ -3,6 +3,7 @@
 import { Activity, Check, ChevronDown, Copy, RotateCcw, Undo2 } from "lucide-react";
 import { useState } from "react";
 import type { Message, TraceStep } from "../lib/api";
+import Markdown from "./Markdown";
 import { t } from "../lib/strings";
 
 function replyText(m: Message): string {
@@ -105,7 +106,11 @@ function Evidence({ m }: { m: Message }) {
         {meta.known ? t.fromMemory : t.closestMemory}
         <ChevronDown size={14} className={open ? "rot" : ""} />
       </button>
-      {open && <blockquote>{meta.evidence}</blockquote>}
+      {open && (
+        <blockquote>
+          <Markdown text={meta.evidence} />
+        </blockquote>
+      )}
     </div>
   );
 }
@@ -168,7 +173,9 @@ function ReplyBody({ m, question, onUndo, onRetry }: Props) {
 
   return (
     <>
-      <div className={`answer ${refused ? "refused" : ""}`}>{text}</div>
+      <div className={`answer ${refused ? "refused" : ""}`}>
+        <Markdown text={text} />
+      </div>
       {meta?.kind === "ask" && <Evidence m={m} />}
       <div className="actions">
         {meta?.kind === "tell" && meta.memory_ids.length > 0 && (
