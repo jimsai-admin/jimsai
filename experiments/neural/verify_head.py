@@ -131,6 +131,26 @@ def locomo_cases(pipe, rng, convs) -> list[dict]:
     return out
 
 
+def lme_cases(pipe, rng, items) -> list[dict]:
+    """LongMemEval (first-person personal memory): the whole history and small stores."""
+    out = []
+    for q in items:
+        present = not q["abstention"]
+        golds = q["answers"] if present else None
+        out.append({**pipe.run(q["memories"], q["question"], golds, present), "source": "lme", "split": q["split"],
+                    "size": "full", "cat": 5 if not present else 1})
+        ev = [i for i in q["evidence"] if i < len(q["memories"])]
+        rest = [i for i in range(len(q["memories"])) if i not in set(ev)]
+        for size in SIZES:
+            others = rng.sample(rest, min(size, len(rest)))
+            if present and ev and size > len(ev):
+                out.append({**pipe.run([q["memories"][i] for i in ev + others[:size - len(ev)]], q["question"], golds, True),
+                            "source": "lme", "split": q["split"], "size": size, "cat": 1})
+            out.append({**pipe.run([q["memories"][i] for i in others], q["question"], golds, False),
+                        "source": "lme", "split": q["split"], "size": size, "cat": 1})
+    return out
+
+
 class Verifier(nn.Module):
     def __init__(self, brain):
         super().__init__()
@@ -173,6 +193,7 @@ def main() -> int:
     ap.add_argument("--coqa", type=int, default=6000)
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--smoke", action="store_true", help="tiny run to check the plumbing")
+    ap.add_argument("--lme", default="", help="add LongMemEval (lme.py): 's' or 'oracle' history file")
     a = ap.parse_args()
     torch.manual_seed(0)
     rng = random.Random(101)
@@ -187,9 +208,14 @@ def main() -> int:
     rows = store_cases(pipe, sq, [m for _, m, _ in sq], rng, "squad")
     rows += store_cases(pipe, cq, [m for _, m, _ in cq], rng, "coqa")
     rows += locomo_cases(pipe, rng, convs)
+    if a.lme:
+        from lme import load as lme_load
+        rows += lme_cases(pipe, rng, lme_load(a.lme))
     print(f"pipeline cases {len(rows):,} in {(time.time() - t0) / 60:.1f} min", flush=True)
-    train = [r for r in rows if r["source"] != "locomo" or r["conv"] < 2]
+    train = [r for r in rows if (r["source"] == "locomo" and r["conv"] < 2) or (r["source"] == "lme" and r["split"] == "train")
+             or r["source"] in ("squad", "coqa")]
     test = [r for r in rows if r["source"] == "locomo" and r["conv"] >= 2]
+    test_lme = [r for r in rows if r["source"] == "lme" and r["split"] == "test"]
     del pipe
     torch.cuda.empty_cache()
 
@@ -226,9 +252,10 @@ def main() -> int:
         print(f"  epoch {ep + 1}: loss {tot / max(1, len(train) // 32):.3f}", flush=True)
     ver.eval()
     with torch.no_grad():
-        for i in range(0, len(test), 64):
-            for r, z in zip(test[i:i + 64], ver(test[i:i + 64], vocab).tolist()):
-                r["p"] = z
+        for rows_ in (test, test_lme):
+            for i in range(0, len(rows_), 64):
+                for r, z in zip(rows_[i:i + 64], ver(rows_[i:i + 64], vocab).tolist()):
+                    r["p"] = z
     learned = lambda r: r["p"] > 0
     full = [r for r in test if r["size"] == "full"]
     res = {"brain": a.name, "tune": a.tune, "train_cases": len(train), "positives": pos,
@@ -236,11 +263,18 @@ def main() -> int:
            "test_small_stores_2_9": {str(z): {"three_signals": tally([r for r in test if r["size"] == z], three),
                                               "learned_verifier": tally([r for r in test if r["size"] == z], learned)}
                                      for z in SIZES}}
+    if test_lme:
+        lf = [r for r in test_lme if r["size"] == "full"]
+        res["lme_test_full_history"] = {"three_signals": tally(lf, three), "learned_verifier": tally(lf, learned)}
+        res["lme_test_small_stores"] = {str(z): {"three_signals": tally([r for r in test_lme if r["size"] == z], three),
+                                                 "learned_verifier": tally([r for r in test_lme if r["size"] == z], learned)}
+                                        for z in SIZES}
+        print("lme", json.dumps(res["lme_test_full_history"]), flush=True)
     print(json.dumps(res["test_full_conversations_2_9"]), flush=True)
     torch.save({"head": ver.head.state_dict(), "base": a.name, "tune": a.tune,
                 "tuned_brain": {k: v.cpu() for k, v in brain.state_dict().items()}, "result": res},
-               L.CKPT / f"verify_{a.name}_tune{a.tune}.pt")
-    (L.RESULTS / f"verify_head_{a.name}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+               L.CKPT / f"verify_{a.name}_tune{a.tune}{'_lme' if a.lme else ''}.pt")
+    (L.RESULTS / f"verify_head_{a.name}{'_lme' if a.lme else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 
