@@ -1,0 +1,48 @@
+{
+  "new: wide conversational pointer + rule+learned finder": {
+    "config": {
+      "pointer": "pointer_wide_school_conv2",
+      "finder": "finder_school2_tune2",
+      "concept_layer": false,
+      "refusal": "pointer_wide_school_conv2.fused_words.conv_refusal.json"
+    },
+    "answerable": {
+      "right": 8.1,
+      "wrong": 31.3,
+      "refused": 60.6,
+      "n": 1224
+    },
+    "adversarial": {
+      "refused": 63.5,
+      "made_up": 36.5,
+      "n": 375
+    },
+    "by_kind": {
+      "1": {
+        "right": 3.3,
+        "wrong": 31.0,
+        "refused": 65.7,
+        "n": 239
+      },
+      "2": {
+        "right": 2.7,
+        "wrong": 37.6,
+        "refused": 59.7,
+        "n": 258
+      },
+      "4": {
+        "right": 11.6,
+        "wrong": 29.2,
+        "refused": 59.3,
+        "n": 727
+      },
+      "5": {
+        "right": 0.0,
+        "wrong": 36.5,
+        "refused": 63.5,
+        "n": 375
+      }
+    },
+    "minutes": 1.2
+  }
+}

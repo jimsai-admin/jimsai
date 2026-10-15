@@ -374,6 +374,12 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - Quality at equal words, two seeds per arm (small brain, 20M words): perplexity 121.7 vs 122.2, next reply 30.1 vs 29.8, BLiMP 61.8 vs 61.5. Seed-to-seed spread is 6.1 perplexity, so there is no quality drop. EWoK and LAMBADA are equal.
     - Corrected weekly estimate: Kaggle gives 30 GPU-hours per account per week (not 168). Upper bound at training-step speed: about 5.7B words/week per account; this short test's end-to-end rate gives about 2.8B. **The real long-run rate must be measured (GPU utilisation, data loading, evaluation cadence, session limits) before it is used for any schedule.** An earlier "4.6B/week on one T4" was wrong.
   - **Faster live learning** (`mlm/brain.py`): the memory block is last, so everything before its rows is computed once (`memlm.before_memory`). Same rows, deltas equal within 1e-6, **about 2.3× faster** per memory on CPU. Exact forgetting is unaffected (it uses the stored deltas).
+  - **CLL out of the finder** (`finder_ablation.py`): words-only vs with the CLL concept layer, same held-out questions. LoCoMo first pick 36.8 vs 36.5 (rule + learned 39.9 vs 39.8), top 5 58.7 vs 57.8, TriviaQA-web 56.0 vs 54.7, NQ 73.3 vs 75.0 (within noise). End to end with each finder's own "I don't know": words-only is equal or better, and the whole path runs 2.5–4× faster. **All CLL hand rules (anagram typo repair, name guesses from length and capitals, sentence-start rules, word lists) leave the answer path;** the server finder is words-only.
+  - **"I don't know" across regimes** (LoCoMo conversations 2–9, made-up rate when the fact is absent):
+    - Trained on Wikipedia/search stores of all sizes: full conversations 64.5%; stores of 1 / 3 / 10 / 30 memories 0.6 / 3.8 / 4.1 / 10.6%.
+    - Trained on full conversations only: full 26.7% (right 5.6, wrong 19.0), but it answered "who is the president of france" from a single unrelated memory.
+    - Trained on conversations of all sizes: full 36.5% (right 8.1, wrong 31.3); small 7.4 / 8.6 / 8.4 / 11.4%.
+    - **A three-signal logistic decision cannot serve both a 3-memory brain and a 500-memory one.** The pick rule must score full and small stores together (a new person's brain starts small). The server keeps the configuration proven at every size until the learned verifier (`verify_head.py`) reports.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |

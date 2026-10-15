@@ -1,0 +1,82 @@
+{
+  "current: school2 pointer + word-vote finder": {
+    "answerable": {
+      "right": 5.7,
+      "wrong": 28.7,
+      "refused": 65.6,
+      "n": 1224
+    },
+    "adversarial": {
+      "refused": 69.6,
+      "made_up": 30.4,
+      "n": 375
+    },
+    "by_kind": {
+      "1": {
+        "right": 1.7,
+        "wrong": 27.2,
+        "refused": 71.1,
+        "n": 239
+      },
+      "2": {
+        "right": 1.9,
+        "wrong": 30.6,
+        "refused": 67.4,
+        "n": 258
+      },
+      "4": {
+        "right": 8.4,
+        "wrong": 28.5,
+        "refused": 63.1,
+        "n": 727
+      },
+      "5": {
+        "right": 0.0,
+        "wrong": 30.4,
+        "refused": 69.6,
+        "n": 375
+      }
+    },
+    "minutes": 2.6
+  },
+  "new: wide conversational pointer + rule+learned finder": {
+    "answerable": {
+      "right": 5.6,
+      "wrong": 19.0,
+      "refused": 75.3,
+      "n": 1224
+    },
+    "adversarial": {
+      "refused": 73.3,
+      "made_up": 26.7,
+      "n": 375
+    },
+    "by_kind": {
+      "1": {
+        "right": 2.9,
+        "wrong": 14.2,
+        "refused": 82.8,
+        "n": 239
+      },
+      "2": {
+        "right": 2.3,
+        "wrong": 29.1,
+        "refused": 68.6,
+        "n": 258
+      },
+      "4": {
+        "right": 7.7,
+        "wrong": 17.1,
+        "refused": 75.2,
+        "n": 727
+      },
+      "5": {
+        "right": 0.0,
+        "wrong": 26.7,
+        "refused": 73.3,
+        "n": 375
+      }
+    },
+    "minutes": 9.6
+  }
+}

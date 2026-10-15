@@ -1,0 +1,1 @@
+{"label": "refusal_sizes", "cmd": "run_chain.py '../../mlm/conv_refusal.py --words-only --only-fused' '../../mlm/e2e_eval.py --words-only --conv --only-new'", "rc": 0, "seconds": 425}

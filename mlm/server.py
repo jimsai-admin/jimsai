@@ -249,8 +249,13 @@ def base(user: dict = Depends(need("base.read"))) -> dict:
         f = Path(__file__).resolve().parents[1] / "experiments" / "neural" / "results" / name
         if f.exists():
             results[key] = json.loads(f.read_text(encoding="utf-8"))
-    refusal = json.loads((CKPT / f"{POINTER}.word_vote.refusal.json").read_text(encoding="utf-8"))
-    results["refusal"] = {k: v for k, v in refusal.items() if k != "model"}
+    from mlm.brain import PICKS
+    if PICKS.get("evidence", {}).get("end_to_end_pick"):
+        results["end_to_end"] = PICKS["evidence"]["end_to_end_pick"]       # LoCoMo find -> read -> decide
+    ref_name = PICKS.get("refusal") or f"{POINTER}.word_vote.refusal.json"
+    if (CKPT / ref_name).exists():
+        refusal = json.loads((CKPT / ref_name).read_text(encoding="utf-8"))
+        results["refusal"] = {k: v for k, v in refusal.items() if k != "model"}
     return {
         "name": ck["base"], "pointer": POINTER, "parameters": params, "config": cfg,
         "lifetime_words": base_ck.get("lifetime_words"), "grown_from": base_ck.get("grown_from"),

@@ -25,7 +25,7 @@ NEURAL = ROOT / "experiments" / "neural"
 sys.path.insert(0, str(NEURAL))
 import live_train as L  # noqa: E402
 import paragraph_linked as PL  # noqa: E402
-from answer_pointer import Pointer, encode, predict  # noqa: E402
+from answer_pointer import DEV, Pointer, encode, predict  # noqa: E402
 from memlm import load_checkpoint  # noqa: E402
 from memory_index import FusedIndex, MemoryIndex, background_df  # noqa: E402
 from written_answers import f1  # noqa: E402
@@ -36,8 +36,13 @@ CONFIGS = {
 }
 
 
+if "--only-new" in sys.argv:                 # the run's account may hold only the new pair's models
+    CONFIGS = {k: v for k, v in CONFIGS.items() if k.startswith("new")}
+
+
 def conversations():
-    data = json.loads((NEURAL / "data" / "locomo" / "locomo10.json").read_text(encoding="utf-8"))
+    from conv_pointer import LOCOMO_URL, fetch                 # downloads it where it is missing (Kaggle)
+    data = json.loads(fetch(LOCOMO_URL, NEURAL / "data" / "locomo" / "locomo10.json").read_text(encoding="utf-8"))
     for ci, conv in enumerate(data):
         if ci < 2:
             continue
@@ -49,23 +54,31 @@ def conversations():
 
 def main() -> int:
     torch.set_num_threads(4)
-    shadow, bg = PL.cll(), background_df()
+    # --words-only: the finder without the CLL concept layer (finder_ablation.py: same quality)
+    shadow, bg = (None if "--words-only" in sys.argv else PL.cll()), background_df()
     out = {}
     for label, (pointer, finder_name) in CONFIGS.items():
         ck = torch.load(L.CKPT / f"{pointer}.pt", map_location="cpu")
         model, vocab, _ = load_checkpoint(L.CKPT / f"{ck['base']}.pt")
         if ck.get("tuned_brain"):
             model.load_state_dict(ck["tuned_brain"])
-        model.cpu().eval()
+        model.to(DEV).eval()                  # GPU on Kaggle, CPU elsewhere
         ptr = Pointer(model.embed.weight.shape[1])
         ptr.load_state_dict(ck["pointer"])
-        ptr.eval()
+        ptr.to(DEV).eval()
         kind = "fused" if finder_name else "word_vote"
-        ref = json.loads((L.CKPT / f"{pointer}.{kind}.refusal.json").read_text(encoding="utf-8"))["model"]
+        if shadow is None:
+            kind = "fusedwords" if finder_name else "words"
+        # the "I don't know" model: the conversation-trained one when asked (--conv), else the general one
+        conv = L.CKPT / f"{pointer}.{('fused' if finder_name else 'word_vote') + ('_words' if shadow is None else '')}.conv_refusal.json"
+        ref_file = conv if "--conv" in sys.argv else L.CKPT / f"{pointer}.{kind}.refusal.json"
+        ref = json.loads(ref_file.read_text(encoding="utf-8"))["model"]
         finder = None
         if finder_name:
             from dense_finder import load_finder
             finder = load_finder(finder_name)
+            if torch.cuda.is_available():
+                finder = finder.cuda()
         def knows(cov, lead, margin):
             z = [(a - m) / s for a, m, s in zip([cov, lead, margin], ref["mean"], ref["sd"])]
             return ref["weights"][0] + sum(w * x for w, x in zip(ref["weights"][1:], z)) > 0
@@ -100,12 +113,15 @@ def main() -> int:
                 tally["answerable"][res] += 1
                 bk[res] += 1
         pct = lambda d: {k: (round(100 * v / d["n"], 1) if k != "n" else v) for k, v in d.items()}
-        out[label] = {"answerable": pct(tally["answerable"]), "adversarial": pct(tally["adversarial"]),
+        out[label] = {"config": {"pointer": pointer, "finder": finder_name, "concept_layer": shadow is not None,
+                                 "refusal": ref_file.name},
+                      "answerable": pct(tally["answerable"]), "adversarial": pct(tally["adversarial"]),
                       "by_kind": {str(k): pct(v) for k, v in sorted(by_kind.items())},
                       "minutes": round((time.time() - t0) / 60, 1)}
         print(label, json.dumps(out[label]), flush=True)
         del model, finder
-    (NEURAL / "results" / "e2e_locomo.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    tag = ("_words" if shadow is None else "") + ("_conv" if "--conv" in sys.argv else "")
+    (NEURAL / "results" / f"e2e_locomo{tag}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return 0
 
 

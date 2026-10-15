@@ -15,6 +15,10 @@ Every trained part writes its held-out scores; this reads them and writes mlm/pi
             answer for >= 25% of held-out QA2D questions AND passes a held-out perspective test
             (it must answer about the asker as "you", learned from data). The first writer
             answered "what does my sister do" with "my sister is a nurse." - not used.
+  end to end  the final say: every configuration run through mlm/e2e_eval.py (LoCoMo
+            conversations 2-9: find -> read -> decide) is scored right - wrong - made up (correct
+            answers count for, confident wrong answers and answers to absent facts count
+            against, equally); the highest wins and sets pointer, finder and "I don't know" model
   refusal   every pick needs its own "I don't know" model (learned_refusal.py for that pointer
             and finder); a pointer/finder pair without one is not used
 The server never picks by date; a newer part that measures worse is not used.
@@ -77,9 +81,35 @@ def main() -> int:
     picks.setdefault("finder", {"kind": "word_vote"})
     # a pair is only usable with its own refusal model; otherwise fall back to the proven pair
     kind = "fused" if picks["finder"]["kind"] in ("fused", "learned") else "word_vote"
-    if not (CKPT / f"{picks.get('pointer')}.{kind}.refusal.json").exists():
+    if not picks.get("refusal") and not (CKPT / f"{picks.get('pointer')}.{kind}.refusal.json").exists():
         evidence["fallback"] = f"no {kind} refusal model for {picks.get('pointer')}; using the proven pair"
         picks["pointer"], picks["finder"] = "pointer_school2_tune2", {"kind": "word_vote"}
+    # end to end: the final say over pointer + finder + "I don't know"
+    E2E_LABELS = {"current": ("pointer_school2_tune2", None), "new": ("pointer_wide_school_conv2", "finder_school2_tune2")}
+    best = None
+    for f, r in _load("e2e_locomo*.json"):
+        words, conv = "_words" in f.name, "_conv" in f.name
+        for label, v in r.items():
+            cfg = v.get("config")
+            if not cfg:
+                pointer, finder = E2E_LABELS[label.split(":")[0]]
+                kind = ("fused" if finder else "word_vote")
+                cfg = {"pointer": pointer, "finder": finder, "concept_layer": not words,
+                       "refusal": (f"{pointer}.{kind}{'_words' if words else ''}.conv_refusal.json" if conv else
+                                   f"{pointer}.{(kind if not words else ('fusedwords' if finder else 'words'))}.refusal.json")}
+            a, adv = v["answerable"], v["adversarial"]
+            score = a["right"] - a["wrong"] - adv["made_up"]
+            row = {"file": f.name, "label": label, **cfg, "right": a["right"], "wrong": a["wrong"], "made_up": adv["made_up"],
+                   "score": round(score, 1)}
+            evidence.setdefault("end_to_end", []).append(row)
+            if (CKPT / f"{cfg['pointer']}.pt").exists() and (CKPT / cfg["refusal"]).exists() and (best is None or score > best["score"]):
+                best = row
+    if best:
+        picks["pointer"], picks["refusal"] = best["pointer"], best["refusal"]
+        picks["finder"] = ({"kind": "fused", "checkpoint": best["finder"], "fusion_weight": 0.5,
+                            "concept_layer": best["concept_layer"]} if best["finder"]
+                           else {"kind": "word_vote", "concept_layer": best["concept_layer"]})
+        evidence["end_to_end_pick"] = best
     # splitter
     for f, r in _load("multi_intent.json"):
         mix = r.get("MixSNIPS_clean", {})

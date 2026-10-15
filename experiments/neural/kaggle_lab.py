@@ -82,6 +82,12 @@ def stage_code(dst: Path) -> None:
         shutil.copy(f, dst / "neural" / f.name)
     for f in ("run_mdb.py", "realize.py", "store.py"):
         shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
+    (dst / "mlm").mkdir()                                     # the core's evaluation scripts run on Kaggle too
+    for f in (ROOT / "mlm").glob("*.py"):
+        shutil.copy(f, dst / "mlm" / f.name)
+    (dst / "neural_ckpt_json").mkdir()                        # small model files ("I don't know" models, picks)
+    for f in (HERE / "checkpoints").glob("*.json"):
+        shutil.copy(f, dst / "neural_ckpt_json" / f.name)
 
 
 def stage_extra(dst: Path) -> None:
@@ -208,6 +214,10 @@ if find("squad_v2_train.parquet"):
 shutil.copy(find("vocab.json"), neural / "checkpoints" / "vocab.json")
 for pt in glob.glob(str(IN / "**" / "*.pt"), recursive=True):
     shutil.copy(pt, neural / "checkpoints" / Path(pt).name)
+for js in glob.glob(str(IN / "**" / "neural_ckpt_json" / "*.json"), recursive=True):
+    shutil.copy(js, neural / "checkpoints" / Path(js).name)
+if find("conv_refusal.py"):
+    shutil.copytree(find("conv_refusal.py").parent, root / "mlm")
 cache = Path("/kaggle/working/jims-artifacts")
 src = find("concept-model__lexicon.jsonl")
 if src:
@@ -216,11 +226,15 @@ if src:
 os.chdir(neural)
 import torch; print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", flush=True)
 t0 = time.time()
-r = subprocess.run([sys.executable] + CMD.split(), capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+import shlex
+r = subprocess.run([sys.executable] + shlex.split(CMD), capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
 Path(f"/kaggle/working/{LABEL}.log").write_text(r.stdout + r.stderr)
 print("rc", r.returncode, (r.stdout + r.stderr)[-3000:], flush=True)
 for f in glob.glob(str(neural / "results" / "*.json")):
     shutil.copy(f, "/kaggle/working/")
+Path("/kaggle/working/ckpt_json").mkdir(exist_ok=True)
+for f in glob.glob(str(neural / "checkpoints" / "*.json")):
+    shutil.copy(f, "/kaggle/working/ckpt_json/")
 for f in glob.glob(str(neural / "checkpoints" / "*.pt")):
     if not glob.glob(str(IN / "**" / Path(f).name), recursive=True):
         shutil.copy(f, "/kaggle/working/")

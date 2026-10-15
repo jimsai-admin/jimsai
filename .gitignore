@@ -72,3 +72,4 @@ experiments/qa/results/
 
 # MLM - JimsAI: every person's brain (memories, personal rows, accounts, auth secret) - never commit
 data/mlm_users/
+mlm/picks.pending.json

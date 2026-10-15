@@ -1,0 +1,30 @@
+{
+  "word_vote_with_cll": {
+    "locomo_top1": 36.5,
+    "locomo_top5": 57.8,
+    "locomo_questions": 1305,
+    "nq_top1": 75.0,
+    "trivia_top1": 54.7
+  },
+  "word_vote_words_only": {
+    "locomo_top1": 36.8,
+    "locomo_top5": 58.7,
+    "locomo_questions": 1305,
+    "nq_top1": 73.3,
+    "trivia_top1": 56.0
+  },
+  "rule_plus_learned_with_cll": {
+    "locomo_top1": 39.8,
+    "locomo_top5": 60.9,
+    "locomo_questions": 1305,
+    "nq_top1": 78.0,
+    "trivia_top1": 55.3
+  },
+  "rule_plus_learned_words_only": {
+    "locomo_top1": 39.9,
+    "locomo_top5": 61.1,
+    "locomo_questions": 1305,
+    "nq_top1": 76.7,
+    "trivia_top1": 55.7
+  }
+}

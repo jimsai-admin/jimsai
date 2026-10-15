@@ -53,6 +53,10 @@ POINTER = os.environ.get("JIMS_MLM_POINTER", PICKS.get("pointer", "pointer_schoo
 SPLITTER = PICKS.get("splitter")
 FINDER = PICKS.get("finder", {"kind": "word_vote"})          # word_vote | fused (rule + learned finder)
 _FUSED = FINDER.get("kind") in ("fused", "learned")
+# The CLL concept layer is out of the answer path unless a pick asks for it: words-only finding
+# scored the same (finder_ablation.py) and better end to end (e2e_locomo_words*.json)
+_CONCEPTS = bool(FINDER.get("concept_layer", False))
+REFUSAL_FILE = PICKS.get("refusal")                 # the "I don't know" model chosen end to end
 WRITER = PICKS.get("writer")
 # Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
 # nats/word gained:      told    same person's other turns   general text
@@ -92,7 +96,7 @@ class Shared:
 
     def __init__(self):
         torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
-        self.shadow = PL.cll()
+        self.shadow = PL.cll() if _CONCEPTS else None
         self.bg = background_df()
         ck = torch.load(CKPT / f"{POINTER}.pt", map_location="cpu")
         # answering brain: the base brain with the pointer's tuned top layers
@@ -104,7 +108,8 @@ class Shared:
         self.ptr.load_state_dict(ck["pointer"])
         self.ptr.eval()
         # the untuned base brain: hearing (the head was learned on it) and personal rows
-        intent = torch.load(CKPT / f"intent_{ck['base']}.pt", map_location="cpu")
+        # hearing is its own part (learned on the base brain it runs on), whatever brain answers
+        intent = torch.load(CKPT / f"{PICKS.get('hearing', 'intent_school2')}.pt", map_location="cpu")
         self.base, _, _ = load_checkpoint(CKPT / f"{intent['brain']}.pt")
         self.base.cpu().eval()
         for brain in (self.answer, self.base):
@@ -114,7 +119,8 @@ class Shared:
         self.intent_mean, self.intent_sd = intent["mean"], intent["sd"]
         self.intent_head = torch.nn.Linear(intent["mean"].shape[0], len(self.intent_classes))
         self.intent_head.load_state_dict(intent["head"])
-        ref = json.loads((CKPT / f"{POINTER}.{'fused' if _FUSED else 'word_vote'}.refusal.json").read_text(encoding="utf-8"))
+        default_ref = f"{POINTER}.{('fused' if _FUSED else 'word_vote') if _CONCEPTS else ('fusedwords' if _FUSED else 'words')}.refusal.json"
+        ref = json.loads((CKPT / (REFUSAL_FILE or default_ref)).read_text(encoding="utf-8"))
         self.finder = None
         if _FUSED:
             from dense_finder import load_finder

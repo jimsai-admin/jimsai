@@ -87,11 +87,14 @@ def main() -> int:
     if finder == "word_vote":
         from memory_index import MemoryIndex
         index = MemoryIndex(PL.cll())
-    elif finder.startswith("fused:"):
+    elif finder == "words":                                  # words only: no CLL concept layer (finder_ablation.py)
+        from memory_index import MemoryIndex
+        index = MemoryIndex(None)
+    elif finder.startswith(("fused:", "fusedwords:")):
         from dense_finder import load_finder
         from memory_index import FusedIndex
-        _, fname, w = finder.split(":")
-        index = FusedIndex(PL.cll(), load_finder(fname), vocab, float(w))
+        kind, fname, w = finder.split(":")
+        index = FusedIndex(PL.cll() if kind == "fused" else None, load_finder(fname), vocab, float(w))
     else:
         index = PL.ConceptIndex(PL.cll())
     for c, _ in held:

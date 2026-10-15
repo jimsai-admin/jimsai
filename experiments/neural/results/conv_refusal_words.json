@@ -1,0 +1,70 @@
+{
+  "word_vote": {
+    "pointer": "pointer_school2_tune2",
+    "finder": null,
+    "train_cases_conversations_0_1": 291,
+    "test_conversations_2_9": {
+      "previous_decision": {
+        "answerable": {
+          "n": 1224,
+          "right_pct": 5.7,
+          "wrong_pct": 31.1,
+          "refused_pct": 63.2
+        },
+        "adversarial": {
+          "n": 375,
+          "refused_pct": 65.3,
+          "made_up_pct": 34.7
+        }
+      },
+      "learned_on_conversations": {
+        "answerable": {
+          "n": 1224,
+          "right_pct": 5.7,
+          "wrong_pct": 28.7,
+          "refused_pct": 65.6
+        },
+        "adversarial": {
+          "n": 375,
+          "refused_pct": 69.6,
+          "made_up_pct": 30.4
+        }
+      }
+    },
+    "finder_concept_layer": false
+  },
+  "fused": {
+    "pointer": "pointer_wide_school_conv2",
+    "finder": "finder_school2_tune2",
+    "train_cases_conversations_0_1": 291,
+    "test_conversations_2_9": {
+      "previous_decision": {
+        "answerable": {
+          "n": 1224,
+          "right_pct": 10.2,
+          "wrong_pct": 57.4,
+          "refused_pct": 32.4
+        },
+        "adversarial": {
+          "n": 375,
+          "refused_pct": 35.5,
+          "made_up_pct": 64.5
+        }
+      },
+      "learned_on_conversations": {
+        "answerable": {
+          "n": 1224,
+          "right_pct": 5.6,
+          "wrong_pct": 19.0,
+          "refused_pct": 75.3
+        },
+        "adversarial": {
+          "n": 375,
+          "refused_pct": 73.3,
+          "made_up_pct": 26.7
+        }
+      }
+    },
+    "finder_concept_layer": false
+  }
+}
