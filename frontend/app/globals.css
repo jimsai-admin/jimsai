@@ -395,3 +395,4 @@ input, textarea { font: inherit; color: inherit; }
 }
 @keyframes caret { to { visibility: hidden; } }
 .sourceNote { margin: 0; font-size: 13px; color: var(--muted); }
+.banner.previewBanner { color: var(--text); border: 1px solid var(--border); background: var(--side); font-size: 13px; }

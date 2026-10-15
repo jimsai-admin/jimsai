@@ -475,6 +475,18 @@ class Brain:
         cited = [top[int(n) - 1] for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(top)]
         cited = list(dict.fromkeys(cited))
         answer = re.sub(r"\s*\[\d+\]", "", text).strip()
+        # the model checks its own citations: a memory it cannot back as holding the answer is dropped
+        # (the reader sometimes attached a memory to a general answer like "2 + 7 = 9")
+        dropped = []
+        if cited and not refused:
+            from llm_reader import citation_support
+            with self.s.lock:
+                support = {k: citation_support(self.s.llm, tok, question, answer, self.rows[k][1]) for k in cited}
+            dropped = [k for k in cited if support[k] < 0.5]
+            cited = [k for k in cited if support[k] >= 0.5]
+            trace.append({"stage": "check", "ms": 0, "detail": "checked its own citations",
+                          "support": {str(self.rows[k][0]): round(v, 3) for k, v in support.items()},
+                          "dropped_memories": [self.rows[k][0] for k in dropped]})
         source = "memory" if cited else ("none" if refused else "general")
         trace.append({"stage": "write", "ms": round(1000 * (time.time() - t1)), "detail": text[:300],
                       "tokens": len(new), "mean_token_probability": round(conf, 3)})

@@ -21,6 +21,7 @@ export default function ChatApp() {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [status, setStatus] = useState<"ok" | "warming" | "offline">("ok");
   const [dark, setDark] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -38,6 +39,7 @@ export default function ChatApp() {
   useEffect(() => {
     if (!session.user) return;
     refresh();
+    api.health().then((h) => setPreview(h.preview)).catch(() => undefined);
     setDark(document.documentElement.getAttribute("data-theme") === "dark" ||
       (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches));
     if (window.innerWidth >= 900) setSidebar(true);
@@ -172,6 +174,7 @@ export default function ChatApp() {
         </header>
 
         {status !== "ok" && <div className={`banner ${status}`}>{status === "offline" ? t.offline : t.warming}</div>}
+        {preview && <div className="banner previewBanner">{t.preview}: {preview}</div>}
 
         {empty ? (
           <div className="welcome">

@@ -143,7 +143,8 @@ def warm() -> None:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "ready": Shared._inst is not None}
+    # a preview build has not passed every product check yet; the interface says so
+    return {"ok": True, "ready": Shared._inst is not None, "preview": os.environ.get("JIMS_MLM_PREVIEW", "") or None}
 
 
 @app.get("/api/threads")

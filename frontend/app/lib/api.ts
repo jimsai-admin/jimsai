@@ -3,7 +3,7 @@ export const API = process.env.NEXT_PUBLIC_JIMS_API ?? "http://localhost:8000";
 export type Thread = { id: number; title: string; created: number; updated: number };
 
 export type TraceStep = {
-  stage: "hear" | "find" | "read" | "decide" | "remember" | "do" | "split" | "write";
+  stage: "hear" | "find" | "read" | "decide" | "remember" | "do" | "split" | "write" | "check";
   ms: number;
   [key: string]: unknown;
 };
@@ -111,7 +111,7 @@ export const api = {
   users: () => call<{ users: User[]; roles: Record<string, string[]>; permissions: Record<string, string> }>("/api/admin/users"),
   updateUser: (id: number, patch: { role?: string; disabled?: boolean }) =>
     call<User>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
-  health: () => call<{ ok: boolean; ready: boolean }>("/api/health"),
+  health: () => call<{ ok: boolean; ready: boolean; preview: string | null }>("/api/health"),
   threads: () => call<Thread[]>("/api/threads"),
   messages: (id: number) => call<Message[]>(`/api/threads/${id}/messages`),
   renameThread: (id: number, title: string) =>

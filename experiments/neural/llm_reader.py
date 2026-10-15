@@ -38,6 +38,20 @@ SYSTEM = ("You are JimsAI, a personal assistant with a memory of what the user t
 SIZES = (3, 10, 30)
 
 
+@torch.no_grad()
+def citation_support(lm, tok, question: str, answer: str, memory: str) -> float:
+    """The model's own judgement: P(Yes) / (P(Yes) + P(No)) that the memory holds the answer.
+    Used to drop citations it cannot back (the reader sometimes cites a memory for a general answer)."""
+    msgs = [{"role": "user", "content": f"Memory: {memory[:500]}\nQuestion: {question}\nAnswer: {answer}\n"
+                                        "Does the memory contain the information given in the answer? Reply Yes or No."}]
+    enc = tok(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True), return_tensors="pt").to(lm.device)
+    logits = lm(**enc).logits[0, -1].float()
+    yes = [tok.encode(w, add_special_tokens=False)[0] for w in ("Yes", " Yes")]
+    no = [tok.encode(w, add_special_tokens=False)[0] for w in ("No", " No")]
+    py, pn = torch.logsumexp(logits[yes], 0), torch.logsumexp(logits[no], 0)
+    return float(torch.sigmoid(py - pn))
+
+
 def recall_f1(pred: str, gold: str) -> tuple[float, float]:
     p, g = norm(pred), norm(gold)
     same = sum((Counter(p) & Counter(g)).values())
@@ -54,6 +68,8 @@ def main() -> int:
     ap.add_argument("--file", default="s")
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--gsm8k", type=int, default=200, help="GSM8K test problems for task solving (0 = skip)")
+    ap.add_argument("--verify-citations", action="store_true",
+                    help="drop citations the model itself judges unsupported (citation_support < 0.5)")
     ap.add_argument("--plain-general", action="store_true",
                     help="ask the general probes and GSM8K with no JimsAI instruction (the raw model's own ability)")
     a = ap.parse_args()
@@ -101,6 +117,7 @@ def main() -> int:
                 idx.add(m)
             top = [j for _, j in idx.rank(q["question"])[:a.k]]
             cases.append({"q": q, "size": size, "present": pres, "top": top, "evidence": evidence,
+                          "mems": [store[j] for j in top],
                           "prompt": prompt(q["question"], [store[j] for j in top])})
     t0 = time.time()
     outs = generate([c["prompt"] for c in cases])
@@ -114,16 +131,23 @@ def main() -> int:
                                "wrong_pct": pc(sum(r["said"] and not r["right"] for r in A), len(A)),
                                "refused_pct": pc(sum(not r["said"] for r in A), len(A)),
                                "mean_f1_when_answering": round(100 * sum(r["f1"] for r in A if r["said"]) / max(1, sum(r["said"] for r in A)), 1),
-                               "cited_an_evidence_memory_pct": pc(sum(r["cited_evidence"] for r in A if r["said"]), sum(r["said"] for r in A))},
-                "absent": {"n": len(B), "made_up_pct": pc(sum(r["said"] for r in B), len(B))}}
+                               "cited_an_evidence_memory_pct": pc(sum(r["cited_evidence"] for r in A if r["said"]), sum(r["said"] for r in A)),
+                               "cited_a_non_evidence_memory_pct": pc(sum(r["false_citation"] for r in A if r["said"]), sum(r["said"] for r in A))},
+                "absent": {"n": len(B), "made_up_pct": pc(sum(r["said"] for r in B), len(B)),
+                           "cited_a_memory_pct": pc(sum(r["false_citation"] for r in B if r["said"]), len(B))}}
 
     rows = []
     for c, o in zip(cases, outs):
         said = not re.match(r"\s*i\s*don'?t\s*know", o, flags=re.I)        # the format the model was asked for
         rec, f = recall_f1(o, c["q"]["answers"][0])
         cites = [int(n) - 1 for n in re.findall(r"\[(\d+)\]", o) if 0 < int(n) <= len(c["top"])]
+        if a.verify_citations and said and cites:
+            ans = re.sub(r"\s*\[\d+\]", "", o).strip()
+            mems_ = c["mems"]
+            cites = [i for i in cites if citation_support(lm, tok, c["q"]["question"], ans, mems_[i]) >= 0.5]
         rows.append({"size": c["size"], "present": c["present"], "said": said, "right": c["present"] and said and rec >= 0.5,
-                     "f1": f, "cited_evidence": any(c["top"][i] in c["evidence"] for i in cites)})
+                     "f1": f, "cited_evidence": any(c["top"][i] in c["evidence"] for i in cites),
+                     "false_citation": any(c["top"][i] not in c["evidence"] for i in cites)})
     res = {"model": a.model, "k": a.k, "test_questions": len(data), "full_history": tally([r for r in rows if r["size"] == "full"]),
            "small_stores": {str(z): tally([r for r in rows if r["size"] == z]) for z in SIZES}}
     score = lambda t: t["answerable"]["right_pct"] - t["answerable"]["wrong_pct"] - t["absent"]["made_up_pct"]
@@ -155,7 +179,7 @@ def main() -> int:
         ok = sum(last_number(o) == x["answer"].split("####")[-1].strip().replace(",", "") for o, x in zip(outs_g, gs))
         res["gsm8k"] = {"n": len(gs), "accuracy_pct": round(100 * ok / len(gs), 1)}
     print(json.dumps({k: v for k, v in res.items() if k not in ("samples",)}, indent=1), flush=True)
-    (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}{'_verified' if a.verify_citations else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 
