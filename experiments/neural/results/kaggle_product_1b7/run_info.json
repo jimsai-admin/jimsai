@@ -1,0 +1,1 @@
+{"label": "product_1b7", "cmd": "run_chain.py '-m pip install -q fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7.json' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_1b7.json' '../../mlm/check_server.py'", "rc": 1, "seconds": 130}

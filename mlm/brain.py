@@ -149,7 +149,8 @@ class Shared:
             path = Path(os.environ.get("JIMS_MLM_LLM", "")) if os.environ.get("JIMS_MLM_LLM") else CKPT / LLM["path"]
             if not path.exists():                          # on Kaggle the model arrives as an earlier run's output
                 import glob as _glob
-                hits = _glob.glob(f"/kaggle/input/**/{LLM['path']}/config.json", recursive=True)
+                hits = (_glob.glob(f"/kaggle/working/{LLM['path']}/config.json")
+                        or _glob.glob(f"/kaggle/input/**/{LLM['path']}/config.json", recursive=True))
                 path = Path(hits[0]).parent if hits else path
             self.llm_tok = AutoTokenizer.from_pretrained(path)
             if self.llm_tok.pad_token is None:

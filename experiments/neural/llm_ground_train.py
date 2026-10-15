@@ -45,6 +45,9 @@ from llm_reader import SYSTEM
 from memory_index import MemoryIndex, background_df
 
 SIZES = (3, 10, 30)
+# share of general / reasoning examples shown WITH unrelated personal memories: JimsAI-1.7B refused
+# "What is 2 + 7?" when the owner's memories (ages, names) were in view (product check, 2026-10-16)
+MEM_SHARE = 0.5
 IDK = "I don't know."
 
 
@@ -137,6 +140,33 @@ def build(bg, k: int, rng, n_squad: int, sentences: dict | None = None, cite_all
     return out
 
 
+def multihop_examples(n: int, bg, k: int, rng, cite_all: bool) -> list[tuple[str, list[str], str]]:
+    """HotpotQA distractor train: every sentence of the ten paragraphs is a memory ("Title: sentence");
+    the answer needs the supporting sentences from two paragraphs, so the target cites every one retrieved."""
+    from datasets import load_dataset
+    ds = load_dataset("hotpotqa/hotpot_qa", "distractor", split="train").shuffle(seed=3).select(range(n))
+    out = []
+    for r in ds:
+        mems, ev = [], set()
+        support = set(zip(r["supporting_facts"]["title"], r["supporting_facts"]["sent_id"]))
+        for title, sents in zip(r["context"]["title"], r["context"]["sentences"]):
+            for i, sent in enumerate(sents):
+                if (title, i) in support:
+                    ev.add(len(mems))
+                mems.append(f"{title}: {sent.strip()}")
+        idx = MemoryIndex(None, bg)
+        for m in mems:
+            idx.add(m)
+        top = [j for _, j in idx.rank(r["question"])[:k]]
+        hits = [n_ for n_, j in enumerate(top) if j in ev]
+        if not cite_all:
+            hits = hits[:1]
+        # the answer is given only when every supporting sentence was found; otherwise it cannot be backed
+        target = (f"{r['answer']} " + "".join(f"[{h + 1}]" for h in hits)) if ev <= {top[h] for h in hits} else IDK
+        out.append((r["question"], [mems[j] for j in top], target))
+    return out
+
+
 def reasoning_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], str]]:
     """Open, licensed data for reasoning and conversation (a quarter each); half are shown with unrelated
     memories so the reader learns they do not apply to general questions."""
@@ -167,7 +197,7 @@ def reasoning_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str
             by_parent[r["parent_id"]] = r["text"]
     rng.shuffle(roots)
     out += [(r["text"], by_parent[r["message_id"]]) for r in roots if r["message_id"] in by_parent][:q]
-    return [(u, rng.sample(pool, 5) if rng.random() < 0.5 else [], t) for u, t in out]
+    return [(u, rng.sample(pool, 5) if rng.random() < MEM_SHARE else [], t) for u, t in out]
 
 
 def main() -> int:
@@ -184,6 +214,10 @@ def main() -> int:
     ap.add_argument("--fp32", action="store_true", help="compute in full precision (no fp16), e.g. for adapters")
     ap.add_argument("--sentences", default="", help="perspective_targets.json: answer questions about the user as 'you'")
     ap.add_argument("--cite-all", action="store_true", help="cite every retrieved memory that holds the answer")
+    ap.add_argument("--general-mem-share", type=float, default=0.5,
+                    help="share of general/reasoning examples shown with unrelated personal memories")
+    ap.add_argument("--multihop", type=int, default=0,
+                    help="HotpotQA (CC-BY-SA) questions whose answer needs two sources: cite both")
     ap.add_argument("--reasoning", type=int, default=0,
                     help="open reasoning + conversation examples: GSM8K train (worked steps), ARC and CommonsenseQA "
                          "train (science / everyday reasoning), OpenAssistant oasst2 (human conversations)")
@@ -222,7 +256,13 @@ def main() -> int:
         path = a.sentences if Path(a.sentences).exists() else (_glob.glob(f"/kaggle/input/**/{Path(a.sentences).name}", recursive=True) or [a.sentences])[0]
         sentences = json.loads(Path(path).read_text(encoding="utf-8"))
         print(f"second-person replies for {len(sentences):,} questions about the user", flush=True)
+    global MEM_SHARE
+    MEM_SHARE = a.general_mem_share
     examples = build(background_df(), a.k, random.Random(5), a.squad, sentences, a.cite_all, a.compound)
+    if a.multihop:
+        mh = multihop_examples(a.multihop, background_df(), a.k, random.Random(19), a.cite_all)
+        examples += mh
+        print(f"two-source (HotpotQA) examples {len(mh):,}", flush=True)
     idk = sum(t == IDK for _, _, t in examples)
     if a.general:
         from datasets import load_dataset
@@ -237,7 +277,7 @@ def main() -> int:
                 u = next((m["content"] for m in msgs if m["role"] == "user"), None)
                 r = next((m["content"] for m in msgs if m["role"] == "assistant"), None)
                 if u and r:
-                    mems = rng.sample(pool, 5) if rng.random() < 0.5 else []
+                    mems = rng.sample(pool, 5) if rng.random() < MEM_SHARE else []
                     gen.append((u, mems, r))
         examples += gen
         if a.reasoning:
