@@ -1,0 +1,140 @@
+"""llm_reader.py — Phase 0 of MLM on a pretrained model: does an open small LM read JimsAI's memories better?
+
+Same pipeline shape as the core, with the reader swapped:
+  find     JimsAI's finder (word vote, words only) picks the top --k memories of the user's history
+  read     SmolLM2-360M-Instruct (HuggingFaceTB, Apache-2.0) reads the numbered memories and the
+           question; it is told to answer only from them, cite the memory number, or reply
+           "I don't know" (instructions in the prompt; no code rule decides the answer)
+  score    LongMemEval TEST questions (lme.py split), full histories and small stores (3/10/30
+           memories, answer present or absent), the same tally as lme_eval.py:
+           answerable right / wrong / refused, made up when the fact is absent.
+           A generated sentence is longer than the gold answer, so "right" = the answer covers at
+           least half of the gold answer's words (recall >= 0.5); word F1 is reported too.
+           Also: how often the cited memory is one that holds the answer.
+  probes   a few everyday messages with no memories (conversation, arithmetic), printed as they are
+Baseline to beat (from-scratch MLM, full history): right 9.3 / wrong 27.9 / made up 15.4.
+Run (Kaggle GPU, internet on): llm_reader.py --model HuggingFaceTB/SmolLM2-360M-Instruct
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import re
+import time
+from collections import Counter
+
+import torch
+
+import live_train as L
+from lme import load
+from memory_index import MemoryIndex, background_df
+from written_answers import norm
+
+SYSTEM = ("You are JimsAI, a personal memory assistant. Answer the question using only the numbered memories. "
+          "Give a short answer and cite the memory you used like [2]. If the memories do not contain the answer, "
+          "reply exactly: I don't know.")
+SIZES = (3, 10, 30)
+
+
+def recall_f1(pred: str, gold: str) -> tuple[float, float]:
+    p, g = norm(pred), norm(gold)
+    same = sum((Counter(p) & Counter(g)).values())
+    if not same:
+        return 0.0, 0.0
+    r, pr = same / len(g), same / len(p)
+    return r, 2 * pr * r / (pr + r)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="HuggingFaceTB/SmolLM2-360M-Instruct")
+    ap.add_argument("--k", type=int, default=5)
+    ap.add_argument("--file", default="s")
+    ap.add_argument("--batch", type=int, default=16)
+    a = ap.parse_args()
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    tok = AutoTokenizer.from_pretrained(a.model)
+    tok.padding_side = "left"
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval()
+    bg = background_df()
+    data = [q for q in load(a.file) if q["split"] == "test"]
+    rng = random.Random(7)
+
+    def prompt(question: str, mems: list[str]) -> str:
+        listed = "\n".join(f"[{i + 1}] {m[:700]}" for i, m in enumerate(mems)) or "(no memories)"
+        msgs = [{"role": "system", "content": SYSTEM},
+                {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
+        return tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+
+    @torch.no_grad()
+    def generate(prompts: list[str]) -> list[str]:
+        out = []
+        for i in range(0, len(prompts), a.batch):
+            enc = tok(prompts[i:i + a.batch], return_tensors="pt", padding=True, truncation=True, max_length=3000).to(dev)
+            g = lm.generate(**enc, max_new_tokens=64, do_sample=False, pad_token_id=tok.pad_token_id)
+            out += [tok.decode(x[enc["input_ids"].shape[1]:], skip_special_tokens=True).strip() for x in g]
+        return out
+
+    # build every case first, then generate in batches
+    cases = []
+    for q in data:
+        present = not q["abstention"]
+        stores = [("full", q["memories"], set(q["evidence"]), present)]
+        ev = [i for i in q["evidence"] if i < len(q["memories"])]
+        rest = [i for i in range(len(q["memories"])) if i not in set(ev)]
+        for z in SIZES:
+            others = rng.sample(rest, min(z, len(rest)))
+            if present and ev and z > len(ev):
+                stores.append((z, [q["memories"][i] for i in ev + others[:z - len(ev)]], set(range(len(ev))), True))
+            stores.append((z, [q["memories"][i] for i in others], set(), False))
+        for size, store, evidence, pres in stores:
+            idx = MemoryIndex(None, bg)
+            for m in store:
+                idx.add(m)
+            top = [j for _, j in idx.rank(q["question"])[:a.k]]
+            cases.append({"q": q, "size": size, "present": pres, "top": top, "evidence": evidence,
+                          "prompt": prompt(q["question"], [store[j] for j in top])})
+    t0 = time.time()
+    outs = generate([c["prompt"] for c in cases])
+    print(f"{len(cases)} generations in {(time.time() - t0) / 60:.1f} min", flush=True)
+
+    def tally(rows):
+        A = [r for r in rows if r["present"]]
+        B = [r for r in rows if not r["present"]]
+        pc = lambda k, n: round(100 * k / max(n, 1), 1)
+        return {"answerable": {"n": len(A), "right_pct": pc(sum(r["said"] and r["right"] for r in A), len(A)),
+                               "wrong_pct": pc(sum(r["said"] and not r["right"] for r in A), len(A)),
+                               "refused_pct": pc(sum(not r["said"] for r in A), len(A)),
+                               "mean_f1_when_answering": round(100 * sum(r["f1"] for r in A if r["said"]) / max(1, sum(r["said"] for r in A)), 1),
+                               "cited_an_evidence_memory_pct": pc(sum(r["cited_evidence"] for r in A if r["said"]), sum(r["said"] for r in A))},
+                "absent": {"n": len(B), "made_up_pct": pc(sum(r["said"] for r in B), len(B))}}
+
+    rows = []
+    for c, o in zip(cases, outs):
+        said = not re.match(r"\s*i\s*don'?t\s*know", o, flags=re.I)        # the format the model was asked for
+        rec, f = recall_f1(o, c["q"]["answers"][0])
+        cites = [int(n) - 1 for n in re.findall(r"\[(\d+)\]", o) if 0 < int(n) <= len(c["top"])]
+        rows.append({"size": c["size"], "present": c["present"], "said": said, "right": c["present"] and said and rec >= 0.5,
+                     "f1": f, "cited_evidence": any(c["top"][i] in c["evidence"] for i in cites)})
+    res = {"model": a.model, "k": a.k, "test_questions": len(data), "full_history": tally([r for r in rows if r["size"] == "full"]),
+           "small_stores": {str(z): tally([r for r in rows if r["size"] == z]) for z in SIZES}}
+    score = lambda t: t["answerable"]["right_pct"] - t["answerable"]["wrong_pct"] - t["absent"]["made_up_pct"]
+    res["score_full"] = round(score(res["full_history"]), 1)
+    res["score_mean_full_and_small"] = round(sum(score(t) for t in [res["full_history"], *res["small_stores"].values()]) / 4, 1)
+    res["samples"] = [{"question": c["q"]["question"], "gold": c["q"]["answers"][0], "said": o} for c, o in
+                      zip(cases, outs) if c["size"] == "full"][:12]
+    probes = ["How are you today?", "What is 2 + 7?", "Can you help me plan a short trip to Ibadan this weekend?",
+              "Write one sentence about why sleep matters."]
+    res["probes"] = dict(zip(probes, generate([tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False,
+                                                                         add_generation_prompt=True) for p in probes])))
+    print(json.dumps({k: v for k, v in res.items() if k not in ("samples",)}, indent=1), flush=True)
+    (L.RESULTS / f"llm_reader_{a.model.split('/')[-1]}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
