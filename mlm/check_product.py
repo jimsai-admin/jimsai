@@ -48,6 +48,9 @@ def main() -> int:
             ("What is 2 + 7?", lambda r: r.known and "9" in r.text and not r.memory_ids),   # solved, and no false citation
         ]
         cases.append(("What is my middle name?", lambda r: r.known and "johnson" in r.text.lower()))
+        # typed by the owner 2026-10-15: an answer that needs two memories, and two questions in one message
+        cases.append(("What is my full name?", lambda r: r.known and "ajibewa" in r.text.lower() and "johnson" in r.text.lower()))
+        cases.append(("middle name? and what is 2 + 4=?", lambda r: r.known and "johnson" in r.text.lower() and "6" in r.text))
         ok = told_ok
         for q, test in cases:
             r = b.handle(q)

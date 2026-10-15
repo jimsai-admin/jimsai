@@ -26,7 +26,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
-ACCOUNTS = {"1": ("jimsai", "KAGGLE_API_TOKEN"), "2": ("jimstechinnovations", "KAGGLE_API_TOKEN_2")}   # 2 = brother's account, used with permission
+ACCOUNTS = {"1": ("jimsai", "KAGGLE_API_TOKEN"), "2": ("jimstechinnovations", "KAGGLE_API_TOKEN_2"),   # 2 = brother's account, used with permission
+            "3": ("gabrielikogor7", "KAGGLE_API_TOKEN_3")}                                                # 3 = added by the owner 2026-10-15
 ACCOUNT = os.getenv("JIMS_KAGGLE_ACCOUNT", "1")
 USER, TOKEN_VAR = ACCOUNTS[ACCOUNT]
 DATA_SLUG, CODE_SLUG, KERNEL_SLUG, CKPT_SLUG = "jimsai-lab-data", "jimsai-lab-code", "jimsai-lab-run", "jimsai-lab-ckpt"
@@ -66,7 +67,9 @@ def kaggle(*args: str, check: bool = True) -> str:
 
 
 def stage_data(dst: Path) -> None:
-    for d in ("babylm10M", "babylm100M", "wiki80M", "filter-data", "lambada", "ewok"):
+    # JIMS_DATA_MIN=1: only what the language-model jobs need (a new account need not carry the 1.3 GB library)
+    names = ("babylm10M",) if os.getenv("JIMS_DATA_MIN") else ("babylm10M", "babylm100M", "wiki80M", "filter-data", "lambada", "ewok")
+    for d in names:
         if (HERE / "data" / d).exists():
             link_tree(HERE / "data" / d, dst / d)
     link_or_copy(HERE / "checkpoints" / "vocab.json", dst / "vocab.json")
@@ -98,12 +101,16 @@ def stage_extra(dst: Path) -> None:
     cache = Path(os.getenv("JIMS_ARTIFACT_CACHE") or Path(tempfile.gettempdir()) / "jims-artifacts")
     (dst / "jims-artifacts").mkdir()
     for f in CLL_FILES:
+        if not (cache / f).exists():                 # the CLL layer is out of the answer path; skip it when absent
+            continue
         link_or_copy(cache / f, dst / "jims-artifacts" / f)
         if (cache / (f + ".etag")).exists():
             link_or_copy(cache / (f + ".etag"), dst / "jims-artifacts" / (f + ".etag"))
     link_or_copy(ROOT / "benchmarks" / "data" / "squad_v2_validation.parquet", dst / "squad_v2_validation.parquet")
     link_or_copy(ROOT / "experiments" / "concept_model" / "data" / "squad_v2_train.parquet", dst / "squad_v2_train.parquet")
     link_or_copy(HERE / "data" / "filler_5000.json", dst / "filler_5000.json")
+    if (HERE / "data" / "word_df_babylm10M.json").exists():                       # word rarity, so jobs need not recount it
+        link_or_copy(HERE / "data" / "word_df_babylm10M.json", dst / "word_df_babylm10M.json")
     if (HERE / "data" / "mrqa" / "real_queries.parquet").exists():               # real-world questions (NQ, TriviaQA-web)
         link_or_copy(HERE / "data" / "mrqa" / "real_queries.parquet", dst / "real_queries.parquet")
 
@@ -206,6 +213,8 @@ for d in ("babylm10M", "babylm100M", "wiki80M", "filter-data", "lambada", "ewok"
         os.symlink(Path(hit[0]).parent, data / d)
 if find("filler_5000.json"):
     shutil.copy(find("filler_5000.json"), data / "filler_5000.json")
+if find("word_df_babylm10M.json"):
+    shutil.copy(find("word_df_babylm10M.json"), data / "word_df_babylm10M.json")
 if find("real_queries.parquet"):
     (data / "mrqa").mkdir(exist_ok=True)
     shutil.copy(find("real_queries.parquet"), data / "mrqa" / "real_queries.parquet")

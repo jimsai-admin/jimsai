@@ -27,8 +27,10 @@ Run (Kaggle GPU, internet on): llm_ground_train.py --out /kaggle/working/jimsai-
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import json
 import random
+import re
 import time
 
 import pyarrow.parquet as pq
@@ -46,18 +48,48 @@ SIZES = (3, 10, 30)
 IDK = "I don't know."
 
 
-def build(bg, k: int, rng, n_squad: int) -> list[tuple[str, list[str], str]]:
-    """[(question, retrieved memories, target)]"""
-    out = []
+JOINS = (" ", " and ", ", also ")       # how two questions run together in one message (data, varied)
 
-    def add(question, store, evidence: set, answer: str | None):
+
+def renumber(target: str, old: list[str], new: list[str]) -> str:
+    """Rewrite [n] citations of a target written against `old` memories to their position in `new`."""
+    return re.sub(r"\[(\d+)\]", lambda m: f"[{new.index(old[int(m.group(1)) - 1]) + 1}]", target)
+
+
+def compound(a: tuple, b: tuple, rng) -> tuple:
+    """Two questions in one message, answered in one reply, each part citing its own memories."""
+    (q1, m1, t1), (q2, m2, t2) = a, b
+    mems = m1 + [m for m in m2 if m not in m1]
+    t2 = renumber(t2, m2, mems)
+    target = IDK if (t1 == IDK and t2 == IDK) else f"{t1} {t2}"
+    return (q1.rstrip() + rng.choice(JOINS) + q2[:1].lower() + q2[1:], mems, target)
+
+
+def build(bg, k: int, rng, n_squad: int, sentences: dict | None = None, cite_all: bool = False,
+          n_compound: int = 0) -> list[tuple[str, list[str], str]]:
+    """[(question, retrieved memories, target)]; sentences: second-person replies for questions about
+    the user (perspective_data.py), used in place of the bare answer when available.
+    cite_all: cite every retrieved memory that holds the answer (an answer can need several memories:
+    "What is my full name?" needs the name and the middle name). n_compound: also build messages
+    holding two questions about the same conversation (LoCoMo), answered together."""
+    out = []
+    sentences = sentences or {}
+    groups: dict = {}
+
+    def add(question, store, evidence: set, answer: str | None, group=None):
         idx = MemoryIndex(None, bg)
         for m in store:
             idx.add(m)
         top = [j for _, j in idx.rank(question)[:k]]
-        hit = next((n for n, j in enumerate(top) if j in evidence), None)
-        target = f"{answer} [{hit + 1}]" if (answer and hit is not None) else IDK
-        out.append((question, [store[j] for j in top], target))
+        hits = [n for n, j in enumerate(top) if j in evidence]
+        if not cite_all:
+            hits = hits[:1]
+        said = sentences.get(f"{question}\t{answer}", answer) if answer else answer
+        target = (f"{said} " + "".join(f"[{h + 1}]" for h in hits)) if (answer and hits) else IDK
+        ex = (question, [store[j] for j in top], target)
+        out.append(ex)
+        if group is not None:
+            groups.setdefault(group, []).append(ex)
 
     for q in load("s"):
         if q["split"] != "train":
@@ -82,7 +114,7 @@ def build(bg, k: int, rng, n_squad: int) -> list[tuple[str, list[str], str]]:
             if q.get("category") not in (1, 2, 4, 5):
                 continue
             ev = {dia.index(e) for e in (q.get("evidence") or []) if e in dia}
-            add(q["question"], mems, ev, None if q["category"] == 5 else str(q["answer"]))
+            add(q["question"], mems, ev, None if q["category"] == 5 else str(q["answer"]), group=ci)
     rows = [r for r in pq.read_table(find_squad_train(), columns=["question", "context", "answers"]).to_pylist()]
     rng.shuffle(rows)
     ctxs = [r["context"] for r in rows[:20000]]
@@ -93,6 +125,10 @@ def build(bg, k: int, rng, n_squad: int) -> list[tuple[str, list[str], str]]:
         a = r["answers"]["text"][0] if r["answers"]["text"] else None
         ev = {i for i, p in enumerate(pieces) if a and a.lower() in p.lower()}
         add(r["question"], store, ev, a)
+    for _ in range(n_compound):                                       # two questions about the same conversation
+        g = rng.choice(list(groups)) if groups else None
+        if g is not None and len(groups[g]) > 1:
+            out.append(compound(*rng.sample(groups[g], 2), rng))
     rng.shuffle(out)
     return out
 
@@ -109,6 +145,10 @@ def main() -> int:
     ap.add_argument("--debug-steps", type=int, default=0, help="print every step's loss for this many steps, then stop")
     ap.add_argument("--no-checkpointing", action="store_true", help="turn gradient checkpointing off")
     ap.add_argument("--fp32", action="store_true", help="compute in full precision (no fp16), e.g. for adapters")
+    ap.add_argument("--sentences", default="", help="perspective_targets.json: answer questions about the user as 'you'")
+    ap.add_argument("--cite-all", action="store_true", help="cite every retrieved memory that holds the answer")
+    ap.add_argument("--compound", type=int, default=0, help="messages with two questions about the same conversation")
+    ap.add_argument("--compound-general", type=int, default=0, help="messages with a personal and an everyday question")
     ap.add_argument("--accum", type=int, default=1, help="add gradients over this many batches (same effective batch, less memory)")
     ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
     ap.add_argument("--adapters", type=int, default=0, help="LoRA rank: freeze the base, train only adapters (0 = full fine-tune)")
@@ -130,7 +170,13 @@ def main() -> int:
                                            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
         trainable = sum(p.numel() for p in lm.parameters() if p.requires_grad)
         print(f"adapters: {trainable:,} trainable parameters; base frozen", flush=True)
-    examples = build(background_df(), a.k, random.Random(5), a.squad)
+    sentences = {}
+    if a.sentences:
+        import glob as _glob
+        path = a.sentences if Path(a.sentences).exists() else (_glob.glob(f"/kaggle/input/**/{Path(a.sentences).name}", recursive=True) or [a.sentences])[0]
+        sentences = json.loads(Path(path).read_text(encoding="utf-8"))
+        print(f"second-person replies for {len(sentences):,} questions about the user", flush=True)
+    examples = build(background_df(), a.k, random.Random(5), a.squad, sentences, a.cite_all, a.compound)
     idk = sum(t == IDK for _, _, t in examples)
     if a.general:
         from datasets import load_dataset
@@ -148,6 +194,15 @@ def main() -> int:
                     mems = rng.sample(pool, 5) if rng.random() < 0.5 else []
                     gen.append((u, mems, r))
         examples += gen
+        if a.compound_general:                        # a personal question and a short everyday one in one message
+            from llm_ground_train import compound as _compound
+            crng = random.Random(13)
+            personal = [e for e in examples if e[1] and e not in gen][:5000]
+            short = [g for g in gen if len(g[2]) < 300]
+            for _ in range(min(a.compound_general, len(short))):
+                p_ex, g_ex = crng.choice(personal), crng.choice(short)
+                examples.append(_compound(p_ex, (g_ex[0], [], g_ex[2]), crng))
+            print(f"personal + everyday two-question examples {a.compound_general:,}", flush=True)
         random.Random(11).shuffle(examples)
         print(f"general instruction examples {len(gen):,}", flush=True)
     print(f"training examples {len(examples):,} ({idk:,} 'I don't know')", flush=True)
