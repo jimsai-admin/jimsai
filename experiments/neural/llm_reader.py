@@ -65,7 +65,7 @@ def main() -> int:
     rng = random.Random(7)
 
     def prompt(question: str, mems: list[str]) -> str:
-        listed = "\n".join(f"[{i + 1}] {m[:700]}" for i, m in enumerate(mems)) or "(no memories)"
+        listed = "\n".join(f"[{i + 1}] {m[:500]}" for i, m in enumerate(mems)) or "(no memories)"
         msgs = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
         return tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)

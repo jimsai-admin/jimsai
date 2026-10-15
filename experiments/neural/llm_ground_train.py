@@ -1,0 +1,159 @@
+"""llm_ground_train.py — Phase 1: teach the pretrained reader to answer ONLY from memories, cite them,
+or say "I don't know".
+
+Phase 0 (llm_reader.py): SmolLM2-360M-Instruct reading JimsAI's memories was right 25.9% on
+LongMemEval full histories (from-scratch MLM: 9.3%) but made up an answer to 84.6% of facts never
+told, answered from general knowledge, and rarely refused. A prompt does not make it grounded;
+training does. Examples are built with the SAME retrieval the product uses (JimsAI's word-vote
+finder, top --k memories), so the model learns from the situations it will meet:
+  answer in a retrieved memory   target "<gold answer> [n]"   (n = that memory's number)
+  answer not retrieved / absent  target "I don't know."       (absent fact, removed evidence, or
+                                                                the finder missed it)
+  data   LongMemEval TRAIN half (full histories + stores of 3/10/30), LoCoMo conversations 0-1,
+         SQuAD v2 train (paragraph pieces + other paragraphs; unanswerable -> "I don't know.")
+  train  full fine-tune, loss on the target only, fp16 with loss scaling, --epochs
+Saves the model (Hugging Face format) to --out; llm_reader.py evaluates it on the TEST questions.
+Run (Kaggle GPU, internet on): llm_ground_train.py --out /kaggle/working/jimsai-360m-ground
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+
+import pyarrow.parquet as pq
+import torch
+
+import live_train as L
+import real_qa
+from answer_pointer import find_squad_train
+from conv_pointer import LOCOMO_URL, fetch
+from lme import load
+from llm_reader import SYSTEM
+from memory_index import MemoryIndex, background_df
+
+SIZES = (3, 10, 30)
+IDK = "I don't know."
+
+
+def build(bg, k: int, rng, n_squad: int) -> list[tuple[str, list[str], str]]:
+    """[(question, retrieved memories, target)]"""
+    out = []
+
+    def add(question, store, evidence: set, answer: str | None):
+        idx = MemoryIndex(None, bg)
+        for m in store:
+            idx.add(m)
+        top = [j for _, j in idx.rank(question)[:k]]
+        hit = next((n for n, j in enumerate(top) if j in evidence), None)
+        target = f"{answer} [{hit + 1}]" if (answer and hit is not None) else IDK
+        out.append((question, [store[j] for j in top], target))
+
+    for q in load("s"):
+        if q["split"] != "train":
+            continue
+        ans = None if q["abstention"] else q["answers"][0]
+        add(q["question"], q["memories"], set(q["evidence"]), ans)
+        ev = [i for i in q["evidence"] if i < len(q["memories"])]
+        rest = [i for i in range(len(q["memories"])) if i not in set(ev)]
+        for z in SIZES:
+            others = rng.sample(rest, min(z, len(rest)))
+            if ans and ev and z > len(ev):
+                add(q["question"], [q["memories"][i] for i in ev + others[:z - len(ev)]], set(range(len(ev))), ans)
+            add(q["question"], [q["memories"][i] for i in others], set(), None)
+    for ci, conv in enumerate(json.loads(fetch(LOCOMO_URL, L.HERE / "data" / "locomo" / "locomo10.json").read_text(encoding="utf-8"))):
+        if ci >= 2:
+            break                                                    # conversations 2-9 are test
+        c = conv["conversation"]
+        turns = [t for kk in sorted((kk for kk in c if kk.startswith("session_") and not kk.endswith("date_time")),
+                                     key=lambda kk: int(kk.split("_")[1])) for t in c[kk]]
+        mems, dia = [f"{t['speaker']}: {t['text']}" for t in turns], [t["dia_id"] for t in turns]
+        for q in conv["qa"]:
+            if q.get("category") not in (1, 2, 4, 5):
+                continue
+            ev = {dia.index(e) for e in (q.get("evidence") or []) if e in dia}
+            add(q["question"], mems, ev, None if q["category"] == 5 else str(q["answer"]))
+    rows = [r for r in pq.read_table(find_squad_train(), columns=["question", "context", "answers"]).to_pylist()]
+    rng.shuffle(rows)
+    ctxs = [r["context"] for r in rows[:20000]]
+    for r in rows[:n_squad]:
+        pieces = real_qa.chunks(r["context"], 80)
+        others = [p for c in rng.sample(ctxs, 3) for p in real_qa.chunks(c, 80) if c != r["context"]][:8]
+        store = pieces + others
+        a = r["answers"]["text"][0] if r["answers"]["text"] else None
+        ev = {i for i, p in enumerate(pieces) if a and a.lower() in p.lower()}
+        add(r["question"], store, ev, a)
+    rng.shuffle(out)
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="HuggingFaceTB/SmolLM2-360M-Instruct")
+    ap.add_argument("--out", default="/kaggle/working/jimsai-360m-ground")
+    ap.add_argument("--k", type=int, default=5)
+    ap.add_argument("--squad", type=int, default=8000)
+    ap.add_argument("--epochs", type=int, default=1)
+    ap.add_argument("--lr", type=float, default=2e-5)
+    ap.add_argument("--batch", type=int, default=8)
+    a = ap.parse_args()
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    torch.manual_seed(0)
+    dev = "cuda"
+    tok = AutoTokenizer.from_pretrained(a.model)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float32).to(dev)
+    lm.gradient_checkpointing_enable()
+    examples = build(background_df(), a.k, random.Random(5), a.squad)
+    idk = sum(t == IDK for _, _, t in examples)
+    print(f"training examples {len(examples):,} ({idk:,} 'I don't know')", flush=True)
+
+    def encode(question, mems, target):
+        listed = "\n".join(f"[{i + 1}] {m[:500]}" for i, m in enumerate(mems)) or "(no memories)"
+        msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
+        p = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        pi = tok(p, add_special_tokens=False)["input_ids"][-1800:]
+        ti = tok(target + tok.eos_token, add_special_tokens=False)["input_ids"]
+        return pi + ti, [-100] * len(pi) + ti
+
+    opt = torch.optim.AdamW(lm.parameters(), lr=a.lr, weight_decay=0.0)
+    scaler = torch.amp.GradScaler("cuda")
+    lm.train()
+    t0, tot, steps = time.time(), 0.0, 0
+    total_steps = a.epochs * len(examples) // a.batch
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 100) * max(0.0, 1 - s / max(total_steps, 1)))
+    for ep in range(a.epochs):
+        random.Random(ep).shuffle(examples)
+        for i in range(0, len(examples) - a.batch + 1, a.batch):
+            batch = [encode(*e) for e in examples[i:i + a.batch]]
+            n = max(len(x) for x, _ in batch)
+            ids = torch.tensor([x + [tok.pad_token_id] * (n - len(x)) for x, _ in batch], device=dev)
+            lab = torch.tensor([y + [-100] * (n - len(y)) for _, y in batch], device=dev)
+            att = torch.tensor([[1] * len(x) + [0] * (n - len(x)) for x, _ in batch], device=dev)
+            with torch.autocast("cuda", dtype=torch.float16):
+                loss = lm(input_ids=ids, attention_mask=att, labels=lab).loss
+            opt.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(lm.parameters(), 1.0)
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            tot += float(loss.detach())
+            steps += 1
+            if steps % 200 == 0:
+                print(f"  step {steps:,}/{total_steps:,} loss {tot / 200:.3f} {(time.time() - t0) / 60:.1f} min", flush=True)
+                tot = 0.0
+    lm.eval()
+    lm.save_pretrained(a.out, safe_serialization=True)
+    tok.save_pretrained(a.out)
+    json.dump({"base": a.model, "examples": len(examples), "idk": idk, "epochs": a.epochs, "lr": a.lr, "k": a.k},
+              open(f"{a.out}/jimsai_training.json", "w"))
+    print("saved", a.out, flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

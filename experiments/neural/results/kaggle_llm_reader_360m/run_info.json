@@ -1,0 +1,1 @@
+{"label": "llm_reader_360m", "cmd": "llm_reader.py --model HuggingFaceTB/SmolLM2-360M-Instruct", "rc": 0, "seconds": 482}
