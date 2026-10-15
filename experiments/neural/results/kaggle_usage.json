@@ -157,5 +157,37 @@
     "wall_minutes": 303.5,
     "status": "jimsai/jimsai-lab-wide-wikimix has status \"KernelWorkerStatus.COMPLETE\"",
     "at": "2026-10-14T02:46:45"
+  },
+  {
+    "label": "speed_small_fast",
+    "args": "--corpus babylm100M --layers 10 --d 192 --pos alibi --seq 256 --batch 64 --budget 20000000 --checkpoints 10000000,20000000 --keep-best 0 --fast 1 --label speed_small_fast",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.2,
+    "status": "jimsai/jimsai-lab-speed-small-fast has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-14T14:55:48"
+  },
+  {
+    "label": "speed_small_orig",
+    "args": "--corpus babylm100M --layers 10 --d 192 --pos alibi --seq 256 --batch 64 --budget 20000000 --checkpoints 10000000,20000000 --keep-best 0 --slow-attention --fast 0 --label speed_small_orig",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 14.6,
+    "status": "jimsai/jimsai-lab-speed-small-orig has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-14T14:59:04"
+  },
+  {
+    "label": "speed_small_fast_s1",
+    "args": "--corpus babylm100M --layers 10 --d 192 --pos alibi --seq 256 --batch 64 --budget 20000000 --checkpoints 10000000,20000000 --keep-best 0 --seed 1 --fast 1 --label speed_small_fast_s1",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.1,
+    "status": "jimsai/jimsai-lab-speed-small-fast-s1 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-14T15:12:28"
+  },
+  {
+    "label": "speed_small_orig_s1",
+    "args": "--corpus babylm100M --layers 10 --d 192 --pos alibi --seq 256 --batch 64 --budget 20000000 --checkpoints 10000000,20000000 --keep-best 0 --seed 1 --slow-attention --fast 0 --label speed_small_orig_s1",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 20.2,
+    "status": "jimsai/jimsai-lab-speed-small-orig-s1 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-14T15:21:28"
   }
 ]

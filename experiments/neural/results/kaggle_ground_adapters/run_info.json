@@ -1,0 +1,1 @@
+{"label": "ground_adapters", "cmd": "run_chain.py '-m pip install -q peft' 'llm_ground_train.py --out /kaggle/working/jimsai-360m-lora --general 8000 --adapters 32 --lr 2e-4' 'llm_reader.py --model /kaggle/working/jimsai-360m-lora' 'llm_reader.py --model /kaggle/working/jimsai-360m-lora --plain-general'", "rc": 1, "seconds": 37}

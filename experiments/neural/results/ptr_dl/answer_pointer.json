@@ -1,0 +1,109 @@
+{
+  "school2_tune2_ep1": {
+    "checkpoint": "school2",
+    "tune_layers": 2,
+    "epochs": 1,
+    "train_examples": 129084,
+    "refusal_threshold": -4.262,
+    "clean": {
+      "linked_memory": {
+        "exact_match_pct": 20.0,
+        "f1_pct": 25.8,
+        "refused_pct": 27.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 27.0,
+        "f1_pct": 37.4
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "What do professional athletes seek to boost from breathing oxygen?",
+          "true": "performance",
+          "written": "american football",
+          "refused": true
+        },
+        {
+          "question": "Who claimed that the name Black Death first appeared in 1631?",
+          "true": "Gasquet",
+          "written": "j . i . pontanus",
+          "refused": false
+        },
+        {
+          "question": "How many people, at most, have died of plague in Baghdad? ",
+          "true": "two-thirds of its population",
+          "written": "50 thousand",
+          "refused": false
+        },
+        {
+          "question": "In what year was Hatmanis and Stearn's seminal work in computational complexity received? ",
+          "true": "1965",
+          "written": "2007",
+          "refused": false
+        },
+        {
+          "question": "When was the deportation of Acadians?",
+          "true": "1755",
+          "written": "1755",
+          "refused": false
+        },
+        {
+          "question": "Who masterminded many terror attacks?",
+          "true": "Osama bin Laden",
+          "written": "oxygen",
+          "refused": true
+        }
+      ]
+    },
+    "messy": {
+      "linked_memory": {
+        "exact_match_pct": 17.0,
+        "f1_pct": 24.8,
+        "refused_pct": 3.0
+      },
+      "true_paragraph_no_refusal": {
+        "exact_match_pct": 27.0,
+        "f1_pct": 37.2
+      },
+      "made_up_words_pct": 0.0,
+      "examples": [
+        {
+          "question": "so like what do professional athltees seek to boost from breathing oxygen",
+          "true": "performance",
+          "written": "oxygen masks",
+          "refused": false
+        },
+        {
+          "question": "so like who claimed that the name blcak death first appeared in 1631",
+          "true": "Gasquet",
+          "written": "j . i . pontanus",
+          "refused": false
+        },
+        {
+          "question": "um so how many people, at most, have died of plageu in baghdad?",
+          "true": "two-thirds of its population",
+          "written": "50 thousand",
+          "refused": false
+        },
+        {
+          "question": "hey in what year was hatmansi and stearn's seminal work in computational complexity received?",
+          "true": "1965",
+          "written": "2009",
+          "refused": false
+        },
+        {
+          "question": "pls when was the deportation of acadains",
+          "true": "1755",
+          "written": "1755",
+          "refused": false
+        },
+        {
+          "question": "so like who mastermnided many terror attacks",
+          "true": "Osama bin Laden",
+          "written": "connection",
+          "refused": true
+        }
+      ]
+    }
+  }
+}

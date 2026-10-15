@@ -1,0 +1,42 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "finder": "word_vote",
+  "held_out_questions": 300,
+  "cases": 2400,
+  "test_balanced_accuracy": {
+    "pointer_confidence_only": 0.573,
+    "cll_coverage_only": 0.867,
+    "learned_three_signals": 0.921
+  },
+  "test_balanced_accuracy_by_store_size": {
+    "1": 0.957,
+    "3": 0.943,
+    "10": 0.932,
+    "300": 0.85
+  },
+  "test_answers_when_it_should_pct": 90.0,
+  "test_refuses_when_it_should_pct": 94.1,
+  "model": {
+    "weights": [
+      1.250247480026876,
+      1.2021831454324243,
+      3.947631373991098,
+      0.21976401856081554
+    ],
+    "mean": [
+      0.36009159773338356,
+      0.23382513148359418,
+      -1.2588617019852002
+    ],
+    "sd": [
+      0.26437554442485306,
+      0.2437999399436993,
+      4.191573067517549
+    ],
+    "features": [
+      "cll_coverage",
+      "cll_lead",
+      "pointer_margin"
+    ]
+  }
+}

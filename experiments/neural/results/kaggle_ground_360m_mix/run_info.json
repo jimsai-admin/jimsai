@@ -1,0 +1,1 @@
+{"label": "ground_360m_mix", "cmd": "run_chain.py 'llm_ground_train.py --out /kaggle/working/jimsai-360m-mix --general 8000' 'llm_reader.py --model /kaggle/working/jimsai-360m-mix'", "rc": 2, "seconds": 6}
