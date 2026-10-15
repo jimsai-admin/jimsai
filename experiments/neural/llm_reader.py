@@ -31,9 +31,10 @@ from lme import load
 from memory_index import MemoryIndex, background_df
 from written_answers import norm
 
-SYSTEM = ("You are JimsAI, a personal memory assistant. Answer the question using only the numbered memories. "
-          "Give a short answer and cite the memory you used like [2]. If the memories do not contain the answer, "
-          "reply exactly: I don't know.")
+SYSTEM = ("You are JimsAI, a personal assistant with a memory of what the user told you. For questions about the "
+          "user's own life, answer only from the numbered memories, give a short answer and cite the memory like [2]; "
+          "if the memories do not hold the answer, reply exactly: I don't know. For general questions and tasks, "
+          "answer helpfully and do not cite memories.")
 SIZES = (3, 10, 30)
 
 
@@ -52,6 +53,9 @@ def main() -> int:
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--file", default="s")
     ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--gsm8k", type=int, default=200, help="GSM8K test problems for task solving (0 = skip)")
+    ap.add_argument("--plain-general", action="store_true",
+                    help="ask the general probes and GSM8K with no JimsAI instruction (the raw model's own ability)")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -129,10 +133,29 @@ def main() -> int:
                       zip(cases, outs) if c["size"] == "full"][:12]
     probes = ["How are you today?", "What is 2 + 7?", "Can you help me plan a short trip to Ibadan this weekend?",
               "Write one sentence about why sleep matters."]
-    res["probes"] = dict(zip(probes, generate([tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False,
-                                                                         add_generation_prompt=True) for p in probes])))
+    general_prompt = (lambda text: tok.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
+                                                           add_generation_prompt=True)) if a.plain_general else (lambda text: prompt(text, []))
+    res["general_prompting"] = "plain (no JimsAI instruction)" if a.plain_general else "JimsAI instruction, no memories"
+    res["probes"] = dict(zip(probes, generate([general_prompt(p) for p in probes])))
+    if a.gsm8k:
+        # task solving: grade-school maths word problems (GSM8K test, MIT), final number vs gold
+        from datasets import load_dataset
+        gs = load_dataset("openai/gsm8k", "main", split="test").select(range(a.gsm8k))
+        global_max = 256
+        outs_g = []
+        for i in range(0, len(gs), a.batch):
+            ps = [general_prompt(x["question"]) for x in gs.select(range(i, min(i + a.batch, len(gs))))]
+            enc = tok(ps, return_tensors="pt", padding=True).to(dev)
+            with torch.no_grad():
+                g = lm.generate(**enc, max_new_tokens=global_max, do_sample=False, pad_token_id=tok.pad_token_id)
+            outs_g += [tok.decode(x[enc["input_ids"].shape[1]:], skip_special_tokens=True) for x in g]
+        def last_number(t):
+            nums = re.findall(r"-?\d[\d,]*\.?\d*", t)
+            return nums[-1].replace(",", "").rstrip(".") if nums else None
+        ok = sum(last_number(o) == x["answer"].split("####")[-1].strip().replace(",", "") for o, x in zip(outs_g, gs))
+        res["gsm8k"] = {"n": len(gs), "accuracy_pct": round(100 * ok / len(gs), 1)}
     print(json.dumps({k: v for k, v in res.items() if k not in ("samples",)}, indent=1), flush=True)
-    (L.RESULTS / f"llm_reader_{a.model.split('/')[-1]}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 

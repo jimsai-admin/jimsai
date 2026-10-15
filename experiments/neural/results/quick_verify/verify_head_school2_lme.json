@@ -1,0 +1,290 @@
+{
+  "brain": "school2",
+  "tune": 2,
+  "train_cases": 99939,
+  "positives": 14540,
+  "test_full_conversations_2_9": {
+    "three_signals": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 7.5,
+        "wrong_pct": 29.3,
+        "refused_pct": 63.2
+      },
+      "absent": {
+        "n": 375,
+        "refused_pct": 61.3,
+        "made_up_pct": 38.7
+      }
+    },
+    "learned_verifier": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 3.3,
+        "wrong_pct": 15.2,
+        "refused_pct": 81.5
+      },
+      "absent": {
+        "n": 375,
+        "refused_pct": 77.9,
+        "made_up_pct": 22.1
+      }
+    }
+  },
+  "test_small_stores_2_9": {
+    "1": {
+      "three_signals": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 100.0,
+          "made_up_pct": 0.0
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 92.2,
+          "made_up_pct": 7.8
+        }
+      }
+    },
+    "3": {
+      "three_signals": {
+        "answerable": {
+          "n": 1076,
+          "right_pct": 12.2,
+          "wrong_pct": 24.5,
+          "refused_pct": 63.3
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 99.1,
+          "made_up_pct": 0.9
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1076,
+          "right_pct": 10.1,
+          "wrong_pct": 11.4,
+          "refused_pct": 78.4
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 91.9,
+          "made_up_pct": 8.1
+        }
+      }
+    },
+    "10": {
+      "three_signals": {
+        "answerable": {
+          "n": 1220,
+          "right_pct": 10.2,
+          "wrong_pct": 22.4,
+          "refused_pct": 67.5
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 97.9,
+          "made_up_pct": 2.1
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1220,
+          "right_pct": 8.0,
+          "wrong_pct": 11.6,
+          "refused_pct": 80.4
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 91.0,
+          "made_up_pct": 9.0
+        }
+      }
+    },
+    "30": {
+      "three_signals": {
+        "answerable": {
+          "n": 1223,
+          "right_pct": 10.7,
+          "wrong_pct": 26.2,
+          "refused_pct": 63.1
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 95.7,
+          "made_up_pct": 4.3
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1223,
+          "right_pct": 6.5,
+          "wrong_pct": 11.8,
+          "refused_pct": 81.8
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 88.7,
+          "made_up_pct": 11.3
+        }
+      }
+    }
+  },
+  "lme_test_full_history": {
+    "three_signals": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 10.1,
+        "wrong_pct": 25.5,
+        "refused_pct": 64.4
+      },
+      "absent": {
+        "n": 13,
+        "refused_pct": 92.3,
+        "made_up_pct": 7.7
+      }
+    },
+    "learned_verifier": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 8.1,
+        "wrong_pct": 13.0,
+        "refused_pct": 78.9
+      },
+      "absent": {
+        "n": 13,
+        "refused_pct": 84.6,
+        "made_up_pct": 15.4
+      }
+    }
+  },
+  "lme_test_small_stores": {
+    "1": {
+      "three_signals": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 100.0,
+          "made_up_pct": 0.0
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 91.5,
+          "made_up_pct": 8.5
+        }
+      }
+    },
+    "3": {
+      "three_signals": {
+        "answerable": {
+          "n": 199,
+          "right_pct": 11.6,
+          "wrong_pct": 21.1,
+          "refused_pct": 67.3
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 97.3,
+          "made_up_pct": 2.7
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 199,
+          "right_pct": 9.5,
+          "wrong_pct": 21.6,
+          "refused_pct": 68.8
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 92.7,
+          "made_up_pct": 7.3
+        }
+      }
+    },
+    "10": {
+      "three_signals": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 10.1,
+          "wrong_pct": 20.2,
+          "refused_pct": 69.6
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 95.0,
+          "made_up_pct": 5.0
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 9.3,
+          "wrong_pct": 18.2,
+          "refused_pct": 72.5
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 90.8,
+          "made_up_pct": 9.2
+        }
+      }
+    },
+    "30": {
+      "three_signals": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 10.9,
+          "wrong_pct": 24.3,
+          "refused_pct": 64.8
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 88.8,
+          "made_up_pct": 11.2
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 8.9,
+          "wrong_pct": 17.8,
+          "refused_pct": 73.3
+        },
+        "absent": {
+          "n": 260,
+          "refused_pct": 89.6,
+          "made_up_pct": 10.4
+        }
+      }
+    }
+  }
+}

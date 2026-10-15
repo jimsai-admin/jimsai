@@ -1,0 +1,1 @@
+{"label": "lme_wide", "cmd": "lme_eval.py --configs wide,verifier", "rc": 0, "seconds": 2017}

@@ -1,0 +1,86 @@
+{
+  "file": "s",
+  "test_questions": 260,
+  "baseline": {
+    "config": {
+      "pointer": "pointer_school2_tune2",
+      "finder": null,
+      "refusal": "pointer_school2_tune2.words.refusal.json"
+    },
+    "full_history": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 9.3,
+        "wrong_pct": 27.9,
+        "refused_pct": 62.8,
+        "finder_found_evidence_pct": 48.2
+      },
+      "absent": {
+        "n": 13,
+        "made_up_pct": 15.4,
+        "refused_pct": 84.6
+      }
+    },
+    "small_stores": {
+      "1": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0,
+          "finder_found_evidence_pct": 0.0
+        },
+        "absent": {
+          "n": 260,
+          "made_up_pct": 1.5,
+          "refused_pct": 98.5
+        }
+      },
+      "3": {
+        "answerable": {
+          "n": 199,
+          "right_pct": 16.6,
+          "wrong_pct": 37.2,
+          "refused_pct": 46.2,
+          "finder_found_evidence_pct": 93.5
+        },
+        "absent": {
+          "n": 260,
+          "made_up_pct": 2.3,
+          "refused_pct": 97.7
+        }
+      },
+      "10": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 13.4,
+          "wrong_pct": 33.6,
+          "refused_pct": 53.0,
+          "finder_found_evidence_pct": 88.3
+        },
+        "absent": {
+          "n": 260,
+          "made_up_pct": 5.8,
+          "refused_pct": 94.2
+        }
+      },
+      "30": {
+        "answerable": {
+          "n": 247,
+          "right_pct": 12.6,
+          "wrong_pct": 32.8,
+          "refused_pct": 54.7,
+          "finder_found_evidence_pct": 78.9
+        },
+        "absent": {
+          "n": 260,
+          "made_up_pct": 8.8,
+          "refused_pct": 91.2
+        }
+      }
+    },
+    "minutes": 1.0,
+    "score_full": -34.0,
+    "score_mean_full_and_small": -22.7
+  }
+}

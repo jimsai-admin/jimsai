@@ -12,6 +12,10 @@ finder, top --k memories), so the model learns from the situations it will meet:
   data   LongMemEval TRAIN half (full histories + stores of 3/10/30), LoCoMo conversations 0-1,
          SQuAD v2 train (paragraph pieces + other paragraphs; unanswerable -> "I don't know.")
   train  full fine-tune, loss on the target only, fp16 with loss scaling, --epochs
+  general  Phase 1 alone made it refuse everything ("What is 2 + 7?" -> "I don't know"): it learned
+         "always memory mode". So everyday instruction data from the base model's own family is mixed
+         in (smoltalk: everyday conversations, MetaMathQA, OpenHermes; Apache-2.0), half of it shown
+         with unrelated memories, so it learns that personal facts need evidence and general tasks do not.
 Saves the model (Hugging Face format) to --out; llm_reader.py evaluates it on the TEST questions.
 Run (Kaggle GPU, internet on): llm_ground_train.py --out /kaggle/working/jimsai-360m-ground
 """
@@ -97,6 +101,7 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     torch.manual_seed(0)
@@ -108,14 +113,32 @@ def main() -> int:
     lm.gradient_checkpointing_enable()
     examples = build(background_df(), a.k, random.Random(5), a.squad)
     idk = sum(t == IDK for _, _, t in examples)
+    if a.general:
+        from datasets import load_dataset
+        rng = random.Random(9)
+        pool = [m for q in load("s") if q["split"] == "train" for m in q["memories"][:40]]     # unrelated memories
+        per = {"everyday-conversations": a.general // 4, "metamathqa-50k": a.general * 3 // 8, "openhermes-100k": a.general * 3 // 8}
+        gen = []
+        for cfg, n in per.items():
+            ds = load_dataset("HuggingFaceTB/smoltalk", cfg, split="train").shuffle(seed=9).select(range(n))
+            for row in ds:
+                msgs = row["messages"]
+                u = next((m["content"] for m in msgs if m["role"] == "user"), None)
+                r = next((m["content"] for m in msgs if m["role"] == "assistant"), None)
+                if u and r:
+                    mems = rng.sample(pool, 5) if rng.random() < 0.5 else []
+                    gen.append((u, mems, r))
+        examples += gen
+        random.Random(11).shuffle(examples)
+        print(f"general instruction examples {len(gen):,}", flush=True)
     print(f"training examples {len(examples):,} ({idk:,} 'I don't know')", flush=True)
 
     def encode(question, mems, target):
         listed = "\n".join(f"[{i + 1}] {m[:500]}" for i, m in enumerate(mems)) or "(no memories)"
         msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
         p = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-        pi = tok(p, add_special_tokens=False)["input_ids"][-1800:]
-        ti = tok(target + tok.eos_token, add_special_tokens=False)["input_ids"]
+        pi = tok(p, add_special_tokens=False)["input_ids"][-1600:]
+        ti = tok(target + tok.eos_token, add_special_tokens=False)["input_ids"][:400]
         return pi + ti, [-100] * len(pi) + ti
 
     opt = torch.optim.AdamW(lm.parameters(), lr=a.lr, weight_decay=0.0)

@@ -1,0 +1,133 @@
+{
+  "model": "/kaggle/working/jimsai-360m-ground",
+  "k": 5,
+  "test_questions": 260,
+  "full_history": {
+    "answerable": {
+      "n": 247,
+      "right_pct": 30.4,
+      "wrong_pct": 22.3,
+      "refused_pct": 47.4,
+      "mean_f1_when_answering": 40.0,
+      "cited_an_evidence_memory_pct": 72.3
+    },
+    "absent": {
+      "n": 13,
+      "made_up_pct": 23.1
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 199,
+        "right_pct": 45.7,
+        "wrong_pct": 26.1,
+        "refused_pct": 28.1,
+        "mean_f1_when_answering": 43.4,
+        "cited_an_evidence_memory_pct": 97.2
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 0.4
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 37.7,
+        "wrong_pct": 26.3,
+        "refused_pct": 36.0,
+        "mean_f1_when_answering": 41.9,
+        "cited_an_evidence_memory_pct": 98.1
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 1.2
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 37.2,
+        "wrong_pct": 27.1,
+        "refused_pct": 35.6,
+        "mean_f1_when_answering": 41.6,
+        "cited_an_evidence_memory_pct": 95.0
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 2.7
+      }
+    }
+  },
+  "score_full": -15.0,
+  "score_mean_full_and_small": 5.5,
+  "samples": [
+    {
+      "question": "What degree did I graduate with?",
+      "gold": "Business Administration",
+      "said": "Business Administration [1]"
+    },
+    {
+      "question": "What play did I attend at the local community theater?",
+      "gold": "The Glass Menagerie",
+      "said": "The play was called \"The Enchanted Forest\" [1]"
+    },
+    {
+      "question": "Where do I take yoga classes?",
+      "gold": "Serenity Yoga",
+      "said": "I don't know."
+    },
+    {
+      "question": "What color did I repaint my bedroom walls?",
+      "gold": "a lighter shade of gray",
+      "said": "I don't know."
+    },
+    {
+      "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+      "gold": "February 14th",
+      "said": "February 2023 [1]"
+    },
+    {
+      "question": "How many playlists do I have on Spotify?",
+      "gold": "20",
+      "said": "20 [1]"
+    },
+    {
+      "question": "Where did I attend for my study abroad program?",
+      "gold": "University of Melbourne in Australia",
+      "said": "University of Melbourne [1]"
+    },
+    {
+      "question": "What was the discount I got on my first purchase from the new clothing brand?",
+      "gold": "10%",
+      "said": "10% [1]"
+    },
+    {
+      "question": "What did I buy for my sister's birthday gift?",
+      "gold": "a yellow dress",
+      "said": "I don't know."
+    },
+    {
+      "question": "How many shirts did I pack for my 5-day trip to Costa Rica?",
+      "gold": "7",
+      "said": "I don't know."
+    },
+    {
+      "question": "What brand are my favorite running shoes?",
+      "gold": "Nike",
+      "said": "Nike [1]"
+    },
+    {
+      "question": "What certification did I complete last month?",
+      "gold": "Data Science",
+      "said": "Data Science [1]"
+    }
+  ],
+  "probes": {
+    "How are you today?": "I am currently in the process of learning and adapting to the new environment. I am excited to explore the possibilities of the new role and contribute to the team.",
+    "What is 2 + 7?": "I don't know the answer to the question. Can you please provide the answer?",
+    "Can you help me plan a short trip to Ibadan this weekend?": "I don't have the ability to plan trips or provide accommodation information. However, I can assist you with general information about Ibadan. It is a city in the South West region of Nigeria. It is known for its rich cultural heritage, vibrant markets, and delicious food. The city is also home to the famous",
+    "Write one sentence about why sleep matters.": "Sleep is essential for maintaining physical and mental health, allowing the body to recover from daily activities and processes vital information to make decisions."
+  }
+}
