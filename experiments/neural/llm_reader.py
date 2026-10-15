@@ -87,6 +87,8 @@ def main() -> int:
     ap.add_argument("--file", default="s")
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--gsm8k", type=int, default=200, help="GSM8K test problems for task solving (0 = skip)")
+    ap.add_argument("--arc", type=int, default=0, help="ARC-Challenge test questions for reasoning (0 = skip)")
+    ap.add_argument("--skip-memory", action="store_true", help="only the general tests (probes, GSM8K, ARC)")
     ap.add_argument("--verify-citations", action="store_true",
                     help="drop citations the model itself judges unsupported (citation_support < 0.5)")
     ap.add_argument("--plain-general", action="store_true",
@@ -107,7 +109,7 @@ def main() -> int:
         tok.pad_token = tok.eos_token
     lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval()
     bg = background_df()
-    data = [q for q in load(a.file) if q["split"] == "test"]
+    data = [q for q in load(a.file) if q["split"] == "test"] if not a.skip_memory else []
     rng = random.Random(7)
 
     def prompt(question: str, mems: list[str]) -> str:
@@ -204,6 +206,25 @@ def main() -> int:
             return nums[-1].replace(",", "").rstrip(".") if nums else None
         ok = sum(last_number(o) == x["answer"].split("####")[-1].strip().replace(",", "") for o, x in zip(outs_g, gs))
         res["gsm8k"] = {"n": len(gs), "accuracy_pct": round(100 * ok / len(gs), 1)}
+    if a.arc:
+        # understanding / reasoning: ARC-Challenge test (science questions, CC-BY-SA); the choice whose answer
+        # sentence the model finds most likely (mean log-probability per token) is its pick
+        from datasets import load_dataset
+        arc = load_dataset("allenai/ai2_arc", "ARC-Challenge", split="test").select(range(a.arc))
+        right = 0
+        for r in arc:
+            labels, texts = r["choices"]["label"], r["choices"]["text"]
+            opts = "\n".join(f"{l}. {t}" for l, t in zip(labels, texts))
+            p_ids = tok(general_prompt(f"{r['question']}\n{opts}"), add_special_tokens=False)["input_ids"]
+            scores = []
+            for l, t in zip(labels, texts):
+                c_ids = tok(f"The answer is {l}. {t}.", add_special_tokens=False)["input_ids"]
+                ids = torch.tensor([p_ids + c_ids], device=dev)
+                with torch.no_grad():
+                    lp = torch.log_softmax(lm(input_ids=ids).logits[0, len(p_ids) - 1:-1].float(), -1)
+                scores.append(float(lp[torch.arange(len(c_ids)), torch.tensor(c_ids, device=dev)].mean()))
+            right += labels[max(range(len(labels)), key=scores.__getitem__)] == r["answerKey"]
+        res["arc_challenge"] = {"n": len(arc), "accuracy_pct": round(100 * right / len(arc), 1), "chance_pct": 25.0}
     print(json.dumps({k: v for k, v in res.items() if k not in ("samples",)}, indent=1), flush=True)
     (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}{'_verified' if a.verify_citations else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0

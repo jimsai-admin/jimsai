@@ -53,7 +53,11 @@ JOINS = (" ", " and ", ", also ")       # how two questions run together in one 
 
 def renumber(target: str, old: list[str], new: list[str]) -> str:
     """Rewrite [n] citations of a target written against `old` memories to their position in `new`."""
-    return re.sub(r"\[(\d+)\]", lambda m: f"[{new.index(old[int(m.group(1)) - 1]) + 1}]", target)
+    def fix(m):
+        n = int(m.group(1))
+        # only real citations move; "[1]" inside an everyday answer's own text is left as written
+        return f"[{new.index(old[n - 1]) + 1}]" if 0 < n <= len(old) else m.group(0)
+    return re.sub(r"\[(\d+)\]", fix, target)
 
 
 def compound(a: tuple, b: tuple, rng) -> tuple:
@@ -133,6 +137,39 @@ def build(bg, k: int, rng, n_squad: int, sentences: dict | None = None, cite_all
     return out
 
 
+def reasoning_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], str]]:
+    """Open, licensed data for reasoning and conversation (a quarter each); half are shown with unrelated
+    memories so the reader learns they do not apply to general questions."""
+    from datasets import load_dataset
+    out = []
+    q = n // 4
+    for r in load_dataset("openai/gsm8k", "main", split="train").shuffle(seed=1).select(range(q)):
+        steps, final = r["answer"].split("####")
+        out.append((r["question"], f"{steps.strip()}\nThe answer is {final.strip()}."))
+    for name, cfg, split in (("allenai/ai2_arc", "ARC-Challenge", "train"), ("allenai/ai2_arc", "ARC-Easy", "train"),
+                             ("tau/commonsense_qa", None, "train")):
+        ds = load_dataset(name, cfg, split=split).shuffle(seed=1)
+        for r in ds.select(range(min(q // 2 if name.endswith("arc") else q, len(ds)))):
+            labels, texts = r["choices"]["label"], r["choices"]["text"]
+            opts = "\n".join(f"{l}. {t}" for l, t in zip(labels, texts))
+            key = r["answerKey"]
+            if key in labels:
+                out.append((f"{r['question']}\n{opts}", f"The answer is {key}. {texts[labels.index(key)]}."))
+    oa = load_dataset("OpenAssistant/oasst2", split="train")
+    by_parent: dict = {}
+    roots = []
+    for r in oa:
+        if r["lang"] != "en":
+            continue
+        if r["parent_id"] is None and r["role"] == "prompter":
+            roots.append(r)
+        elif r["role"] == "assistant" and r["rank"] == 0:
+            by_parent[r["parent_id"]] = r["text"]
+    rng.shuffle(roots)
+    out += [(r["text"], by_parent[r["message_id"]]) for r in roots if r["message_id"] in by_parent][:q]
+    return [(u, rng.sample(pool, 5) if rng.random() < 0.5 else [], t) for u, t in out]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="HuggingFaceTB/SmolLM2-360M-Instruct")
@@ -147,6 +184,9 @@ def main() -> int:
     ap.add_argument("--fp32", action="store_true", help="compute in full precision (no fp16), e.g. for adapters")
     ap.add_argument("--sentences", default="", help="perspective_targets.json: answer questions about the user as 'you'")
     ap.add_argument("--cite-all", action="store_true", help="cite every retrieved memory that holds the answer")
+    ap.add_argument("--reasoning", type=int, default=0,
+                    help="open reasoning + conversation examples: GSM8K train (worked steps), ARC and CommonsenseQA "
+                         "train (science / everyday reasoning), OpenAssistant oasst2 (human conversations)")
     ap.add_argument("--compound", type=int, default=0, help="messages with two questions about the same conversation")
     ap.add_argument("--compound-general", type=int, default=0, help="messages with a personal and an everyday question")
     ap.add_argument("--accum", type=int, default=1, help="add gradients over this many batches (same effective batch, less memory)")
@@ -159,7 +199,10 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(a.model)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float32).to(dev)
+    # with adapters the base is frozen, so it can sit in half precision (a 1.7B base fits a T4); the small
+    # adapters that learn stay in full precision
+    base_dtype = torch.float16 if (a.adapters and not a.fp32) else torch.float32
+    lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=base_dtype).to(dev)
     if not a.no_checkpointing:
         lm.gradient_checkpointing_enable()
     if a.adapters:
@@ -168,6 +211,9 @@ def main() -> int:
             lm.enable_input_require_grads()
         lm = get_peft_model(lm, LoraConfig(r=a.adapters, lora_alpha=2 * a.adapters, lora_dropout=0.05, task_type="CAUSAL_LM",
                                            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
+        for p in lm.parameters():
+            if p.requires_grad:
+                p.data = p.data.float()
         trainable = sum(p.numel() for p in lm.parameters() if p.requires_grad)
         print(f"adapters: {trainable:,} trainable parameters; base frozen", flush=True)
     sentences = {}
@@ -194,6 +240,10 @@ def main() -> int:
                     mems = rng.sample(pool, 5) if rng.random() < 0.5 else []
                     gen.append((u, mems, r))
         examples += gen
+        if a.reasoning:
+            rs = reasoning_examples(a.reasoning, random.Random(17), pool)
+            examples += rs
+            print(f"reasoning + conversation examples {len(rs):,}", flush=True)
         if a.compound_general:                        # a personal question and a short everyday one in one message
             from llm_ground_train import compound as _compound
             crng = random.Random(13)
