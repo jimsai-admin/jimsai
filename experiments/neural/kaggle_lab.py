@@ -264,7 +264,7 @@ def exec_run(label: str, cmd: str, timeout_h: float, accelerator: str, with_ckpt
         print(pushed)
         if "error" in pushed.lower():
             raise SystemExit(f"Kaggle refused the job: {pushed[-300:]}")
-    fetch(label, timeout_h)
+    fetch(label, timeout_h, accelerator, cmd)
 
 
 def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bool = False, kernel_src: str = "") -> None:
@@ -304,8 +304,9 @@ def run(label: str, args: str, timeout_h: float, accelerator: str, with_ckpt: bo
     print(f"Time used this run ~{rows[-1]['wall_minutes']} min on {accelerator} (free GPU quota 6 h/week on this account). Results: {out}")
 
 
-def fetch(label: str, timeout_h: float) -> None:
-    """Wait for an already-pushed experiment to finish, then download its results."""
+def fetch(label: str, timeout_h: float, accelerator: str = "unknown", args: str = "") -> None:
+    """Wait for an already-pushed experiment to finish, download its results, and log its time
+    (every job counts toward the weekly GPU quota, so every job is logged)."""
     kernel = f"jimsai-lab-{label}".lower().replace("_", "-")[:50]
     t0 = time.time()
     while time.time() - t0 < timeout_h * 3600:
@@ -317,6 +318,10 @@ def fetch(label: str, timeout_h: float) -> None:
     out = HERE / "results" / f"kaggle_{label}"
     out.mkdir(parents=True, exist_ok=True)
     print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), check=False)[-500:])
+    rows = json.loads(USAGE.read_text(encoding="utf-8")) if USAGE.exists() else []
+    rows.append({"label": label, "args": args, "accelerator": accelerator, "wall_minutes": round((time.time() - t0) / 60, 1),
+                 "status": status[-200:], "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+    USAGE.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
 
 def main() -> int:

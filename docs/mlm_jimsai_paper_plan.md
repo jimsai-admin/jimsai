@@ -625,3 +625,23 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
 4. E4 Yoruba and Pidgin.
 5. Optional ablation: row utilization. Then decide on GPU scale-up to BabyLM strict (100M words), which needs the user's approval for any spend.
 6. E5 evidence-limited answers, and the write-up.
+
+
+## Phase 0–1: MLM on a pretrained language core (2026-10-15)
+
+Direction chosen by the owner: start the language core from an open pretrained model (SmolLM2-360M-Instruct, Apache-2.0) and add JimsAI's parts. Everything below is LongMemEval TEST half (260 questions, first-person personal memory, ~714 memories per history) unless stated; "small" = stores of 3 / 10 / 30 memories.
+
+| Version | Full history: right / wrong / made up | Small stores: right / made up | GSM8K (200) |
+|---|---|---|---|
+| From-scratch MLM (server until 15 Oct) | 9.3 / 27.9 / 15.4 | 12.6–16.6 / 1.5–8.8 | — |
+| Phase 0: SmolLM2 reads JimsAI-found memories (prompt only) | 26.3 / 55.1 / 84.6 | 23–27 / 64–82 | 8.5 (plain) / 1.5 (JimsAI instruction) |
+| Phase 1: grounded fine-tune (answer + cite or "I don't know") | 30.4 / 22.3 / 23.1 | 37–46 / 0.4–2.7 | refused "2 + 7" |
+| **Phase 1b: grounded + everyday instruction data (shipped)** | **21.5 / 14.6 / 30.8** | **27–35 / 0.4–4.2** | **15.0** |
+| Phase 1c: frozen base + LoRA adapters (fp32) | trained cleanly (0 bad batches); evaluation cut off by the GPU quota; its own sanity probe misread "2 + 7" | — | — |
+
+- Made-up on full histories is measured on only 13 never-told questions; treat with caution.
+- Phase 1 forgot everyday ability (catastrophic forgetting from a full fine-tune on memory-only data). Phase 1b fixed it by mixing the base model family's own instruction data (smoltalk) and doubled GSM8K over the raw model.
+- Citations: Phase 1b cites a memory holding the answer 96–97% of the time in small stores. A direct Yes/No self-check of citations failed (it backed a name memory for "2 + 7 = 9"); the counterfactual test (keep a citation only if the memory makes the answer more likely than no memory) removed the false citation in the product check and cut false citations on LongMemEval (full 24.7 → 21.3%, 30-memory stores 3.8 → 2.9%) but also dropped some true ones (30-memory stores 96.2 → 89.5%).
+- Hearing v2 (LongMemEval long first-person messages, 128-word window): told-vs-asked 94.6% held out; the owner's long self-description 47% → 77% "tell"; old tests unchanged within noise.
+- Product checks (owner's real cases + server checks) passed on Kaggle through the real core: 13/13 and 18/18. Shipped to the owner's localhost on 15 Oct.
+- Known limits: perspective ("I am 23" instead of "You are 23"), long-history accuracy, dropped true citations, CPU speed on a busy laptop.
