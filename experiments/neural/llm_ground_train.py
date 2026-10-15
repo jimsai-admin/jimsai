@@ -16,6 +16,11 @@ finder, top --k memories), so the model learns from the situations it will meet:
          "always memory mode". So everyday instruction data from the base model's own family is mixed
          in (smoltalk: everyday conversations, MetaMathQA, OpenHermes; Apache-2.0), half of it shown
          with unrelated memories, so it learns that personal facts need evidence and general tasks do not.
+  adapters  --adapters N: the base brain stays FROZEN (its own weights are never changed, so what it
+         knew is still there and recoverable); only small added low-rank adapters (LoRA, rank N) learn.
+         Phase 1's full fine-tune overwrote shared weights and forgot arithmetic; new learning in new
+         parts is MLM's principle (personal rows already work this way). The merged model is saved
+         for testing, and the adapter alone next to it.
 Saves the model (Hugging Face format) to --out; llm_reader.py evaluates it on the TEST questions.
 Run (Kaggle GPU, internet on): llm_ground_train.py --out /kaggle/working/jimsai-360m-ground
 """
@@ -102,6 +107,7 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
+    ap.add_argument("--adapters", type=int, default=0, help="LoRA rank: freeze the base, train only adapters (0 = full fine-tune)")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     torch.manual_seed(0)
@@ -111,6 +117,13 @@ def main() -> int:
         tok.pad_token = tok.eos_token
     lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float32).to(dev)
     lm.gradient_checkpointing_enable()
+    if a.adapters:
+        from peft import LoraConfig, get_peft_model
+        lm.enable_input_require_grads()
+        lm = get_peft_model(lm, LoraConfig(r=a.adapters, lora_alpha=2 * a.adapters, lora_dropout=0.05, task_type="CAUSAL_LM",
+                                           target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
+        trainable = sum(p.numel() for p in lm.parameters() if p.requires_grad)
+        print(f"adapters: {trainable:,} trainable parameters; base frozen", flush=True)
     examples = build(background_df(), a.k, random.Random(5), a.squad)
     idk = sum(t == IDK for _, _, t in examples)
     if a.general:
@@ -141,7 +154,7 @@ def main() -> int:
         ti = tok(target + tok.eos_token, add_special_tokens=False)["input_ids"][:400]
         return pi + ti, [-100] * len(pi) + ti
 
-    opt = torch.optim.AdamW(lm.parameters(), lr=a.lr, weight_decay=0.0)
+    opt = torch.optim.AdamW([p for p in lm.parameters() if p.requires_grad], lr=a.lr, weight_decay=0.0)
     scaler = torch.amp.GradScaler("cuda")
     lm.train()
     t0, tot, steps = time.time(), 0.0, 0
@@ -160,7 +173,7 @@ def main() -> int:
             opt.zero_grad()
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_(lm.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_([p for p in lm.parameters() if p.requires_grad], 1.0)
             scaler.step(opt)
             scaler.update()
             sched.step()
@@ -170,6 +183,9 @@ def main() -> int:
                 print(f"  step {steps:,}/{total_steps:,} loss {tot / 200:.3f} {(time.time() - t0) / 60:.1f} min", flush=True)
                 tot = 0.0
     lm.eval()
+    if a.adapters:
+        lm.save_pretrained(a.out + "-adapter")             # the added parts alone (a few MB)
+        lm = lm.merge_and_unload()
     lm.save_pretrained(a.out, safe_serialization=True)
     tok.save_pretrained(a.out)
     json.dump({"base": a.model, "examples": len(examples), "idk": idk, "epochs": a.epochs, "lr": a.lr, "k": a.k},
