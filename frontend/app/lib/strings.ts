@@ -9,6 +9,7 @@ export const t = {
   dontKnow: "I don't know. That isn't in my memory yet.",
   cantDo: "That sounds like something to do. I can't control devices or apps yet.",
   fromMemory: "From your memory",
+  generalAnswer: "General knowledge, not from your memory. It can be wrong.",
   closestMemory: "Closest memory",
   savedToMemory: "Saved to memory",
   undo: "Undo",

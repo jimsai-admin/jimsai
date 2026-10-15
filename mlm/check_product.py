@@ -1,0 +1,58 @@
+"""check_product.py — the cases a real person tried, run through the real core, before any model ships.
+
+Each case was typed by the project owner in the running app (2026-10-15) or is a basic expectation:
+  tell five first-person facts, then ask in their own words
+  "Where did i attend my school?" after "I schooled in AUCA"   (the exact-word finder failed this)
+  "How old is Iyiola?" after "My brother - Iyiola is 21"
+  "What is my name" / "How old am i"
+  a personal fact never told -> must not be answered from another memory
+  "What is 2 + 7?" -> a general task must still be solved
+Prints PASS / FAIL per case; exit code 0 only if every case passes.
+Run (Kaggle): ../../mlm/check_product.py --picks ../../mlm/picks.candidate.json
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--picks", default="", help="a picks file to test instead of mlm/picks.json")
+    a = ap.parse_args()
+    if a.picks:
+        os.environ["JIMS_MLM_PICKS"] = str(Path(a.picks).resolve())
+    from mlm.brain import Brain
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        b = Brain("product", Path(d))
+        for fact in ["My name is Ajibewa Irekanmi", "I am 23 years old", "My brother - Iyiola is 21",
+                     "My mum's name is Asabi", "I schooled in AUCA"]:
+            r = b.handle(fact)
+            print(f"tell {fact!r} -> {r.kind}", flush=True)
+        cases = [
+            ("What is my name", lambda r: r.known and "ajibewa" in r.text.lower()),
+            ("Where did i attend my school?", lambda r: r.known and "auca" in r.text.lower()),
+            ("How old is Iyiola?", lambda r: r.known and "21" in r.text),
+            ("How old am i", lambda r: r.known and "23" in r.text),
+            ("What is my sister's name?", lambda r: not r.known or not r.memory_ids),   # never told: no memory may be cited
+            ("What is 2 + 7?", lambda r: r.known and "9" in r.text),
+        ]
+        ok = True
+        for q, test in cases:
+            r = b.handle(q)
+            passed = bool(test(r))
+            ok &= passed
+            print(f"{'PASS' if passed else 'FAIL'} {q!r} -> {'I do not know' if not r.known else repr(r.text)} "
+                  f"(cited {r.memory_ids}, source {r.why.get('source')})", flush=True)
+        b.db.close()
+    print("ALL PASS" if ok else "SOME FAILED", flush=True)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

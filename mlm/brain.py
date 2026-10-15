@@ -47,7 +47,7 @@ from memory_index import FusedIndex, MemoryIndex, background_df  # noqa: E402
 CKPT = Path(os.environ.get("JIMS_MLM_CKPT", L.CKPT))
 DATA = Path(os.environ.get("JIMS_MLM_DATA", ROOT / "data" / "mlm_users"))
 # What runs is chosen by measurement (mlm/pick.py -> mlm/picks.json), never by date.
-_PICKS_FILE = Path(__file__).with_name("picks.json")
+_PICKS_FILE = Path(os.environ.get("JIMS_MLM_PICKS") or Path(__file__).with_name("picks.json"))
 PICKS = json.loads(_PICKS_FILE.read_text(encoding="utf-8")) if _PICKS_FILE.exists() else {}
 POINTER = os.environ.get("JIMS_MLM_POINTER", PICKS.get("pointer", "pointer_school2_tune2"))
 SPLITTER = PICKS.get("splitter")
@@ -58,6 +58,7 @@ _FUSED = FINDER.get("kind") in ("fused", "learned")
 _CONCEPTS = bool(FINDER.get("concept_layer", False))
 REFUSAL_FILE = PICKS.get("refusal")                 # the "I don't know" model chosen end to end
 VERIFIER = PICKS.get("verifier")                    # learned "will this be right?" (verify_head.py), if picked
+LLM = PICKS.get("llm")                              # pretrained reader trained to answer from memories (llm_ground_train.py)
 WRITER = PICKS.get("writer")
 # Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
 # nats/word gained:      told    same person's other turns   general text
@@ -140,6 +141,19 @@ class Shared:
             inv = {i: w for w, i in self.vocab.items()}
             common = {i for w, i in self.vocab.items() if i < wk["common"] + 3 and w != L.UNK}
             self.writer = (wm, inv, common)
+        self.llm = None
+        if LLM:
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+            path = Path(os.environ.get("JIMS_MLM_LLM", "")) if os.environ.get("JIMS_MLM_LLM") else CKPT / LLM["path"]
+            if not path.exists():                          # on Kaggle the model arrives as an earlier run's output
+                import glob as _glob
+                hits = _glob.glob(f"/kaggle/input/**/{LLM['path']}/config.json", recursive=True)
+                path = Path(hits[0]).parent if hits else path
+            self.llm_tok = AutoTokenizer.from_pretrained(path)
+            if self.llm_tok.pad_token is None:
+                self.llm_tok.pad_token = self.llm_tok.eos_token
+            self.llm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=torch.float32).eval()
+            self.llm_k = int(LLM.get("k", 5))
         self.verifier = None
         if VERIFIER and (CKPT / f"{VERIFIER}.pt").exists():
             from verify_head import Verifier
@@ -416,12 +430,70 @@ class Brain:
                       evidence=text, why=why, confidence=round(p, 3), trace=trace)
         return reply
 
-    def handle(self, message: str, device: str = "") -> Reply:
+    def ask_llm(self, question: str, trace: list, on_token=None) -> Reply:
+        """Find the top memories, let the pretrained reader answer from them (citing [n]) or say
+        "I don't know"; tokens stream to on_token as they are written."""
+        import threading as _th
+        from llm_reader import SYSTEM
+        t0 = time.time()
+        ranked = self.index.rank(question)[: self.s.llm_k] if self.rows else []
+        top = [k for _, k in ranked]
+        trace.append({"stage": "find", "ms": round(1000 * (time.time() - t0)),
+                      "candidates": [{"memory": self.rows[k][0], "text": self.rows[k][1][:120],
+                                      "matched": round(self._share(sc, k), 3)} for sc, k in ranked]})
+        listed = "\n".join(f"[{i + 1}] {self.rows[k][1][:500]}" for i, k in enumerate(top)) or "(no memories)"
+        tok = self.s.llm_tok
+        prompt = tok.apply_chat_template([{"role": "system", "content": SYSTEM},
+                                          {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}],
+                                         tokenize=False, add_generation_prompt=True)
+        enc = tok(prompt, return_tensors="pt")
+        t1 = time.time()
+        kw = dict(**enc, max_new_tokens=160, do_sample=False, pad_token_id=tok.pad_token_id,
+                  output_scores=True, return_dict_in_generate=True)
+        if on_token is None:
+            with self.s.lock, torch.no_grad():
+                out = self.s.llm.generate(**kw)
+        else:
+            from transformers import TextIteratorStreamer
+            streamer = TextIteratorStreamer(tok, skip_prompt=True, skip_special_tokens=True)
+            box = {}
+            def run():
+                with self.s.lock, torch.no_grad():
+                    box["out"] = self.s.llm.generate(**kw, streamer=streamer)
+            th = _th.Thread(target=run, daemon=True)
+            th.start()
+            for piece in streamer:
+                if piece:
+                    on_token(piece)
+            th.join()
+            out = box["out"]
+        new = out.sequences[0][enc["input_ids"].shape[1]:]
+        text = tok.decode(new, skip_special_tokens=True).strip()
+        probs = [float(torch.softmax(sc[0].float(), -1)[t]) for sc, t in zip(out.scores, new)]
+        conf = sum(probs) / max(len(probs), 1)
+        refused = text.lower().startswith(("i don't know", "i dont know"))
+        cited = [top[int(n) - 1] for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(top)]
+        cited = list(dict.fromkeys(cited))
+        answer = re.sub(r"\s*\[\d+\]", "", text).strip()
+        source = "memory" if cited else ("none" if refused else "general")
+        trace.append({"stage": "write", "ms": round(1000 * (time.time() - t1)), "detail": text[:300],
+                      "tokens": len(new), "mean_token_probability": round(conf, 3)})
+        trace.append({"stage": "decide", "ms": 0, "answered": not refused, "source": source,
+                      "cited_memories": [self.rows[k][0] for k in cited],
+                      "rule": "the reader was trained to answer from memories with a citation, answer general tasks "
+                              "without one, or say I don't know"})
+        evidence = "\n\n".join(self.rows[k][1] for k in cited)
+        r = Reply("ask", "" if refused else answer, known=not refused,
+                  memory_ids=[self.rows[k][0] for k in cited], evidence=evidence, confidence=round(conf, 3), trace=trace,
+                  why={"source": source})
+        return r
+
+    def handle(self, message: str, device: str = "", on_token=None) -> Reply:
         """Split the message into its requests (if it holds several), then hear and do each one."""
         t0 = time.time()
         parts = self.s.split(message)
         if len(parts) == 1:
-            return self.handle_one(message, device)
+            return self.handle_one(message, device, on_token)
         replies = [self.handle_one(x, device) for x in parts]
         return Reply("multi", "", known=all(r.known for r in replies),
                      memory_ids=[m for r in replies for m in r.memory_ids],
@@ -430,14 +502,14 @@ class Brain:
                      why={"ms_total": round(1000 * (time.time() - t0))},
                      parts=[{"said": x, **r.to_dict()} for x, r in zip(parts, replies)])
 
-    def handle_one(self, message: str, device: str = "") -> Reply:
+    def handle_one(self, message: str, device: str = "", on_token=None) -> Reply:
         """Hear what the person means and do it; every step goes into the reply's trace."""
         t0 = time.time()
         kind, probs = self.s.hear(message)
         trace = [{"stage": "hear", "ms": round(1000 * (time.time() - t0)), "heard": kind, "probabilities": probs}]
         if kind == "ask":
             with self.lock:                                   # never read the index while a tell rebuilds it
-                reply = self.ask(message, trace)
+                reply = self.ask_llm(message, trace, on_token) if self.s.llm is not None else self.ask(message, trace)
         elif kind == "do":
             trace.append({"stage": "do", "ms": 0, "detail": "device and app control is not built yet"})
             reply = Reply("do", "", known=False, why={"reason": "device and app control is not built yet"},

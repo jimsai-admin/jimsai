@@ -126,6 +126,16 @@ export default function MessageView({ m, question, onUndo, onRetry }: Props) {
     );
   }
 
+  if (m.pending && m.text) {
+    return (
+      <div className="msg assistant">
+        <div className="answer streaming">
+          <Markdown text={m.text} />
+        </div>
+      </div>
+    );
+  }
+
   if (m.pending) {
     return (
       <div className="msg assistant">
@@ -176,6 +186,9 @@ function ReplyBody({ m, question, onUndo, onRetry }: Props) {
       <div className={`answer ${refused ? "refused" : ""}`}>
         <Markdown text={text} />
       </div>
+      {meta?.kind === "ask" && meta.known && meta.why?.source === "general" && (
+        <p className="sourceNote">{t.generalAnswer}</p>
+      )}
       {meta?.kind === "ask" && <Evidence m={m} />}
       <div className="actions">
         {meta?.kind === "tell" && meta.memory_ids.length > 0 && (

@@ -18,7 +18,7 @@ export type ReplyMeta = {
   evidence: string;
   confidence?: number;
   trace?: TraceStep[];
-  why: { coverage?: number; lead?: number; confidence?: number; closest_memory?: number; ms_total?: number; reason?: string };
+  why: { coverage?: number; lead?: number; confidence?: number; closest_memory?: number; ms_total?: number; reason?: string; source?: string };
 };
 
 export type User = {
@@ -125,6 +125,8 @@ export const api = {
 export type ChatEvent =
   | { event: "thread"; data: { id: number; title: string } }
   | { event: "user"; data: Message }
+  | { event: "token"; data: { text: string } }
+  | { event: "error"; data: { detail: string } }
   | { event: "reply"; data: Message }
   | { event: "done"; data: object };
 

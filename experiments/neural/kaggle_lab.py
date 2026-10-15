@@ -83,7 +83,7 @@ def stage_code(dst: Path) -> None:
     for f in ("run_mdb.py", "realize.py", "store.py"):
         shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
     (dst / "mlm").mkdir()                                     # the core's evaluation scripts run on Kaggle too
-    for f in list((ROOT / "mlm").glob("*.py")) + [ROOT / "mlm" / "picks.json"]:
+    for f in list((ROOT / "mlm").glob("*.py")) + list((ROOT / "mlm").glob("picks*.json")):
         if f.exists():
             shutil.copy(f, dst / "mlm" / f.name)
     (dst / "neural_ckpt_json").mkdir()                        # small model files ("I don't know" models, picks)

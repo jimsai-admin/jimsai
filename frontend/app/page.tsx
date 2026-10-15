@@ -89,6 +89,11 @@ export default function ChatApp() {
           setActiveId(ev.data.id);
         } else if (ev.event === "user") {
           setMessages((m) => m.map((x) => (x.id === -temp ? ev.data : x)));
+        } else if (ev.event === "token") {
+          // the answer as it is being written
+          setMessages((m) => m.map((x) => (x.id === -temp - 1 ? { ...x, text: x.text + ev.data.text } : x)));
+        } else if (ev.event === "error") {
+          throw new Error(ev.data.detail);
         } else if (ev.event === "reply") {
           setMessages((m) => m.map((x) => (x.id === -temp - 1 ? ev.data : x)));
         }

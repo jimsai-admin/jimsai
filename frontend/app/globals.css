@@ -387,3 +387,11 @@ input, textarea { font: inherit; color: inherit; }
 .md th { font-weight: 600; background: var(--side); }
 .md tr:last-child td { border-bottom: 0; }
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+
+/* ── streaming and answer source ────────────────────────────────────── */
+.answer.streaming .md > :last-child::after {
+  content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -0.12em;
+  background: var(--faint); border-radius: 2px; animation: caret 1s steps(2, start) infinite;
+}
+@keyframes caret { to { visibility: hidden; } }
+.sourceNote { margin: 0; font-size: 13px; color: var(--muted); }

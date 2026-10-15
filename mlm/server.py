@@ -200,7 +200,28 @@ def chat(body: ChatIn, user: dict = Depends(need("chat"))):
         yield _sse("thread", {"id": tid, "title": title})
         uid = b.add_message(tid, "user", text)
         yield _sse("user", {"id": uid, "role": "user", "text": text})
-        reply = b.handle(text, device=body.device).to_dict()
+        # the reader writes its answer token by token; each token is sent the moment it exists
+        import queue
+        q: queue.Queue = queue.Queue()
+        box: dict = {}
+
+        def work():
+            try:
+                box["reply"] = b.handle(text, device=body.device, on_token=lambda t: q.put(("token", t)))
+            except Exception as e:                   # surface the failure instead of hanging the stream
+                box["error"] = repr(e)
+            q.put(("end", None))
+
+        threading.Thread(target=work, daemon=True).start()
+        while True:
+            kind, val = q.get()
+            if kind == "end":
+                break
+            yield _sse("token", {"text": val})
+        if "error" in box:
+            yield _sse("error", {"detail": box["error"]})
+            return
+        reply = box["reply"].to_dict()
         mid = b.add_message(tid, "assistant", reply["text"], reply)
         yield _sse("reply", {"id": mid, "role": "assistant", "text": reply["text"], "meta": visible(reply, user)})
         yield _sse("done", {})
