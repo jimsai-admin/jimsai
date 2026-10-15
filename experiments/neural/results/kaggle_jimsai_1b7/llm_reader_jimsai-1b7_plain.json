@@ -1,0 +1,90 @@
+{
+  "model": "/kaggle/working/jimsai-1b7",
+  "k": 5,
+  "test_questions": 0,
+  "full_history": {
+    "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "mean_f1_when_answering": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+      "n": 0,
+      "made_up_pct": 0.0,
+      "cited_a_memory_pct": 0.0
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    }
+  },
+  "score_full": 0.0,
+  "score_mean_full_and_small": 0.0,
+  "samples": [],
+  "general_prompting": "plain (no JimsAI instruction)",
+  "probes": {
+    "How are you today?": "I am well today. Thank you for asking.",
+    "What is 2 + 7?": "The answer is 9.",
+    "Can you help me plan a short trip to Ibadan this weekend?": "Sure, I can help you with that. However, I need to know more about your preferences. Could you please tell me what type of activities you would like to do in Ibadan? Are you interested in sightseeing, shopping, dining, or something else? Also, do you have any specific dates in mind",
+    "Write one sentence about why sleep matters.": "Sleep is essential for our bodies to function properly, as it helps to restore and rejuvenate our cells, and also plays a crucial role in maintaining our mental health and cognitive abilities."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 45.5
+  },
+  "arc_challenge": {
+    "n": 300,
+    "accuracy_pct": 61.3,
+    "chance_pct": 25.0
+  }
+}

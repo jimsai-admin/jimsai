@@ -645,3 +645,22 @@ Direction chosen by the owner: start the language core from an open pretrained m
 - Hearing v2 (LongMemEval long first-person messages, 128-word window): told-vs-asked 94.6% held out; the owner's long self-description 47% → 77% "tell"; old tests unchanged within noise.
 - Product checks (owner's real cases + server checks) passed on Kaggle through the real core: 13/13 and 18/18. Shipped to the owner's localhost on 15 Oct.
 - Known limits: perspective ("I am 23" instead of "You are 23"), long-history accuracy, dropped true citations, CPU speed on a busy laptop.
+
+
+## Scaling and no-loss proof: JimsAI-1.7B (2026-10-16)
+
+SmolLM2-1.7B-Instruct, base frozen (half precision), LoRA rank 32 (36.2M trainable), trained on Kaggle T4 (account 3) with grounded memory examples (cite every memory holding the answer, two-question messages), smoltalk everyday data, and open reasoning/conversation data (GSM8K train with worked steps, ARC and CommonsenseQA train, OpenAssistant oasst2). 26,891 examples, 0 non-finite batches.
+
+| | Raw 360M | JimsAI-360M (shipped) | Raw 1.7B | **JimsAI-1.7B** |
+|---|---|---|---|---|
+| GSM8K (200, plain) | 8.5 | 14.0 | 38.0 | **45.5** |
+| GSM8K (JimsAI instruction) | 1.5 | 15.0 | 19.0 | **52.0** |
+| ARC-Challenge (300; chance 25) | 29.0 | 27.7 | 52.3 | **61.3** |
+| LongMemEval full: right / wrong / made up | 26.3 / 55.1 / 84.6 | 21.5 / 14.6 / 30.8 | 28.3 / 65.2 / 100 | **38.5** / 29.1 / 23.1 |
+| Small stores: right / made up | ~25 / 64–82 | 27–35 / 0.4–4.2 | 31–35 / 85–90 | **45–52 / 1.2–3.1** |
+
+- **No loss:** JimsAI-1.7B is at or above its untouched base on both maths and reasoning. Caveat: GSM8K and ARC *train* questions were in the mix, so part of the gain is in-distribution; the test questions were never seen.
+- **Scaling:** at the same training recipe, 1.7B beats 360M on every axis (maths 3.5×, reasoning 2.2×, personal-memory answers right 38.5% vs 21.5%).
+- **Grounding kept in small stores** (made up 1.2–3.1%); a raw model of the same size makes up 85–100%.
+- Weaknesses: more confident wrong answers (29–34%), more citations of memories that do not hold the answer (34.7% on full histories).
+- Also measured this round: the point-of-view rewrite made answers say "you" but added details (wrong up); the 360M multi-memory round tied on the benchmark and failed the product checks (5 of 15).
