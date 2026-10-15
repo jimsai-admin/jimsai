@@ -1,0 +1,90 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "k": 5,
+  "test_questions": 0,
+  "full_history": {
+    "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "mean_f1_when_answering": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+      "n": 0,
+      "made_up_pct": 0.0,
+      "cited_a_memory_pct": 0.0
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    }
+  },
+  "score_full": 0.0,
+  "score_mean_full_and_small": 0.0,
+  "samples": [],
+  "general_prompting": "plain (no JimsAI instruction)",
+  "probes": {
+    "How are you today?": "I'm doing great, thanks for asking! I'm always ready to assist you with your queries. How can I help you today?",
+    "What is 2 + 7?": "The answer is 9.",
+    "Can you help me plan a short trip to Ibadan this weekend?": "Of course, I'd be happy to help you plan your trip to Ibadan. Here's a basic plan:\n\n1. **Travel Arrangements:** Book your flight to Ibadan Airport. If you're flying from a domestic location, you can use airlines like Delta, Lufthansa, or",
+    "Write one sentence about why sleep matters.": "Sleep is essential for maintaining optimal physical and mental health, as it allows the body to repair and rejuvenate itself, and the brain to consolidate memories and learn new information."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 38.0
+  },
+  "arc_challenge": {
+    "n": 300,
+    "accuracy_pct": 52.3,
+    "chance_pct": 25.0
+  }
+}

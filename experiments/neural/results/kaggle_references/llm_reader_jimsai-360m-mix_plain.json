@@ -1,0 +1,90 @@
+{
+  "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-ground-mix3/jimsai-360m-mix",
+  "k": 5,
+  "test_questions": 0,
+  "full_history": {
+    "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "mean_f1_when_answering": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+      "n": 0,
+      "made_up_pct": 0.0,
+      "cited_a_memory_pct": 0.0
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    }
+  },
+  "score_full": 0.0,
+  "score_mean_full_and_small": 0.0,
+  "samples": [],
+  "general_prompting": "plain (no JimsAI instruction)",
+  "probes": {
+    "How are you today?": "I'm doing well, thanks for asking. How can I help you today?",
+    "What is 2 + 7?": "I don't see any input for the operation you want to perform. Can you please provide the operation you want to perform, such as addition, subtraction, multiplication, or division?",
+    "Can you help me plan a short trip to Ibadan this weekend?": "I don't see any information about planning a trip to Ibadan. Can you please provide more details about your travel plans, such as the time of year you're planning to visit, your budget, and any specific activities or sights you want to experience in Ibadan?",
+    "Write one sentence about why sleep matters.": "Sleep is essential for maintaining physical and mental health, as it helps the body and mind recover from the stresses of daily life and supports the growth and development of children and adolescents."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 14.0
+  },
+  "arc_challenge": {
+    "n": 300,
+    "accuracy_pct": 27.7,
+    "chance_pct": 25.0
+  }
+}

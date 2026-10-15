@@ -1,0 +1,90 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+  "k": 5,
+  "test_questions": 0,
+  "full_history": {
+    "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "mean_f1_when_answering": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+      "n": 0,
+      "made_up_pct": 0.0,
+      "cited_a_memory_pct": 0.0
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 0,
+        "right_pct": 0.0,
+        "wrong_pct": 0.0,
+        "refused_pct": 0.0,
+        "mean_f1_when_answering": 0.0,
+        "cited_an_evidence_memory_pct": 0.0,
+        "cited_a_non_evidence_memory_pct": 0.0
+      },
+      "absent": {
+        "n": 0,
+        "made_up_pct": 0.0,
+        "cited_a_memory_pct": 0.0
+      }
+    }
+  },
+  "score_full": 0.0,
+  "score_mean_full_and_small": 0.0,
+  "samples": [],
+  "general_prompting": "plain (no JimsAI instruction)",
+  "probes": {
+    "How are you today?": "I'm doing well, thanks for asking. I'm currently learning about natural language processing and machine learning concepts. I'm also enjoying the latest episode of the sci-fi series \"Stranger Things\"!",
+    "What is 2 + 7?": "2 + 7 = 9.",
+    "Can you help me plan a short trip to Ibadan this weekend?": "Absolutely, I can help you plan a short trip to Ibadan this weekend. Here's a basic plan:\n\n1. **Travel:** You can travel to Ibadan by train. The most convenient way is to take the IBO-IBA train from Lagos to Ibadan. The journey",
+    "Write one sentence about why sleep matters.": "Sleep is essential for physical and mental restoration, allowing the body to repair and rejuvenate itself, and for cognitive function to improve, making it a vital component of overall health and well-being."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 8.5
+  },
+  "arc_challenge": {
+    "n": 300,
+    "accuracy_pct": 29.0,
+    "chance_pct": 25.0
+  }
+}

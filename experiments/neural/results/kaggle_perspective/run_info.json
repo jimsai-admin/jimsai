@@ -1,0 +1,1 @@
+{"label": "perspective", "cmd": "run_chain.py 'perspective_data.py' 'llm_ground_train.py --out /kaggle/working/jimsai-360m-you --general 8000 --batch 4 --accum 2 --sentences data/perspective_targets.json' 'llm_reader.py --model /kaggle/working/jimsai-360m-you' 'llm_reader.py --model /kaggle/working/jimsai-360m-you --plain-general'", "rc": 0, "seconds": 5551}
