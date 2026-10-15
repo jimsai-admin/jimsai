@@ -93,6 +93,13 @@ def main() -> int:
                     help="ask the general probes and GSM8K with no JimsAI instruction (the raw model's own ability)")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
+    import glob as _glob
+    from pathlib import Path as _P
+    if a.model.startswith("/") and not _P(a.model).exists():      # an earlier Kaggle run's output: find where it is mounted
+        hits = _glob.glob(f"/kaggle/input/**/{_P(a.model).name}/config.json", recursive=True)
+        if hits:
+            a.model = str(_P(hits[0]).parent)
+            print("model found at", a.model, flush=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(a.model)
     tok.padding_side = "left"
