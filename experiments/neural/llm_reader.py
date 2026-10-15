@@ -52,6 +52,25 @@ def citation_support(lm, tok, question: str, answer: str, memory: str) -> float:
     return float(torch.sigmoid(py - pn))
 
 
+@torch.no_grad()
+def citation_gain(lm, tok, question: str, answer: str, memory: str) -> float:
+    """Counterfactual evidence test: how much more likely the model finds its own answer WITH this
+    memory than with no memories (mean log-probability per answer token, nats). A memory that does not
+    make the answer more likely is not its evidence. (A direct Yes/No question to a 360M model said
+    'yes' to "My name is ..." supporting "2 + 7 = 9".)"""
+    def logp(listed: str) -> float:
+        msgs = [{"role": "system", "content": SYSTEM},
+                {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
+        p = tok(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True), add_special_tokens=False)["input_ids"]
+        t = tok(answer, add_special_tokens=False)["input_ids"]
+        if not t:
+            return 0.0
+        ids = torch.tensor([p + t], device=lm.device)
+        lp = torch.log_softmax(lm(input_ids=ids).logits[0, len(p) - 1:-1].float(), -1)
+        return float(lp[torch.arange(len(t)), torch.tensor(t, device=lm.device)].mean())
+    return logp(f"[1] {memory[:500]}") - logp("(no memories)")
+
+
 def recall_f1(pred: str, gold: str) -> tuple[float, float]:
     p, g = norm(pred), norm(gold)
     same = sum((Counter(p) & Counter(g)).values())
@@ -144,7 +163,7 @@ def main() -> int:
         if a.verify_citations and said and cites:
             ans = re.sub(r"\s*\[\d+\]", "", o).strip()
             mems_ = c["mems"]
-            cites = [i for i in cites if citation_support(lm, tok, c["q"]["question"], ans, mems_[i]) >= 0.5]
+            cites = [i for i in cites if citation_gain(lm, tok, c["q"]["question"], ans, mems_[i]) > 0]
         rows.append({"size": c["size"], "present": c["present"], "said": said, "right": c["present"] and said and rec >= 0.5,
                      "f1": f, "cited_evidence": any(c["top"][i] in c["evidence"] for i in cites),
                      "false_citation": any(c["top"][i] not in c["evidence"] for i in cites)})

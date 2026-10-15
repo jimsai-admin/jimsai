@@ -481,13 +481,14 @@ class Brain:
         # (the reader sometimes attached a memory to a general answer like "2 + 7 = 9")
         dropped = []
         if cited and not refused:
-            from llm_reader import citation_support
+            from llm_reader import citation_gain
             with self.s.lock:
-                support = {k: citation_support(self.s.llm, tok, question, answer, self.rows[k][1]) for k in cited}
-            dropped = [k for k in cited if support[k] < 0.5]
-            cited = [k for k in cited if support[k] >= 0.5]
-            trace.append({"stage": "check", "ms": 0, "detail": "checked its own citations",
-                          "support": {str(self.rows[k][0]): round(v, 3) for k, v in support.items()},
+                gain = {k: citation_gain(self.s.llm, tok, question, answer, self.rows[k][1]) for k in cited}
+            dropped = [k for k in cited if gain[k] <= 0]
+            cited = [k for k in cited if gain[k] > 0]
+            trace.append({"stage": "check", "ms": 0,
+                          "detail": "kept a citation only if the memory makes the answer more likely than no memory",
+                          "evidence_gain": {str(self.rows[k][0]): round(v, 3) for k, v in gain.items()},
                           "dropped_memories": [self.rows[k][0] for k in dropped]})
         source = "memory" if cited else ("none" if refused else "general")
         trace.append({"stage": "write", "ms": round(1000 * (time.time() - t1)), "detail": text[:300],
