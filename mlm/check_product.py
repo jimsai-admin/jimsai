@@ -40,7 +40,7 @@ def main() -> int:
             ("How old is Iyiola?", lambda r: r.known and "21" in r.text),
             ("How old am i", lambda r: r.known and "23" in r.text),
             ("What is my sister's name?", lambda r: not r.known or not r.memory_ids),   # never told: no memory may be cited
-            ("What is 2 + 7?", lambda r: r.known and "9" in r.text),
+            ("What is 2 + 7?", lambda r: r.known and "9" in r.text and not r.memory_ids),   # solved, and no false citation
         ]
         ok = True
         for q, test in cases:

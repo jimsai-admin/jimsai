@@ -118,7 +118,7 @@ class TitleIn(BaseModel):
     title: str = "New chat"
 
 
-RAW_KEYS = {"pointer_margin", "lead", "probabilities", "candidates", "rule", "p_know"}
+RAW_KEYS = {"pointer_margin", "lead", "probabilities", "candidates", "rule", "p_know", "mean_token_probability", "tokens"}
 
 
 def visible(meta: dict, user: dict) -> dict:

@@ -48,8 +48,11 @@ def main() -> int:
     tid = e["thread"]["id"]
     e = events(c.post("/api/chat", json={"text": "who is the president of france", "thread_id": tid}, headers=H))
     m = e["reply"]["meta"]
-    check("owner asks off-memory -> I don't know, with confidence + full trace",
-          m["kind"] == "ask" and not m["known"] and "confidence" in m and any("p_know" in s for s in m["trace"]))
+    # the invariant: an off-memory question is never answered FROM or WITH an unrelated personal memory
+    # (it may say "I don't know", or give a general answer labelled as not from memory); owners see raw scores
+    check("owner asks off-memory -> no unrelated memory used, with confidence + full trace",
+          m["kind"] == "ask" and not m["memory_ids"] and "confidence" in m
+          and any(("p_know" in s) or ("mean_token_probability" in s) for s in m["trace"]))
     e = events(c.post("/api/chat", json={"text": "what does my sister do"}, headers=T))
     check("another person's brain is separate (member knows nothing of the owner's sister)",
           e["reply"]["meta"]["kind"] != "ask" or not e["reply"]["meta"]["known"])
