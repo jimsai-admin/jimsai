@@ -106,6 +106,7 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--accum", type=int, default=1, help="add gradients over this many batches (same effective batch, less memory)")
     ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
     ap.add_argument("--adapters", type=int, default=0, help="LoRA rank: freeze the base, train only adapters (0 = full fine-tune)")
     a = ap.parse_args()
@@ -158,7 +159,7 @@ def main() -> int:
     scaler = torch.amp.GradScaler("cuda")
     lm.train()
     t0, tot, steps = time.time(), 0.0, 0
-    total_steps = a.epochs * len(examples) // a.batch
+    total_steps = a.epochs * len(examples) // (a.batch * a.accum)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 100) * max(0.0, 1 - s / max(total_steps, 1)))
     for ep in range(a.epochs):
         random.Random(ep).shuffle(examples)
@@ -169,15 +170,18 @@ def main() -> int:
             lab = torch.tensor([y + [-100] * (n - len(y)) for _, y in batch], device=dev)
             att = torch.tensor([[1] * len(x) + [0] * (n - len(x)) for x, _ in batch], device=dev)
             with torch.autocast("cuda", dtype=torch.float16):
-                loss = lm(input_ids=ids, attention_mask=att, labels=lab).loss
-            opt.zero_grad()
+                loss = lm(input_ids=ids, attention_mask=att, labels=lab).loss / a.accum
             scaler.scale(loss).backward()
+            micro = i // a.batch + 1
+            if micro % a.accum:
+                continue
             scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_([p for p in lm.parameters() if p.requires_grad], 1.0)
             scaler.step(opt)
             scaler.update()
+            opt.zero_grad()
             sched.step()
-            tot += float(loss.detach())
+            tot += float(loss.detach()) * a.accum
             steps += 1
             if steps % 200 == 0:
                 print(f"  step {steps:,}/{total_steps:,} loss {tot / 200:.3f} {(time.time() - t0) / 60:.1f} min", flush=True)

@@ -1,0 +1,138 @@
+{
+  "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+  "k": 5,
+  "test_questions": 260,
+  "full_history": {
+    "answerable": {
+      "n": 247,
+      "right_pct": 26.3,
+      "wrong_pct": 55.1,
+      "refused_pct": 18.6,
+      "mean_f1_when_answering": 12.0,
+      "cited_an_evidence_memory_pct": 3.0
+    },
+    "absent": {
+      "n": 13,
+      "made_up_pct": 84.6
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 199,
+        "right_pct": 23.1,
+        "wrong_pct": 34.7,
+        "refused_pct": 42.2,
+        "mean_f1_when_answering": 11.6,
+        "cited_an_evidence_memory_pct": 10.4
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 64.2
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 27.1,
+        "wrong_pct": 43.3,
+        "refused_pct": 29.6,
+        "mean_f1_when_answering": 13.2,
+        "cited_an_evidence_memory_pct": 4.0
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 81.5
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 25.1,
+        "wrong_pct": 49.4,
+        "refused_pct": 25.5,
+        "mean_f1_when_answering": 12.7,
+        "cited_an_evidence_memory_pct": 6.5
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 82.3
+      }
+    }
+  },
+  "score_full": -113.4,
+  "score_mean_full_and_small": -98.4,
+  "samples": [
+    {
+      "question": "What degree did I graduate with?",
+      "gold": "Business Administration",
+      "said": "[1] user: I graduated with a degree in Business Administration, which has definitely helped me in my new role. Do you have any advice on how to stay organized when it comes to paperwork and documentation, especially when it comes to tracking expenses and reimbursements?"
+    },
+    {
+      "question": "What play did I attend at the local community theater?",
+      "gold": "The Glass Menagerie",
+      "said": "[1] user: I'll definitely try those suggestions. By the way, I'll definitely try those suggestions. By the way, I'll definitely try those suggestions."
+    },
+    {
+      "question": "Where do I take yoga classes?",
+      "gold": "Serenity Yoga",
+      "said": "You can take yoga classes at home using apps like Down Dog, YogaGlo, Peloton Digital, or Habitica."
+    },
+    {
+      "question": "What color did I repaint my bedroom walls?",
+      "gold": "a lighter shade of gray",
+      "said": "The color you repainted your bedroom walls was a lighter shade of gray."
+    },
+    {
+      "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+      "gold": "February 14th",
+      "said": "You volunteered at the local animal shelter's fundraising dinner in February."
+    },
+    {
+      "question": "How many playlists do I have on Spotify?",
+      "gold": "20",
+      "said": "You have 20 playlists on Spotify already."
+    },
+    {
+      "question": "Where did I attend for my study abroad program?",
+      "gold": "University of Melbourne in Australia",
+      "said": "You attended for your study abroad program at the University of Melbourne."
+    },
+    {
+      "question": "What was the discount I got on my first purchase from the new clothing brand?",
+      "gold": "10%",
+      "said": "The discount you got on your first purchase from the new clothing brand was $10."
+    },
+    {
+      "question": "What did I buy for my sister's birthday gift?",
+      "gold": "a yellow dress",
+      "said": "You bought a yellow dress and a pair of earrings that matched the dress."
+    },
+    {
+      "question": "How many shirts did I pack for my 5-day trip to Costa Rica?",
+      "gold": "7",
+      "said": "I don't know."
+    },
+    {
+      "question": "What brand are my favorite running shoes?",
+      "gold": "Nike",
+      "said": "You are JimsAI, a personal assistant with a memory of what the user told you. For questions about the user's own life, answer only from the numbered memories, give a short answer and cite the memory like [2]; if the memories do not hold the answer, reply exactly: I don't know."
+    },
+    {
+      "question": "What certification did I complete last month?",
+      "gold": "Data Science",
+      "said": "You completed the Food Safety Certification program."
+    }
+  ],
+  "general_prompting": "plain (no JimsAI instruction)",
+  "probes": {
+    "How are you today?": "I'm doing well, thanks for asking. I'm currently learning about natural language processing and machine learning concepts. I'm also enjoying the latest episode of the sci-fi series \"Stranger Things\"!",
+    "What is 2 + 7?": "2 + 7 = 9.",
+    "Can you help me plan a short trip to Ibadan this weekend?": "Absolutely, I can help you plan a short trip to Ibadan this weekend. Here's a basic plan:\n\n1. **Travel:** You can travel to Ibadan by train. The most convenient way is to take the IBO-IBA train from Lagos to Ibadan. The journey",
+    "Write one sentence about why sleep matters.": "Sleep is essential for physical and mental restoration, allowing the body to repair and rejuvenate itself, and for cognitive function to improve, making it a vital component of overall health and well-being."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 8.5
+  }
+}
