@@ -147,6 +147,15 @@ def main() -> int:
             picks.update(verifier=ck, pointer="pointer_wide_school_conv2",
                          finder={"kind": "fused", "checkpoint": "finder_school2_tune2", "fusion_weight": 0.5, "concept_layer": False},
                          refusal="pointer_wide_school_conv2.fusedwords.refusal.json")
+    # pretrained reader (llm_ground_train.py) + hearing head: used only once that exact pair has passed the
+    # product checks through the real core on Kaggle (mlm/check_product.py + check_server.py)
+    for key, status in product_status.items():
+        if key.startswith("llm:") and str(status).startswith("passed"):
+            parts = dict(x.split(":", 1) for x in key.split("|"))
+            if (CKPT / parts["llm"] / "config.json").exists() and (CKPT / f"{parts['hearing']}.pt").exists():
+                picks["llm"] = {"path": parts["llm"], "k": 5}
+                picks["hearing"] = parts["hearing"]
+                evidence["llm"] = {"picked": parts, "product_checks": status}
     # splitter
     for f, r in _load("multi_intent.json"):
         mix = r.get("MixSNIPS_clean", {})

@@ -5,6 +5,11 @@
     "concept_layer": false
   },
   "refusal": "pointer_school2_tune2.words.refusal.json",
+  "llm": {
+    "path": "jimsai-360m-mix",
+    "k": 5
+  },
+  "hearing": "intent_school2_v2",
   "splitter": null,
   "writer": null,
   "evidence": {
@@ -135,11 +140,19 @@
     },
     "verifier": {
       "mean_score_full_and_small_stores": {
-        "learned_verifier": -13.2,
+        "learned_verifier": -16.1,
         "three_signals": -21.6
       },
       "product_checks": "failed or not run",
       "picked": null
+    },
+    "llm": {
+      "picked": {
+        "llm": "jimsai-360m-mix",
+        "hearing": "intent_school2_v2",
+        "citations": "counterfactual"
+      },
+      "product_checks": "passed (Kaggle final_check2, 2026-10-15: product 13/13, server 18/18)"
     },
     "splitter": {
       "MixSNIPS": {

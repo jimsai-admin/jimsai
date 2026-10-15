@@ -1,0 +1,142 @@
+{
+  "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-ground-mix3/jimsai-360m-mix",
+  "k": 5,
+  "test_questions": 260,
+  "full_history": {
+    "answerable": {
+      "n": 247,
+      "right_pct": 21.5,
+      "wrong_pct": 14.6,
+      "refused_pct": 64.0,
+      "mean_f1_when_answering": 42.0,
+      "cited_an_evidence_memory_pct": 71.9,
+      "cited_a_non_evidence_memory_pct": 21.3
+    },
+    "absent": {
+      "n": 13,
+      "made_up_pct": 30.8,
+      "cited_a_memory_pct": 15.4
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 199,
+        "right_pct": 34.7,
+        "wrong_pct": 17.1,
+        "refused_pct": 48.2,
+        "mean_f1_when_answering": 46.5,
+        "cited_an_evidence_memory_pct": 95.1,
+        "cited_a_non_evidence_memory_pct": 1.0
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 0.4,
+        "cited_a_memory_pct": 0.0
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 27.5,
+        "wrong_pct": 14.6,
+        "refused_pct": 57.9,
+        "mean_f1_when_answering": 44.9,
+        "cited_an_evidence_memory_pct": 93.3,
+        "cited_a_non_evidence_memory_pct": 1.0
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 1.5,
+        "cited_a_memory_pct": 0.8
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 27.5,
+        "wrong_pct": 15.0,
+        "refused_pct": 57.5,
+        "mean_f1_when_answering": 44.3,
+        "cited_an_evidence_memory_pct": 89.5,
+        "cited_a_non_evidence_memory_pct": 2.9
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 4.2,
+        "cited_a_memory_pct": 2.3
+      }
+    }
+  },
+  "score_full": -23.9,
+  "score_mean_full_and_small": 3.3,
+  "samples": [
+    {
+      "question": "What degree did I graduate with?",
+      "gold": "Business Administration",
+      "said": "Business Administration [1]"
+    },
+    {
+      "question": "What play did I attend at the local community theater?",
+      "gold": "The Glass Menagerie",
+      "said": "I don't know."
+    },
+    {
+      "question": "Where do I take yoga classes?",
+      "gold": "Serenity Yoga",
+      "said": "I don't know."
+    },
+    {
+      "question": "What color did I repaint my bedroom walls?",
+      "gold": "a lighter shade of gray",
+      "said": "I don't know."
+    },
+    {
+      "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+      "gold": "February 14th",
+      "said": "February 2023 [1]"
+    },
+    {
+      "question": "How many playlists do I have on Spotify?",
+      "gold": "20",
+      "said": "20 [1]"
+    },
+    {
+      "question": "Where did I attend for my study abroad program?",
+      "gold": "University of Melbourne in Australia",
+      "said": "University of Melbourne [1]"
+    },
+    {
+      "question": "What was the discount I got on my first purchase from the new clothing brand?",
+      "gold": "10%",
+      "said": "10% [1]"
+    },
+    {
+      "question": "What did I buy for my sister's birthday gift?",
+      "gold": "a yellow dress",
+      "said": "I don't know."
+    },
+    {
+      "question": "How many shirts did I pack for my 5-day trip to Costa Rica?",
+      "gold": "7",
+      "said": "I don't know."
+    },
+    {
+      "question": "What brand are my favorite running shoes?",
+      "gold": "Nike",
+      "said": "Nike [1]"
+    },
+    {
+      "question": "What certification did I complete last month?",
+      "gold": "Data Science",
+      "said": "Data Science [1]"
+    }
+  ],
+  "general_prompting": "JimsAI instruction, no memories",
+  "probes": {
+    "How are you today?": "I'm doing great! I had a good day, but I'm feeling a bit stressed out. I had a meeting with my team, and we had to discuss some new ideas for our project. It was a bit overwhelming, but I'm trying to stay calm and focus on the task at hand.",
+    "What is 2 + 7?": "2 + 7 = 9.",
+    "Can you help me plan a short trip to Ibadan this weekend?": "I don't know.",
+    "Write one sentence about why sleep matters.": "Sleep is essential for maintaining physical and mental health, as it allows the body to repair and rejuvenate, and helps the brain to consolidate memories and clear out waste products."
+  }
+}
