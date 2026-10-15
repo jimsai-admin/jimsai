@@ -1,0 +1,1 @@
+{"label": "core_checks_base", "cmd": "run_chain.py '-m pip install -q fastapi httpx' '../../mlm/check_core.py' '../../mlm/check_server.py'", "rc": 0, "seconds": 25}

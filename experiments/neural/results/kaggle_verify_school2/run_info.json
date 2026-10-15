@@ -1,0 +1,1 @@
+{"label": "verify_school2", "cmd": "verify_head.py school2 --tune 2", "rc": 0, "seconds": 3702}

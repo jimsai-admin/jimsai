@@ -1,0 +1,5 @@
+{
+  "verify_school2_tune2": "failed: refused 'how old am i', answered 'who is the president of france' from three first-person memories (Kaggle core_checks, 2026-10-15)",
+  "pointer_wide_school_conv2|pointer_wide_school_conv2.fused_words.conv_refusal.json": "failed: answered 'who is the president of france' from one unrelated memory (check_server, 2026-10-14)",
+  "pointer_school2_tune2|pointer_school2_tune2.words.refusal.json": "passed"
+}

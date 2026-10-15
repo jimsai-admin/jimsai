@@ -57,6 +57,7 @@ _FUSED = FINDER.get("kind") in ("fused", "learned")
 # scored the same (finder_ablation.py) and better end to end (e2e_locomo_words*.json)
 _CONCEPTS = bool(FINDER.get("concept_layer", False))
 REFUSAL_FILE = PICKS.get("refusal")                 # the "I don't know" model chosen end to end
+VERIFIER = PICKS.get("verifier")                    # learned "will this be right?" (verify_head.py), if picked
 WRITER = PICKS.get("writer")
 # Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
 # nats/word gained:      told    same person's other turns   general text
@@ -139,6 +140,17 @@ class Shared:
             inv = {i: w for w, i in self.vocab.items()}
             common = {i for w, i in self.vocab.items() if i < wk["common"] + 3 and w != L.UNK}
             self.writer = (wm, inv, common)
+        self.verifier = None
+        if VERIFIER and (CKPT / f"{VERIFIER}.pt").exists():
+            from verify_head import Verifier
+            vk = torch.load(CKPT / f"{VERIFIER}.pt", map_location="cpu")
+            vb, _, _ = load_checkpoint(CKPT / f"{vk['base']}.pt")
+            vb.load_state_dict(vk["tuned_brain"])
+            v = Verifier(vb.cpu())
+            v.head.load_state_dict(vk["head"])
+            for p in v.parameters():
+                p.requires_grad_(False)
+            self.verifier = v.eval()
         self.splitter = None
         if SPLITTER and (CKPT / f"{SPLITTER}.pt").exists():
             sp = torch.load(CKPT / f"{SPLITTER}.pt", map_location="cpu")
@@ -379,10 +391,18 @@ class Brain:
         margin = best - nul
         trace.append({"stage": "read", "ms": round(1000 * (time.time() - t1)), "memory": mem_id,
                       "span": original_span(ans, text), "pointer_margin": round(margin, 2)})
-        p = self.s.p_know(coverage, lead, margin)
+        t2 = time.time()
+        if self.s.verifier is not None and ans:
+            # the brain reads the question, the memory it chose and its own answer, and judges it
+            with self.s.lock, torch.no_grad():
+                p = float(torch.sigmoid(self.s.verifier([{"q": question, "memory": text, "answer": ans}], self.s.vocab))[0])
+            how = "the brain judged its own answer (question + memory + answer)"
+        else:
+            p = self.s.p_know(coverage, lead, margin)
+            how = "learned from meaning covered, lead and answer confidence"
         known = bool(ans) and p > 0.5
-        trace.append({"stage": "decide", "ms": 0, "p_know": round(p, 3), "answered": known,
-                      "rule": "answer when the learned probability of knowing is above 0.5"})
+        trace.append({"stage": "decide", "ms": round(1000 * (time.time() - t2)), "p_know": round(p, 3), "answered": known,
+                      "rule": f"answer when the probability it is right is above 0.5 ({how})"})
         why = {"coverage": round(coverage, 3), "lead": round(lead, 3), "confidence": round(margin, 2),
                "closest_memory": mem_id, "ms": round(1000 * (time.time() - t0))}
         said = original_span(ans, text) if known else ""

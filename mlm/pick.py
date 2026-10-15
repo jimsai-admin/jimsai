@@ -84,6 +84,10 @@ def main() -> int:
     if not picks.get("refusal") and not (CKPT / f"{picks.get('pointer')}.{kind}.refusal.json").exists():
         evidence["fallback"] = f"no {kind} refusal model for {picks.get('pointer')}; using the proven pair"
         picks["pointer"], picks["finder"] = "pointer_school2_tune2", {"kind": "word_vote"}
+    # product checks (mlm/check_core.py + check_server.py through the real core, on Kaggle) gate every
+    # candidate: an averaged score can hide a product-breaking failure on a small personal brain
+    pc_file = RESULTS / "product_checks.json"
+    product_status = json.loads(pc_file.read_text(encoding="utf-8")) if pc_file.exists() else {}
     # end to end: the final say over pointer + finder + "I don't know"
     E2E_LABELS = {"current": ("pointer_school2_tune2", None), "new": ("pointer_wide_school_conv2", "finder_school2_tune2")}
     best = None
@@ -102,14 +106,47 @@ def main() -> int:
             row = {"file": f.name, "label": label, **cfg, "right": a["right"], "wrong": a["wrong"], "made_up": adv["made_up"],
                    "score": round(score, 1)}
             evidence.setdefault("end_to_end", []).append(row)
-            if (CKPT / f"{cfg['pointer']}.pt").exists() and (CKPT / cfg["refusal"]).exists() and (best is None or score > best["score"]):
+            key = f"{cfg['pointer']}|{cfg['refusal']}"
+            row["product_checks"] = product_status.get(key, "not run")
+            if (row["product_checks"] == "passed" and (CKPT / f"{cfg['pointer']}.pt").exists()
+                    and (CKPT / cfg["refusal"]).exists() and (best is None or score > best["score"])):
                 best = row
+    if not best:
+        # nothing measured end to end has passed the product checks: run the baseline configuration
+        # (small-brain pointer, words-only word vote, its all-store-size "I don't know" model)
+        picks["pointer"], picks["refusal"] = "pointer_school2_tune2", "pointer_school2_tune2.words.refusal.json"
+        picks["finder"] = {"kind": "word_vote", "concept_layer": False}
+        evidence["end_to_end_pick"] = {"baseline": True, "product_checks": product_status.get(
+            "pointer_school2_tune2|pointer_school2_tune2.words.refusal.json", "not run")}
     if best:
         picks["pointer"], picks["refusal"] = best["pointer"], best["refusal"]
         picks["finder"] = ({"kind": "fused", "checkpoint": best["finder"], "fusion_weight": 0.5,
                             "concept_layer": best["concept_layer"]} if best["finder"]
                            else {"kind": "word_vote", "concept_layer": best["concept_layer"]})
         evidence["end_to_end_pick"] = best
+    # learned verifier: replaces the "I don't know" decision when it wins on full conversations AND
+    # small stores together (mean of right - wrong - made up over full, 1, 3, 10, 30 memories)
+    for f, r in _load("verify_head_*.json"):
+        def sc(t):
+            return t["answerable"]["right_pct"] - t["answerable"]["wrong_pct"] - t["absent"]["made_up_pct"]
+        regimes = [r["test_full_conversations_2_9"]] + list(r["test_small_stores_2_9"].values())
+        learned = sum(sc(x["learned_verifier"]) for x in regimes) / len(regimes)
+        three = sum(sc(x["three_signals"]) for x in regimes) / len(regimes)
+        ck = f"verify_{r['brain']}_tune{r['tune']}"
+        # and it must pass the product checks run through the real core on Kaggle (mlm/check_core.py,
+        # mlm/check_server.py): the first verifier won the LoCoMo average but answered "who is the
+        # president of france" from three first-person memories and refused "how old am i"
+        passed = product_status.get(ck) == "passed"
+        ok = learned > three and passed and (CKPT / f"{ck}.pt").exists()
+        evidence["verifier"] = {"mean_score_full_and_small_stores": {"learned_verifier": round(learned, 1),
+                                                                     "three_signals": round(three, 1)},
+                                "product_checks": "passed" if passed else "failed or not run",
+                                "picked": ck if ok else None}
+        if ok:
+            # the verifier was measured on the pipeline it judged: wide conversational pointer + rule+learned finder, words only
+            picks.update(verifier=ck, pointer="pointer_wide_school_conv2",
+                         finder={"kind": "fused", "checkpoint": "finder_school2_tune2", "fusion_weight": 0.5, "concept_layer": False},
+                         refusal="pointer_wide_school_conv2.fusedwords.refusal.json")
     # splitter
     for f, r in _load("multi_intent.json"):
         mix = r.get("MixSNIPS_clean", {})

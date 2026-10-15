@@ -83,11 +83,15 @@ def stage_code(dst: Path) -> None:
     for f in ("run_mdb.py", "realize.py", "store.py"):
         shutil.copy(HERE.parent / "dbmodel" / f, dst / "dbmodel" / f)
     (dst / "mlm").mkdir()                                     # the core's evaluation scripts run on Kaggle too
-    for f in (ROOT / "mlm").glob("*.py"):
-        shutil.copy(f, dst / "mlm" / f.name)
+    for f in list((ROOT / "mlm").glob("*.py")) + [ROOT / "mlm" / "picks.json"]:
+        if f.exists():
+            shutil.copy(f, dst / "mlm" / f.name)
     (dst / "neural_ckpt_json").mkdir()                        # small model files ("I don't know" models, picks)
     for f in (HERE / "checkpoints").glob("*.json"):
         shutil.copy(f, dst / "neural_ckpt_json" / f.name)
+    for f in (HERE / "checkpoints").glob("*.pt"):             # small heads (hearing, splitter) travel with the code
+        if f.stat().st_size < 2_000_000:
+            shutil.copy(f, dst / "neural_ckpt_json" / f.name)
 
 
 def stage_extra(dst: Path) -> None:
@@ -214,7 +218,7 @@ if find("squad_v2_train.parquet"):
 shutil.copy(find("vocab.json"), neural / "checkpoints" / "vocab.json")
 for pt in glob.glob(str(IN / "**" / "*.pt"), recursive=True):
     shutil.copy(pt, neural / "checkpoints" / Path(pt).name)
-for js in glob.glob(str(IN / "**" / "neural_ckpt_json" / "*.json"), recursive=True):
+for js in glob.glob(str(IN / "**" / "neural_ckpt_json" / "*"), recursive=True):
     shutil.copy(js, neural / "checkpoints" / Path(js).name)
 if find("conv_refusal.py"):
     shutil.copytree(find("conv_refusal.py").parent, root / "mlm")

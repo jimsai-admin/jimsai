@@ -1,0 +1,148 @@
+{
+  "brain": "school2",
+  "tune": 2,
+  "train_cases": 98099,
+  "positives": 14357,
+  "test_full_conversations_2_9": {
+    "three_signals": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 7.5,
+        "wrong_pct": 29.4,
+        "refused_pct": 63.1
+      },
+      "absent": {
+        "n": 375,
+        "refused_pct": 61.1,
+        "made_up_pct": 38.9
+      }
+    },
+    "learned_verifier": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 3.6,
+        "wrong_pct": 12.9,
+        "refused_pct": 83.5
+      },
+      "absent": {
+        "n": 375,
+        "refused_pct": 81.6,
+        "made_up_pct": 18.4
+      }
+    }
+  },
+  "test_small_stores_2_9": {
+    "1": {
+      "three_signals": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 100.0,
+          "made_up_pct": 0.0
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 0,
+          "right_pct": 0.0,
+          "wrong_pct": 0.0,
+          "refused_pct": 0.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 93.9,
+          "made_up_pct": 6.1
+        }
+      }
+    },
+    "3": {
+      "three_signals": {
+        "answerable": {
+          "n": 1076,
+          "right_pct": 12.4,
+          "wrong_pct": 24.5,
+          "refused_pct": 63.1
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 98.9,
+          "made_up_pct": 1.1
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1076,
+          "right_pct": 9.8,
+          "wrong_pct": 10.2,
+          "refused_pct": 80.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 93.1,
+          "made_up_pct": 6.9
+        }
+      }
+    },
+    "10": {
+      "three_signals": {
+        "answerable": {
+          "n": 1220,
+          "right_pct": 10.1,
+          "wrong_pct": 22.5,
+          "refused_pct": 67.5
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 97.9,
+          "made_up_pct": 2.1
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1220,
+          "right_pct": 8.0,
+          "wrong_pct": 11.0,
+          "refused_pct": 81.0
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 91.7,
+          "made_up_pct": 8.3
+        }
+      }
+    },
+    "30": {
+      "three_signals": {
+        "answerable": {
+          "n": 1223,
+          "right_pct": 10.8,
+          "wrong_pct": 26.1,
+          "refused_pct": 63.1
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 95.6,
+          "made_up_pct": 4.4
+        }
+      },
+      "learned_verifier": {
+        "answerable": {
+          "n": 1223,
+          "right_pct": 6.6,
+          "wrong_pct": 10.7,
+          "refused_pct": 82.7
+        },
+        "absent": {
+          "n": 1599,
+          "refused_pct": 90.7,
+          "made_up_pct": 9.3
+        }
+      }
+    }
+  }
+}

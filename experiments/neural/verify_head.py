@@ -144,11 +144,12 @@ class Verifier(nn.Module):
                    ["answer", ":"] + L.tokenize(r["answer"])[:12]
             seqs.append([vocab[L.BOS]] + [vocab.get(t, vocab[L.UNK]) for t in toks])
         n = max(map(len, seqs))
-        ids = torch.tensor([s + [vocab[L.UNK]] * (n - len(s)) for s in seqs], device=DEV)
-        mask = torch.tensor([[1.0] * len(s) + [0.0] * (n - len(s)) for s in seqs], device=DEV)
+        dev = self.head.weight.device
+        ids = torch.tensor([s + [vocab[L.UNK]] * (n - len(s)) for s in seqs], device=dev)
+        mask = torch.tensor([[1.0] * len(s) + [0.0] * (n - len(s)) for s in seqs], device=dev)
         h = self.brain.hidden(ids)
         mean = (h * mask[..., None]).sum(1) / mask.sum(1, keepdim=True)
-        last = h[torch.arange(len(seqs), device=DEV), torch.tensor([len(s) - 1 for s in seqs], device=DEV)]
+        last = h[torch.arange(len(seqs), device=dev), torch.tensor([len(s) - 1 for s in seqs], device=dev)]
         return self.head(torch.cat([mean, last], -1))[:, 0]
 
 

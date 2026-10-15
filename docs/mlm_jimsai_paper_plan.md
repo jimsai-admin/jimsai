@@ -380,6 +380,14 @@ These properties sit together with an evidence layer (the Verified Cognitive Obj
     - Trained on full conversations only: full 26.7% (right 5.6, wrong 19.0), but it answered "who is the president of france" from a single unrelated memory.
     - Trained on conversations of all sizes: full 36.5% (right 8.1, wrong 31.3); small 7.4 / 8.6 / 8.4 / 11.4%.
     - **A three-signal logistic decision cannot serve both a 3-memory brain and a 500-memory one.** The pick rule must score full and small stores together (a new person's brain starts small). The server keeps the configuration proven at every size until the learned verifier (`verify_head.py`) reports.
+  - **The brain judges its own answer** (`verify_head.py`, Kaggle T4). school2 (top 2 layers adapt) reads "question : … memory : … answer : …" and predicts whether the answer is right; no hand-chosen signals.
+    - Trained on 98,099 real pipeline answers (14,357 right): SQuAD and CoQA train questions at stores of 1/3/10/30 memories, answer present or removed, plus LoCoMo conversations 0–1.
+    - LoCoMo conversations 2–9, full conversations, right / wrong / made up:
+      - three signals on the same cases: 7.5 / 29.4 / 38.9;
+      - **learned verifier: 3.6 / 12.9 / 18.4.**
+    - Small stores (score = right − wrong − made up), three signals vs verifier: 3 memories −13.2 vs −7.3; 10 memories −14.5 vs −11.3; 30 memories −19.7 vs −13.4. One memory: 0.0 vs −6.1 (the verifier makes up 6.1% there).
+    - Mean over full + small: −21.6 vs **−13.2**. Picked for the server.
+    - Caveat: part of the gain is caution (it refuses 83% of answerable questions; right falls from 5.6% to 3.6%). The ceiling is upstream: when it answers, it is right too rarely, which is a finding/reading-quality limit for scale to address.
 - **Depth test: 6 layers against 2, BabyLM, one pass, CPU** (2026-10-12).
 
   | Model | Perplexity | Next reply | BLiMP (full) | Supplement | LAMBADA, alone / fast memory | EWoK |
