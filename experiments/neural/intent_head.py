@@ -42,6 +42,21 @@ torch.set_num_threads(4)
 
 
 CLASSES = ["tell", "ask", "do"]
+# words read per message: 40 missed long self-descriptions ("So middle name is Johnson, I am a
+# programmer with about 6+ years of experience...": tell 47% vs ask 48%, owner's app, 2026-10-15)
+WINDOW = 128
+MASSIVE_URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+
+
+def massive_lines() -> list[str]:
+    if not MASSIVE.exists():                       # on Kaggle: fetch the English file from the release
+        import io, tarfile, urllib.request
+        MASSIVE.parent.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(MASSIVE_URL).read())) as t:
+            for m in t:
+                if m.name.endswith("/en-US.jsonl"):
+                    MASSIVE.write_bytes(t.extractfile(m).read())
+    return MASSIVE.read_text(encoding="utf-8").splitlines()
 MASSIVE = HERE / "data" / "massive" / "en-US.jsonl"
 DO_PREFIX = ("alarm_set", "alarm_remove", "audio_", "calendar_remove", "email_sendemail", "iot_", "lists_remove",
              "music_settings", "play_", "social_post", "takeaway_order", "transport_taxi", "transport_ticket")
@@ -65,7 +80,7 @@ def features(model, vocab, texts: list[str], batch: int = 64) -> torch.Tensor:
     line never changes its states)."""
     out = []
     for i in range(0, len(texts), batch):
-        seqs = [[vocab[L.BOS]] + [vocab.get(w, vocab[L.UNK]) for w in L.tokenize(t)][:40] for t in texts[i:i + batch]]
+        seqs = [[vocab[L.BOS]] + [vocab.get(w, vocab[L.UNK]) for w in L.tokenize(t)][:WINDOW] for t in texts[i:i + batch]]
         n = max(map(len, seqs))
         dev = next(model.parameters()).device
         h = model.hidden(torch.tensor([s + [vocab[L.UNK]] * (n - len(s)) for s in seqs], device=dev)).float().cpu()
@@ -96,13 +111,20 @@ def main() -> int:
     rng.shuffle(sq)
     sq_q = [r["question"].strip() for r in sq[:1500]]
     sq_s = [s for r in sq[1500:2500] for s in sentences(r["context"])][:1500]
-    ms = [json.loads(x) for x in MASSIVE.read_text(encoding="utf-8").splitlines()]
+    ms = [json.loads(x) for x in massive_lines()]
     ms = [(r["utt"], massive_class(r["intent"]), r["partition"]) for r in ms]
     ms = [m for m in ms if m[1] is not None]
     rng.shuffle(ms)
     ms_train = [(t, c) for t, c, part in ms if part == "train"]
     ms_test = [(t, c) for t, c, part in ms if part == "test"]
     train = [(strip_mark(t, rng), 1) for t in cq[:2500] + sq_q] + [(strip_mark(t, rng), 0) for t in cs[:2500] + sq_s] + ms_train
+    # long first-person messages: what people told an assistant about their lives, and what they asked
+    # later (LongMemEval; train half here, test half held out below)
+    from lme import user_statements
+    lme_rows = user_statements("oracle")
+    lme_train = [(t, 0 if k == "tell" else 1) for sp, k, t in lme_rows if sp == "train"]
+    lme_test = [(t, 0 if k == "tell" else 1) for sp, k, t in lme_rows if sp == "test"]
+    train += lme_train
     held_conv = [(strip_mark(t, rng, 1.0), 1) for t in cq[2500:3000]] + [(strip_mark(t, rng, 1.0), 0) for t in cs[2500:3000]]
     mr = pq.read_table(real_qa.MRQA, columns=["subset", "question", "context"]).to_pylist()
     rng.shuffle(mr)
@@ -134,11 +156,18 @@ def main() -> int:
         per = {f"{c}_heard_right_pct": round(100 * float((p[lab == k] == k).float().mean()), 1) for k, c in enumerate(CLASSES) if (lab == k).any()}
         return {"accuracy_pct": round(100 * float((p == lab).float().mean()), 1), **per}
     res = {"brain": name, "train_lines": len(train), "classes": CLASSES}
-    for key, rows in (("held_conversation_no_mark", held_conv), ("real_queries_vs_web_sentences", held_real), ("massive_test", ms_test)):
+    for key, rows in (("held_conversation_no_mark", held_conv), ("real_queries_vs_web_sentences", held_real), ("massive_test", ms_test),
+                      ("longmemeval_test_told_vs_asked", lme_test)):
         res[key] = acc(rows)
         print(key, json.dumps(res[key]), flush=True)
-    torch.save({"head": head.state_dict(), "mean": mu, "sd": sd, "brain": name, "classes": CLASSES, "result": res}, L.CKPT / f"intent_{name}.pt")
-    out = L.RESULTS / "intent_head.json"
+    probe = "So middle name is Johnson, I am a programmer with about 6+ years of experience. I love to build and love build solutions to any problems like and engineer"
+    with torch.no_grad():
+        pz = torch.softmax(head((features(model, vocab, [probe]) - mu) / sd)[0], 0)
+    res["owner_probe"] = {"text": probe, **{c: round(float(v), 3) for c, v in zip(CLASSES, pz)}}
+    print("owner probe", res["owner_probe"], flush=True)
+    torch.save({"head": head.state_dict(), "mean": mu, "sd": sd, "brain": name, "classes": CLASSES, "result": res,
+                "window": WINDOW}, L.CKPT / f"intent_{name}_v2.pt")
+    out = L.RESULTS / "intent_head_v2.json"
     out.write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 

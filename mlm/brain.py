@@ -112,6 +112,8 @@ class Shared:
         # the untuned base brain: hearing (the head was learned on it) and personal rows
         # hearing is its own part (learned on the base brain it runs on), whatever brain answers
         intent = torch.load(CKPT / f"{PICKS.get('hearing', 'intent_school2')}.pt", map_location="cpu")
+        import intent_head as _ih
+        _ih.WINDOW = int(intent.get("window", 40))         # read as many words as this head was trained on
         self.base, _, _ = load_checkpoint(CKPT / f"{intent['brain']}.pt")
         self.base.cpu().eval()
         for brain in (self.answer, self.base):

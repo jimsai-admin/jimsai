@@ -43,3 +43,18 @@ def load(which: str = "s") -> list[dict]:
                     "abstention": x["question_id"].endswith("_abs"), "question": x["question"],
                     "answers": [str(x["answer"])], "memories": mems, "evidence": ev})
     return out
+
+
+def user_statements(which: str = "oracle") -> list[tuple[str, str, str]]:
+    """[(split, kind, text)]: what users TOLD the assistant (user turns holding a fact the questions later
+    ask about: has_answer) and what they ASKED later (the questions), split like load()."""
+    path = fetch(URL.format(FILES[which]), HERE / "data" / "longmemeval" / FILES[which])
+    out = []
+    for x in json.loads(path.read_text(encoding="utf-8")):
+        sp = split_of(x["question_id"])
+        out.append((sp, "ask", x["question"]))
+        for session in x["haystack_sessions"]:
+            for turn in session:
+                if turn["role"] == "user" and turn.get("has_answer"):
+                    out.append((sp, "tell", turn["content"]))
+    return out
