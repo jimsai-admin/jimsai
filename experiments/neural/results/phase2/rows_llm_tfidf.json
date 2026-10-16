@@ -161,5 +161,7 @@
   "layer": 28,
   "lr": 0.01
  },
- "verdict": "kill rule met for facts: rows_notes+lookup below lookup"
+ "verdict": "kill rule met for facts: rows_notes+lookup below lookup",
+ "replicated_by": "rows_llm.py (all fired rows, account 3): identical numbers to every digit",
+ "note": "--top-rows 2000 never restricted learning: a memory fires ~1,000 rows, so both runs were the same configuration; a real narrow-rows test (100-200 rows) is untested"
 }
