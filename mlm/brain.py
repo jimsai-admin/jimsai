@@ -47,6 +47,18 @@ from memory_index import FusedIndex, MemoryIndex, background_df  # noqa: E402
 CKPT = Path(os.environ.get("JIMS_MLM_CKPT", L.CKPT))
 DATA = Path(os.environ.get("JIMS_MLM_DATA", ROOT / "data" / "mlm_users"))
 # What runs is chosen by measurement (mlm/pick.py -> mlm/picks.json), never by date.
+def _int8(model):
+    """8-bit weights for the decoder's linear layers, one layer at a time so memory stays near the loaded size;
+    embeddings and norms in float32 (a CPU without bfloat16 support emulates it slowly: 114-292 s per reply)."""
+    from torch.ao.quantization import quantize_dynamic
+    model.model.embed_tokens.float()
+    model.model.norm.float()
+    model.lm_head.float()
+    for i in range(len(model.model.layers)):
+        model.model.layers[i] = quantize_dynamic(model.model.layers[i].float(), {torch.nn.Linear}, dtype=torch.qint8)
+    return model
+
+
 _PICKS_FILE = Path(os.environ.get("JIMS_MLM_PICKS") or Path(__file__).with_name("picks.json"))
 PICKS = json.loads(_PICKS_FILE.read_text(encoding="utf-8")) if _PICKS_FILE.exists() else {}
 POINTER = os.environ.get("JIMS_MLM_POINTER", PICKS.get("pointer", "pointer_school2_tune2"))
@@ -59,6 +71,8 @@ _EMBED = FINDER.get("kind") == "embed"                      # words + an open em
 _CONCEPTS = bool(FINDER.get("concept_layer", False))
 REFUSAL_FILE = PICKS.get("refusal")                 # the "I don't know" model chosen end to end
 VERIFIER = PICKS.get("verifier")                    # learned "will this be right?" (verify_head.py), if picked
+CITE_MARGIN = float(PICKS.get("citation_margin", 0.0))   # measured by citation_margin.py; 0 until measured
+CITE_MARGIN_ALL = float(PICKS.get("citation_margin_all", 0.0))   # same, for "did the memories in view shape this reply"
 LLM = PICKS.get("llm")                              # pretrained reader trained to answer from memories (llm_ground_train.py)
 WRITER = PICKS.get("writer")
 # Live-learning strength, chosen on 30 turns of one LoCoMo conversation (dev only), measured in
@@ -164,6 +178,8 @@ class Shared:
             # bigger readers sit in bfloat16 on a CPU (half the memory: a 1.7B model needs ~3.4 GB instead of ~7 GB)
             dtype = getattr(torch, os.environ.get("JIMS_MLM_LLM_DTYPE", "bfloat16" if "1b7" in str(path) else "float32"))
             self.llm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=dtype).eval()
+            if os.environ.get("JIMS_MLM_LLM_QUANT", LLM.get("quant", "")) == "int8":
+                self.llm = _int8(self.llm)
             self.llm_k = int(LLM.get("k", 5))
         self.verifier = None
         if VERIFIER and (CKPT / f"{VERIFIER}.pt").exists():
@@ -488,17 +504,29 @@ class Brain:
         answer = re.sub(r"\s*\[\d+\]", "", text).strip()
         # the model checks its own citations: a memory it cannot back as holding the answer is dropped
         # (the reader sometimes attached a memory to a general answer like "2 + 7 = 9")
-        dropped = []
-        if cited and not refused:
-            from llm_reader import citation_gain
-            with self.s.lock:
-                gain = {k: citation_gain(self.s.llm, tok, question, answer, self.rows[k][1]) for k in cited}
-            dropped = [k for k in cited if gain[k] <= 0]
-            cited = [k for k in cited if gain[k] > 0]
-            trace.append({"stage": "check", "ms": 0,
-                          "detail": "kept a citation only if the memory makes the answer more likely than no memory",
+        # every answer is checked, cited or not: a reply that drew on memories without citing them (a story
+        # about "a young boy named Ajibewa Irekanmi, 23" labelled general knowledge, owner's app 2026-10-16) is
+        # labelled with the memories that made it more likely; the margin is measured (citation_margin.py)
+        dropped, used_uncited = [], []
+        if not refused and top:
+            from llm_reader import answer_gain, citation_gain
+            tc = time.time()
+            with self.s.lock, torch.no_grad():
+                g_all = None if cited else answer_gain(self.s.llm, tok, question, answer, listed)
+                check = cited if cited else (top if g_all > CITE_MARGIN_ALL else [])
+                gain = {k: citation_gain(self.s.llm, tok, question, answer, self.rows[k][1]) for k in check}
+            dropped = [k for k in cited if gain[k] <= CITE_MARGIN]
+            if cited:
+                cited = [k for k in cited if gain[k] > CITE_MARGIN]
+            else:
+                used_uncited = cited = [k for k in check if gain[k] > CITE_MARGIN]
+            trace.append({"stage": "check", "ms": round(1000 * (time.time() - tc)),
+                          "detail": "a memory counts as evidence only if it makes the answer more likely than no "
+                                    f"memory by more than {CITE_MARGIN} (measured margin)",
+                          "all_memories_gain": None if g_all is None else round(g_all, 3),
                           "evidence_gain": {str(self.rows[k][0]): round(v, 3) for k, v in gain.items()},
-                          "dropped_memories": [self.rows[k][0] for k in dropped]})
+                          "dropped_memories": [self.rows[k][0] for k in dropped],
+                          "used_without_citing": [self.rows[k][0] for k in used_uncited]})
         source = "memory" if cited else ("none" if refused else "general")
         trace.append({"stage": "write", "ms": round(1000 * (time.time() - t1)), "detail": text[:300],
                       "tokens": len(new), "mean_token_probability": round(conf, 3)})

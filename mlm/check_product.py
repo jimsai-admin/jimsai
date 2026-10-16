@@ -71,7 +71,7 @@ def main() -> int:
             passed = bool(test(r))
             ok &= passed
             print(f"{'PASS' if passed else 'FAIL'} {q!r} -> {'I do not know' if not r.known else repr(r.text)} "
-                  f"(cited {r.memory_ids}, source {r.why.get('source')})", flush=True)
+                  f"(cited {r.memory_ids}, source {r.why.get('source')}, {r.why.get('ms_total')} ms)", flush=True)
         b.db.close()
     print("ALL PASS" if ok else "SOME FAILED", flush=True)
     return 0 if ok else 1

@@ -172,6 +172,13 @@ def main() -> int:
                     evidence["finder"] = {"longmemeval_test_hit@5": {"words": fb["words"]["test"]["hit@5"],
                                                                      f"words+{parts['finder']}": fused["test"]["hit@5"]},
                                           "picked": picks["finder"]}
+    # evidence margin: how much a memory must raise the answer's likelihood to count as evidence (citation_margin.py,
+    # chosen on the LongMemEval train half); adopted only once an entry with it passed the product checks
+    for f, r in _load("citation_margin.json"):
+        if any(str(v).startswith("passed") for k, v in product_status.items() if "margin:measured" in k):
+            picks["citation_margin"], picks["citation_margin_all"] = r["margin"], r["margin_all_memories"]
+        evidence["citation_margin"] = {k: r[k] for k in ("margin", "margin_all_memories", "test_per_memory",
+                                                         "test_source_is_memory", "refused_pct")}
     # splitter
     for f, r in _load("multi_intent.json"):
         mix = r.get("MixSNIPS_clean", {})

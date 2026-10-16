@@ -53,14 +53,12 @@ def citation_support(lm, tok, question: str, answer: str, memory: str) -> float:
 
 
 @torch.no_grad()
-def citation_gain(lm, tok, question: str, answer: str, memory: str) -> float:
-    """Counterfactual evidence test: how much more likely the model finds its own answer WITH this
-    memory than with no memories (mean log-probability per answer token, nats). A memory that does not
-    make the answer more likely is not its evidence. (A direct Yes/No question to a 360M model said
-    'yes' to "My name is ..." supporting "2 + 7 = 9".)"""
-    def logp(listed: str) -> float:
+def answer_gain(lm, tok, question: str, answer: str, listed: str) -> float:
+    """Counterfactual evidence test: how much more likely the model finds its own answer WITH these
+    memories than with none (mean log-probability per answer token, nats)."""
+    def logp(lst: str) -> float:
         msgs = [{"role": "system", "content": SYSTEM},
-                {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}]
+                {"role": "user", "content": f"Memories:\n{lst}\n\nQuestion: {question}"}]
         p = tok(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True), add_special_tokens=False)["input_ids"]
         t = tok(answer, add_special_tokens=False)["input_ids"]
         if not t:
@@ -68,7 +66,13 @@ def citation_gain(lm, tok, question: str, answer: str, memory: str) -> float:
         ids = torch.tensor([p + t], device=lm.device)
         lp = torch.log_softmax(lm(input_ids=ids).logits[0, len(p) - 1:-1].float(), -1)
         return float(lp[torch.arange(len(t)), torch.tensor(t, device=lm.device)].mean())
-    return logp(f"[1] {memory[:500]}") - logp("(no memories)")
+    return logp(listed) - logp("(no memories)")
+
+
+def citation_gain(lm, tok, question: str, answer: str, memory: str) -> float:
+    """The same test for one memory. A memory that does not make the answer more likely is not its
+    evidence. (A direct Yes/No question to a 360M model said 'yes' to "My name is ..." supporting "2 + 7 = 9".)"""
+    return answer_gain(lm, tok, question, answer, f"[1] {memory[:500]}")
 
 
 def recall_f1(pred: str, gold: str) -> tuple[float, float]:
