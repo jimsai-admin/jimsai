@@ -207,6 +207,35 @@ def terse_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], s
     return out
 
 
+class Harden:
+    """Hard distractors: a general question shown with the memories the product's own meaning finder would put in
+    view (the 5 nearest turns of a real LongMemEval user's history), not random ones. With 200 stored memories the
+    finder showed "What is 2 + 7?" a stranger's numbers and the reader said 19; the reader has to learn to ignore
+    memories that are near but irrelevant, as a person adds 2 + 7 without being thrown by a note with numbers."""
+
+    def __init__(self, share: float, seed: int = 37):
+        from sentence_transformers import SentenceTransformer
+        self.share, self.rng = share, random.Random(seed)
+        self.m = SentenceTransformer("BAAI/bge-small-en-v1.5", device="cuda")
+        self.qp = "Represent this sentence for searching relevant passages: "
+        hist = [[t[len("user: "):] for t in q["memories"] if t.startswith("user: ")][:80]
+                for q in load("s") if q["split"] == "train"]
+        self.hist = [h for h in hist if len(h) >= 10]
+        self.vecs = [self.m.encode(h, batch_size=256, normalize_embeddings=True, convert_to_tensor=True) for h in self.hist]
+
+    def __call__(self, exs: list[tuple[str, list[str], str]]) -> list[tuple[str, list[str], str]]:
+        out, n = [], 0
+        for u, mems, t in exs:
+            if mems and self.rng.random() < self.share:
+                i = self.rng.randrange(len(self.hist))
+                q = self.m.encode([self.qp + u[:500]], normalize_embeddings=True, convert_to_tensor=True)[0]
+                top = (self.vecs[i] @ q).topk(5).indices.tolist()
+                mems, n = [self.hist[i][j] for j in top], n + 1
+            out.append((u, mems, t))
+        print(f"  hard distractors on {n:,} of {len(exs):,} general examples", flush=True)
+        return out
+
+
 def reasoning_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], str]]:
     """Open, licensed data for reasoning and conversation (a quarter each); half are shown with unrelated
     memories so the reader learns they do not apply to general questions."""
@@ -271,6 +300,8 @@ def main() -> int:
     ap.add_argument("--rows-sub", type=int, default=256, help="sub-keys per side (rows = n*n per layer)")
     ap.add_argument("--dated", type=int, default=0, help="LongMemEval time / update / multi-session examples with memory dates")
     ap.add_argument("--terse", type=int, default=0, help="bare sums from GSM8K train's calculator steps")
+    ap.add_argument("--hard-distractors", type=float, default=0.0,
+                    help="share of general examples with memories whose memories are the finder's nearest (not random)")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     torch.manual_seed(0)
@@ -347,9 +378,11 @@ def main() -> int:
                 if u and r:
                     mems = rng.sample(pool, 5) if rng.random() < MEM_SHARE else []
                     gen.append((u, mems, r))
+        harden = Harden(a.hard_distractors) if a.hard_distractors else (lambda x: x)
+        gen = harden(gen)
         examples += gen
         if a.reasoning:
-            rs = reasoning_examples(a.reasoning, random.Random(17), pool)
+            rs = harden(reasoning_examples(a.reasoning, random.Random(17), pool))
             examples += rs
             print(f"reasoning + conversation examples {len(rs):,}", flush=True)
         if a.compound_general:                        # a personal question and a short everyday one in one message
@@ -362,7 +395,7 @@ def main() -> int:
                 examples.append(_compound(p_ex, (g_ex[0], [], g_ex[2]), crng))
             print(f"personal + everyday two-question examples {a.compound_general:,}", flush=True)
         if a.terse:
-            te = terse_examples(a.terse, random.Random(23), pool)
+            te = harden(terse_examples(a.terse, random.Random(23), pool))
             examples += te
             print(f"terse sums {len(te):,}", flush=True)
         random.Random(11).shuffle(examples)
