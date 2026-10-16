@@ -53,6 +53,7 @@ POINTER = os.environ.get("JIMS_MLM_POINTER", PICKS.get("pointer", "pointer_schoo
 SPLITTER = PICKS.get("splitter")
 FINDER = PICKS.get("finder", {"kind": "word_vote"})          # word_vote | fused (rule + learned finder)
 _FUSED = FINDER.get("kind") in ("fused", "learned")
+_EMBED = FINDER.get("kind") == "embed"                      # words + an open embedding model (finder_bench.py)
 # The CLL concept layer is out of the answer path unless a pick asks for it: words-only finding
 # scored the same (finder_ablation.py) and better end to end (e2e_locomo_words*.json)
 _CONCEPTS = bool(FINDER.get("concept_layer", False))
@@ -131,6 +132,11 @@ class Shared:
             self.finder = load_finder(FINDER["checkpoint"])
             self.finder_weight = float(FINDER.get("fusion_weight", 0.5))
             self.vec_cache: dict = {}
+        elif _EMBED:
+            from memory_index import EmbedFinder
+            self.finder = EmbedFinder(FINDER["model"], FINDER.get("query_prefix", ""), FINDER.get("memory_prefix", ""))
+            self.finder_weight = float(FINDER.get("fusion_weight", 0.5))
+            self.vec_cache = {}
         self.refusal = ref["model"]
         self.writer = None
         if WRITER and (CKPT / f"{WRITER}.pt").exists():

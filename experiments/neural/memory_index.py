@@ -182,3 +182,20 @@ class FusedIndex(MemoryIndex):
         f1, j1 = s[0]
         f2 = s[1][0] if len(s) > 1 else f1 - 1.0          # one memory: a fixed one-unit lead
         return j1, float(self._wv[j1]) / self.total, f1 - f2
+
+
+class EmbedFinder:
+    """An open sentence-embedding model as the learned half of FusedIndex (finder_bench.py measures
+    which model and weight). Same interface as dense_finder: encode(texts, vocab, role)."""
+
+    def __init__(self, name: str, query_prefix: str = "", memory_prefix: str = ""):
+        from sentence_transformers import SentenceTransformer
+        self.model = SentenceTransformer(name, device="cpu")
+        self.model.max_seq_length = 256
+        self.prefix = {"question": query_prefix, "memory": memory_prefix}
+
+    def encode(self, texts: list[str], vocab=None, role: str = "memory"):
+        import torch
+        v = self.model.encode([self.prefix[role] + t for t in texts], normalize_embeddings=True, convert_to_numpy=True,
+                              show_progress_bar=False)
+        return torch.from_numpy(v).float()
