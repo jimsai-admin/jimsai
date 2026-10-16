@@ -167,6 +167,7 @@ class FusedIndex(MemoryIndex):
         with torch.no_grad():
             q = self.finder.encode([question], self.vocab, "question")[0].cpu()
         dn = torch.stack(self.vecs) @ q
+        self._dn = dn                                              # raw similarity per memory (relevance gate)
         idx = torch.tensor(keep)
         def z(v):
             v = v[idx]

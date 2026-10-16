@@ -61,6 +61,8 @@ def main() -> int:
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     lm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=torch.float16).to("cuda").eval()
+    import grow_rows
+    grow_rows.maybe_attach(lm, path)
     rng = random.Random(3)
 
     qs = [q for q in load("oracle") if not q["abstention"]]

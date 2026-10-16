@@ -27,7 +27,7 @@ from collections import Counter
 import torch
 
 import live_train as L
-from lme import load
+from lme import dated, load
 from memory_index import MemoryIndex, background_df
 from written_answers import norm
 
@@ -95,6 +95,8 @@ def main() -> int:
     ap.add_argument("--skip-memory", action="store_true", help="only the general tests (probes, GSM8K, ARC)")
     ap.add_argument("--verify-citations", action="store_true",
                     help="drop citations the model itself judges unsupported (citation_support < 0.5)")
+    ap.add_argument("--dated", action="store_true", help="show memories with the day they were told and today's date")
+    ap.add_argument("--rows-off", action="store_true", help="a grown model with its added rows switched off (must equal its base)")
     ap.add_argument("--plain-general", action="store_true",
                     help="ask the general probes and GSM8K with no JimsAI instruction (the raw model's own ability)")
     a = ap.parse_args()
@@ -112,6 +114,10 @@ def main() -> int:
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval()
+    import grow_rows
+    if grow_rows.maybe_attach(lm, a.model):
+        grow_rows.set_enabled(lm, not a.rows_off)
+        print(f"grown rows attached ({'off' if a.rows_off else 'on'})", flush=True)
     bg = background_df()
     data = [q for q in load(a.file) if q["split"] == "test"] if not a.skip_memory else []
     rng = random.Random(7)
@@ -148,9 +154,12 @@ def main() -> int:
             for m in store:
                 idx.add(m)
             top = [j for _, j in idx.rank(q["question"])[:a.k]]
+            shown, asked = [store[j] for j in top], q["question"]
+            if a.dated:
+                day = dict(zip(q["memories"], q["dates"]))
+                asked, shown = dated(asked, shown, [day.get(m, "") for m in shown], q["question_date"])
             cases.append({"q": q, "size": size, "present": pres, "top": top, "evidence": evidence,
-                          "mems": [store[j] for j in top],
-                          "prompt": prompt(q["question"], [store[j] for j in top])})
+                          "mems": shown, "prompt": prompt(asked, shown)})
     t0 = time.time()
     outs = generate([c["prompt"] for c in cases])
     print(f"{len(cases)} generations in {(time.time() - t0) / 60:.1f} min", flush=True)

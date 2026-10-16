@@ -28,21 +28,31 @@ def split_of(question_id: str) -> str:
 
 
 def load(which: str = "s") -> list[dict]:
-    """[{id, split, type, abstention, question, answers, memories, evidence (indices)}]"""
+    """[{id, split, type, abstention, question, answers, memories, evidence (indices), dates (one per memory,
+    "2023/05/20"), question_date}]"""
     path = fetch(URL.format(FILES[which]), HERE / "data" / "longmemeval" / FILES[which])
     out = []
     for x in json.loads(path.read_text(encoding="utf-8")):
-        mems, ev = [], []
-        for session in x["haystack_sessions"]:
+        mems, ev, dates = [], [], []
+        for si, session in enumerate(x["haystack_sessions"]):
+            day = str((x.get("haystack_dates") or [""] * len(x["haystack_sessions"]))[si]).split(" ")[0]
             for turn in session:
                 for part in real_qa.chunks(turn["content"]):
                     if turn.get("has_answer"):
                         ev.append(len(mems))
                     mems.append(f"{turn['role']}: {part}")
+                    dates.append(day)
         out.append({"id": x["question_id"], "split": split_of(x["question_id"]), "type": x["question_type"],
                     "abstention": x["question_id"].endswith("_abs"), "question": x["question"],
-                    "answers": [str(x["answer"])], "memories": mems, "evidence": ev})
+                    "answers": [str(x["answer"])], "memories": mems, "evidence": ev,
+                    "dates": dates, "question_date": str(x.get("question_date", "")).split(" ")[0]})
     return out
+
+
+def dated(question: str, mems: list[str], dates: list[str], today: str) -> tuple[str, list[str]]:
+    """The product's dated form: every memory carries the day it was told, the question carries today's date,
+    so "which is newer" can be read off the evidence (mlm/brain.py shows memories the same way)."""
+    return (f"(today {today}) {question}" if today else question), [f"({d}) {m}" if d else m for m, d in zip(mems, dates)]
 
 
 def user_statements(which: str = "oracle") -> list[tuple[str, str, str]]:

@@ -50,12 +50,14 @@ DATA = Path(os.environ.get("JIMS_MLM_DATA", ROOT / "data" / "mlm_users"))
 def _int8(model):
     """8-bit weights for the decoder's linear layers, one layer at a time so memory stays near the loaded size;
     embeddings and norms in float32 (a CPU without bfloat16 support emulates it slowly: 114-292 s per reply)."""
-    from torch.ao.quantization import quantize_dynamic
+    # one scale per output channel: one scale per whole matrix let a few very large weights ruin the rest
+    # (per-tensor int8 answered "I am I am I am ..." on Kaggle CPU, 2026-10-16)
+    from torch.ao.quantization import per_channel_dynamic_qconfig, quantize_dynamic
     model.model.embed_tokens.float()
     model.model.norm.float()
     model.lm_head.float()
     for i in range(len(model.model.layers)):
-        model.model.layers[i] = quantize_dynamic(model.model.layers[i].float(), {torch.nn.Linear}, dtype=torch.qint8)
+        model.model.layers[i] = quantize_dynamic(model.model.layers[i].float(), {torch.nn.Linear: per_channel_dynamic_qconfig})
     return model
 
 
@@ -180,6 +182,9 @@ class Shared:
             self.llm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=dtype).eval()
             if os.environ.get("JIMS_MLM_LLM_QUANT", LLM.get("quant", "")) == "int8":
                 self.llm = _int8(self.llm)
+            import grow_rows                                  # rows grown onto a frozen base (after any int8 step)
+            self.llm_rows = len(grow_rows.maybe_attach(self.llm, str(path)))
+            self.llm_dated = bool(LLM.get("dated", False))  # trained with memory dates: show them the same way
             self.llm_k = int(LLM.get("k", 5))
         self.verifier = None
         if VERIFIER and (CKPT / f"{VERIFIER}.pt").exists():
@@ -464,14 +469,23 @@ class Brain:
         from llm_reader import SYSTEM
         t0 = time.time()
         ranked = self.index.rank(question)[: self.s.llm_k] if self.rows else []
+        # relevance gate (gate_bench.py): a memory is shown only if it is close enough to the question; a
+        # general question shows none ("What is 2 + 7?" read a stranger's memory with numbers and said 19)
+        if FINDER.get("gate") is not None and getattr(self.index, "_dn", None) is not None:
+            ranked = [(sc, k) for sc, k in ranked if float(self.index._dn[k]) >= float(FINDER["gate"])]
         top = [k for _, k in ranked]
         trace.append({"stage": "find", "ms": round(1000 * (time.time() - t0)),
                       "candidates": [{"memory": self.rows[k][0], "text": self.rows[k][1][:120],
                                       "matched": round(self._share(sc, k), 3)} for sc, k in ranked]})
-        listed = "\n".join(f"[{i + 1}] {self.rows[k][1][:500]}" for i, k in enumerate(top)) or "(no memories)"
+        asked, shown = question, [self.rows[k][1][:500] for k in top]
+        if self.s.llm_dated:
+            from lme import dated
+            day = lambda t: time.strftime("%Y/%m/%d", time.localtime(t)) if t else ""
+            asked, shown = dated(question, shown, [day(self.rows[k][4]) for k in top], day(time.time()))
+        listed = "\n".join(f"[{i + 1}] {m}" for i, m in enumerate(shown)) or "(no memories)"
         tok = self.s.llm_tok
         prompt = tok.apply_chat_template([{"role": "system", "content": SYSTEM},
-                                          {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {question}"}],
+                                          {"role": "user", "content": f"Memories:\n{listed}\n\nQuestion: {asked}"}],
                                          tokenize=False, add_generation_prompt=True)
         enc = tok(prompt, return_tensors="pt")
         t1 = time.time()
@@ -512,9 +526,9 @@ class Brain:
             from llm_reader import answer_gain, citation_gain
             tc = time.time()
             with self.s.lock, torch.no_grad():
-                g_all = None if cited else answer_gain(self.s.llm, tok, question, answer, listed)
+                g_all = None if cited else answer_gain(self.s.llm, tok, asked, answer, listed)
                 check = cited if cited else (top if g_all > CITE_MARGIN_ALL else [])
-                gain = {k: citation_gain(self.s.llm, tok, question, answer, self.rows[k][1]) for k in check}
+                gain = {k: citation_gain(self.s.llm, tok, asked, answer, shown[top.index(k)]) for k in check}
             dropped = [k for k in cited if gain[k] <= CITE_MARGIN]
             if cited:
                 cited = [k for k in cited if gain[k] > CITE_MARGIN]

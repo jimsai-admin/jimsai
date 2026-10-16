@@ -40,7 +40,7 @@ import live_train as L
 import real_qa
 from answer_pointer import find_squad_train
 from conv_pointer import LOCOMO_URL, fetch
-from lme import load
+from lme import dated, load
 from llm_reader import SYSTEM
 from memory_index import MemoryIndex, background_df
 
@@ -167,6 +167,46 @@ def multihop_examples(n: int, bg, k: int, rng, cite_all: bool) -> list[tuple[str
     return out
 
 
+def dated_examples(n: int, rng, cite_all: bool) -> list[tuple[str, list[str], str]]:
+    """LongMemEval TRAIN questions whose answer depends on time or on several sessions (knowledge-update: the
+    newer value is the answer; temporal-reasoning; multi-session), shown with the memories' dates: the turns
+    holding the answer + other turns of the same history, 5 in all; without the answer's turns -> I don't know."""
+    out = []
+    qs = [q for q in load("s") if q["split"] == "train" and q["type"] in ("knowledge-update", "temporal-reasoning", "multi-session")
+          and q["evidence"]]
+    while len(out) < n and qs:
+        q = rng.choice(qs)
+        ev = list(dict.fromkeys(q["evidence"]))[:4]
+        rest = [i for i in range(len(q["memories"])) if i not in set(q["evidence"])]
+        if q["abstention"] or rng.random() < 0.2:                        # the facts are not in view
+            view = rng.sample(rest, min(5, len(rest)))
+            target = IDK
+        else:
+            view = ev + rng.sample(rest, max(0, 5 - len(ev)))
+            rng.shuffle(view)
+            hits = [k + 1 for k, i in enumerate(view) if i in set(ev)]
+            target = f"{q['answers'][0]} " + "".join(f"[{h}]" for h in (hits if cite_all else hits[:1]))
+        question, mems = dated(q["question"], [q["memories"][i] for i in view], [q["dates"][i] for i in view], q["question_date"])
+        out.append((question, mems, target))
+    return out
+
+
+def terse_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], str]]:
+    """Short sums as people type them ("2 + 6 =?" got "I don't know" in the owner's app): the calculator steps
+    GSM8K train's own solutions contain ("<<48/2=24>>"), asked bare, with or without personal memories in view."""
+    from datasets import load_dataset
+    out = []
+    for r in load_dataset("openai/gsm8k", "main", split="train").shuffle(seed=21):
+        for expr, val in re.findall(r"<<([^=<>]+)=([^<>]+)>>", r["answer"]):
+            e = expr.strip()
+            ask = rng.choice([f"{e}=?", f"{e} =?", f"{e} = ?", f"{e}", f"what is {e}"])
+            out.append((ask, rng.sample(pool, 5) if rng.random() < MEM_SHARE else [], f"{e} = {val.strip()}"))
+            break
+        if len(out) >= n:
+            break
+    return out
+
+
 def reasoning_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], str]]:
     """Open, licensed data for reasoning and conversation (a quarter each); half are shown with unrelated
     memories so the reader learns they do not apply to general questions."""
@@ -226,16 +266,27 @@ def main() -> int:
     ap.add_argument("--accum", type=int, default=1, help="add gradients over this many batches (same effective batch, less memory)")
     ap.add_argument("--general", type=int, default=8000, help="everyday instruction examples mixed in (0 = none)")
     ap.add_argument("--adapters", type=int, default=0, help="LoRA rank: freeze the base, train only adapters (0 = full fine-tune)")
+    ap.add_argument("--grow-rows", default="", help="decoder layers to grow sparse memory rows after, e.g. 12,20: the base is "
+                    "frozen and only the added rows learn (grow_rows.py); exact to the base when the rows are off")
+    ap.add_argument("--rows-sub", type=int, default=256, help="sub-keys per side (rows = n*n per layer)")
+    ap.add_argument("--dated", type=int, default=0, help="LongMemEval time / update / multi-session examples with memory dates")
+    ap.add_argument("--terse", type=int, default=0, help="bare sums from GSM8K train's calculator steps")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     torch.manual_seed(0)
     dev = "cuda"
+    if a.model.startswith("/") and not Path(a.model).exists():   # an earlier Kaggle run's output: where it is mounted
+        import glob as _g
+        hits = _g.glob(f"/kaggle/input/**/{Path(a.model).name}/config.json", recursive=True)
+        if hits:
+            a.model = str(Path(hits[0]).parent)
+            print("base found at", a.model, flush=True)
     tok = AutoTokenizer.from_pretrained(a.model)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     # with adapters the base is frozen, so it can sit in half precision (a 1.7B base fits a T4); the small
     # adapters that learn stay in full precision
-    base_dtype = torch.float16 if (a.adapters and not a.fp32) else torch.float32
+    base_dtype = torch.float16 if ((a.adapters or a.grow_rows) and not a.fp32) else torch.float32
     lm = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=base_dtype).to(dev)
     if not a.no_checkpointing:
         lm.gradient_checkpointing_enable()
@@ -250,6 +301,22 @@ def main() -> int:
                 p.data = p.data.float()
         trainable = sum(p.numel() for p in lm.parameters() if p.requires_grad)
         print(f"adapters: {trainable:,} trainable parameters; base frozen", flush=True)
+    rows = []
+    if a.grow_rows:
+        import grow_rows
+        for p in lm.parameters():
+            p.requires_grad_(False)
+        if not a.no_checkpointing:
+            lm.enable_input_require_grads()
+        probe_ids = tok.apply_chat_template([{"role": "user", "content": "What is the capital of France?"}],
+                                            add_generation_prompt=True, return_tensors="pt").to(dev)
+        with torch.no_grad():
+            before = lm(input_ids=probe_ids).logits.float()
+        rows = grow_rows.attach(lm, [int(x) for x in a.grow_rows.split(",")], n_sub=a.rows_sub)
+        with torch.no_grad():
+            at_start = lm(input_ids=probe_ids).logits.float()
+        print(f"grown rows at layers {a.grow_rows}: {sum(p.numel() for m in rows for p in m.parameters()):,} new parameters; "
+              f"base frozen; at start max |logit change| = {float((at_start - before).abs().max())}", flush=True)
     sentences = {}
     if a.sentences:
         import glob as _glob
@@ -293,8 +360,17 @@ def main() -> int:
                 p_ex, g_ex = crng.choice(personal), crng.choice(short)
                 examples.append(_compound(p_ex, (g_ex[0], [], g_ex[2]), crng))
             print(f"personal + everyday two-question examples {a.compound_general:,}", flush=True)
+        if a.terse:
+            te = terse_examples(a.terse, random.Random(23), pool)
+            examples += te
+            print(f"terse sums {len(te):,}", flush=True)
         random.Random(11).shuffle(examples)
         print(f"general instruction examples {len(gen):,}", flush=True)
+    if a.dated:
+        de = dated_examples(a.dated, random.Random(29), a.cite_all)
+        examples += de
+        random.Random(31).shuffle(examples)
+        print(f"dated time / update / multi-session examples {len(de):,}", flush=True)
     print(f"training examples {len(examples):,} ({idk:,} 'I don't know')", flush=True)
 
     def encode(question, mems, target):
@@ -305,7 +381,8 @@ def main() -> int:
         ti = tok(target + tok.eos_token, add_special_tokens=False)["input_ids"][:400]
         return pi + ti, [-100] * len(pi) + ti
 
-    opt = torch.optim.AdamW([p for p in lm.parameters() if p.requires_grad], lr=a.lr, weight_decay=0.0)
+    params = [p for m in rows for p in m.parameters()] if a.grow_rows else [p for p in lm.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
     scaler = torch.amp.GradScaler("cuda", enabled=not a.fp32)
     lm.train()
     t0, tot, steps, skipped = time.time(), 0.0, 0, 0
@@ -341,7 +418,7 @@ def main() -> int:
             if micro % a.accum:
                 continue
             scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_([p for p in lm.parameters() if p.requires_grad], 1.0)
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
             scaler.step(opt)
             scaler.update()
             opt.zero_grad()
@@ -354,6 +431,7 @@ def main() -> int:
     lm.eval()
     print(f"skipped non-finite batches: {skipped}", flush=True)
     bad = [n for n, p in lm.named_parameters() if p.requires_grad and not torch.isfinite(p).all()]
+    bad += [f"rows@{m.layer}" for m in rows if not all(torch.isfinite(p).all() for p in m.parameters())]
     if bad:
         raise SystemExit(f"refusing to save: non-finite weights in {len(bad)} tensors, e.g. {bad[:3]}")
     with torch.no_grad():
@@ -364,12 +442,26 @@ def main() -> int:
     print(f"sanity probe before saving: 'What is 2 + 7?' -> {said!r}", flush=True)
     if not said:
         raise SystemExit("refusing to save: the model produces no text")
+    if a.grow_rows:
+        with torch.no_grad():                                 # the claim: rows off = the base, bit for bit
+            grow_rows.set_enabled(lm, False)
+            off = lm(input_ids=probe_ids).logits.float()
+            grow_rows.set_enabled(lm, True)
+        diff = float((off - before).abs().max())
+        print(f"rows off vs base: max |logit change| = {diff} (must be 0)", flush=True)
+        exact_off = diff                                      # recorded in jimsai_training.json; reported, never hidden
     if a.adapters:
         lm.save_pretrained(a.out + "-adapter")             # the added parts alone (a few MB)
         lm = lm.merge_and_unload()
+    if a.grow_rows:
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        grow_rows.save(lm, a.out)                             # the base is saved unchanged next to its rows
+        for m in rows:
+            m._handle.remove()
     lm.save_pretrained(a.out, safe_serialization=True)
     tok.save_pretrained(a.out)
-    json.dump({"base": a.model, "examples": len(examples), "idk": idk, "epochs": a.epochs, "lr": a.lr, "k": a.k},
+    json.dump({"base": a.model, "examples": len(examples), "idk": idk, "epochs": a.epochs, "lr": a.lr, "k": a.k,
+               "grow_rows": a.grow_rows, "rows_off_vs_base_max_logit_change": exact_off if a.grow_rows else None},
               open(f"{a.out}/jimsai_training.json", "w"))
     print("saved", a.out, flush=True)
     return 0
