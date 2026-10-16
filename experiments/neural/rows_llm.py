@@ -49,10 +49,13 @@ HERE = Path(__file__).parent
 TYPES = ("single-session-user", "multi-session", "knowledge-update")
 SYS = ("You are a personal assistant who remembers what the user told you in earlier conversations. Answer the "
        "user's question about their own life in a few words. If you do not know, reply exactly: I don't know.")
-NOTE_ASK = ("Below is what a user said to their assistant in one conversation.\n\n{text}\n\nWrite {n} different "
-            "questions the user might ask later about facts they stated about themselves, their life, plans, "
-            "things they own or did, each followed by its short answer taken only from the text. Use the form:\n"
-            "Q: ...\nA: ...")
+NOTE_ASK = ("Below is what a user said to their assistant in one conversation. List only facts the user stated "
+            "about THEMSELVES (their life, people, things they own, did, plan or like), not advice or general "
+            "knowledge. For each fact write the question the user could ask later, in their own voice (I / my), and "
+            "the short answer taken from their words.\n\nExample\nText: I just got back from Lisbon with my sister "
+            "Ana. Can you suggest a good camera bag? My old one broke after 3 years.\nQ: Where did I just travel?\n"
+            "A: Lisbon\nQ: Who did I travel to Lisbon with?\nA: My sister Ana\nQ: How long did my old camera bag "
+            "last?\nA: 3 years\n\nText: {text}\nWrite up to {n} such questions and answers.")
 
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────
@@ -261,14 +264,16 @@ def main() -> int:
             g = writer.generate(**enc, max_new_tokens=400, do_sample=False, pad_token_id=wtok.eos_token_id)
         for s, x in zip(part, g):
             txt = wtok.decode(x[enc["input_ids"].shape[1]:], skip_special_tokens=True)
-            notes[s] = [(qq.strip(), aa.strip()) for qq, aa in re.findall(r"Q:\s*(.+?)\s*\n\s*A:\s*(.+)", txt)][: a.notes]
+            pairs = [(qq.strip(), aa.strip()) for qq, aa in re.findall(r"Q:\s*(.+?)\s*\n\s*A:\s*(.+)", txt)]
+            # grounded: a note is kept only if its answer comes from the user's own words (the writer cannot add facts)
+            notes[s] = [(qq, aa) for qq, aa in pairs if recall(aa, s) >= 0.6][: a.notes]
     del writer
     torch.cuda.empty_cache()
-    n_notes = [len(v) for v in notes.values()]
+    n_notes = [len(v) for v in notes.values()] or [0]
     print(f"notes: {len(sessions)} sessions, {sum(n_notes)} question/answer notes ({min(n_notes)}-{max(n_notes)} per session), "
           f"{time.time() - t0:.0f}s", flush=True)
-    sample = next(iter(notes.items()))
-    print("  sample:", sample[0][:160], "->", sample[1][:3], flush=True)
+    for sample in list(notes.items())[:3]:
+        print("  sample:", sample[0][:160], "->", sample[1][:4], flush=True)
 
     tok = AutoTokenizer.from_pretrained(a.model)
     model = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=torch.float32).to(dev).eval()
@@ -279,7 +284,7 @@ def main() -> int:
 
     # background access counts (everyday text) for tf-idf row choice
     from datasets import load_dataset
-    wiki = [t for t in load_dataset("wikitext", "wikitext-2-raw-v1", split="test")["text"] if len(t.split()) > 30][:200]
+    wiki = [t for t in load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")["text"] if len(t.split()) > 30][:200]
     bg = None
     if a.top_rows:
         mem.count = torch.zeros(mem.values.shape[0], device=dev)
