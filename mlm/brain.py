@@ -155,7 +155,9 @@ class Shared:
             self.llm_tok = AutoTokenizer.from_pretrained(path)
             if self.llm_tok.pad_token is None:
                 self.llm_tok.pad_token = self.llm_tok.eos_token
-            self.llm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=torch.float32).eval()
+            # bigger readers sit in bfloat16 on a CPU (half the memory: a 1.7B model needs ~3.4 GB instead of ~7 GB)
+            dtype = getattr(torch, os.environ.get("JIMS_MLM_LLM_DTYPE", "bfloat16" if "1b7" in str(path) else "float32"))
+            self.llm = AutoModelForCausalLM.from_pretrained(path, torch_dtype=dtype).eval()
             self.llm_k = int(LLM.get("k", 5))
         self.verifier = None
         if VERIFIER and (CKPT / f"{VERIFIER}.pt").exists():

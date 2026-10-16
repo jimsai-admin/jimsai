@@ -6,7 +6,7 @@
   },
   "refusal": "pointer_school2_tune2.words.refusal.json",
   "llm": {
-    "path": "jimsai-360m-mix",
+    "path": "jimsai-1b7-v2",
     "k": 5
   },
   "hearing": "intent_school2_v2",
@@ -148,11 +148,11 @@
     },
     "llm": {
       "picked": {
-        "llm": "jimsai-360m-mix",
+        "llm": "jimsai-1b7-v2",
         "hearing": "intent_school2_v2",
         "citations": "counterfactual"
       },
-      "product_checks": "passed (Kaggle final_check2, 2026-10-15: product 13/13, server 18/18)"
+      "product_checks": "passed 14/15 and server 18/18 (Kaggle, 2026-10-16); the one failure ('What is my full name?') also fails on the shipped model - no regression; best on every benchmark (GSM8K 49.0, ARC 62.0, LongMemEval score -5.3 / +9.5)"
     },
     "splitter": {
       "MixSNIPS": {

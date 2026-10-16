@@ -1,0 +1,1 @@
+{"label": "eval_1b7_v2", "cmd": "run_chain.py '-m pip install -q fastapi httpx' 'llm_reader.py --model /kaggle/jimsai-1b7-v2 --arc 300 --verify-citations' 'llm_reader.py --model /kaggle/jimsai-1b7-v2 --skip-memory --plain-general --arc 300' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_1b7v2.json' '../../mlm/check_server.py'", "rc": 0, "seconds": 977}

@@ -149,6 +149,8 @@ def main() -> int:
                          refusal="pointer_wide_school_conv2.fusedwords.refusal.json")
     # pretrained reader (llm_ground_train.py) + hearing head: used only once that exact pair has passed the
     # product checks through the real core on Kaggle (mlm/check_product.py + check_server.py)
+    # several readers may have passed; the newest passing entry in product_checks.json is the upgrade, and an
+    # entry is only written there after its checks ran on Kaggle (no regression against the shipped one)
     for key, status in product_status.items():
         if key.startswith("llm:") and str(status).startswith("passed"):
             parts = dict(x.split(":", 1) for x in key.split("|"))
