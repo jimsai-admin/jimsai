@@ -168,6 +168,7 @@ class FusedIndex(MemoryIndex):
             q = self.finder.encode([question], self.vocab, "question")[0].cpu()
         dn = torch.stack(self.vecs) @ q
         self._dn = dn                                              # raw similarity per memory (relevance gate)
+        self._q = q                                                # the question's embedding (about-the-person head)
         idx = torch.tensor(keep)
         def z(v):
             v = v[idx]

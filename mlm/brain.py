@@ -153,6 +153,7 @@ class Shared:
             self.finder = EmbedFinder(FINDER["model"], FINDER.get("query_prefix", ""), FINDER.get("memory_prefix", ""))
             self.finder_weight = float(FINDER.get("fusion_weight", 0.5))
             self.vec_cache = {}
+            self.about = torch.load(CKPT / FINDER["about_head"], map_location="cpu") if FINDER.get("about_head") else None
         self.refusal = ref["model"]
         self.writer = None
         if WRITER and (CKPT / f"{WRITER}.pt").exists():
@@ -471,6 +472,15 @@ class Brain:
         ranked = self.index.rank(question)[: self.s.llm_k] if self.rows else []
         # relevance gate (gate_bench.py): a memory is shown only if it is close enough to the question; a
         # general question shows none ("What is 2 + 7?" read a stranger's memory with numbers and said 19)
+        # does the question ask about the person at all? (about_head.py, learned) - a general question is
+        # answered with no memories in view, as a person adds 2 + 7 without searching their memories
+        about = getattr(self.s, "about", None)
+        if about is not None and ranked and getattr(self.index, "_q", None) is not None:
+            p_about = float(torch.sigmoid(self.index._q.float() @ about["w"] + about["b"]))
+            trace.append({"stage": "about", "ms": 0, "about_you_probability": round(p_about, 3),
+                          "detail": "memories are shown only to questions about you (learned from data)"})
+            if p_about < 0.5:
+                ranked = []
         if FINDER.get("gate") is not None and getattr(self.index, "_dn", None) is not None:
             ranked = [(sc, k) for sc, k in ranked if float(self.index._dn[k]) >= float(FINDER["gate"])]
         top = [k for _, k in ranked]
