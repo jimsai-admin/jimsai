@@ -1,5 +1,6 @@
 """run_chain.py — run several experiment commands one after another in one Kaggle session.
-Each argument is one command line (script + its arguments); stops at the first failure.
+Each argument is one command line (script + its arguments); stops at the first failure, except a command
+written "TRY <command>", whose failure is reported and the chain goes on (checks that should all report).
 Run (Kaggle): run_chain.py "../../mlm/conv_refusal.py --words-only --only-fused" "../../mlm/e2e_eval.py --words-only --conv --only-new"
 """
 import shlex
@@ -14,7 +15,10 @@ for cmd in sys.argv[1:]:
         k, _, v = cmd[4:].partition("=")
         os.environ[k.strip()] = v.strip()
         continue
-    rc = subprocess.run([sys.executable] + shlex.split(cmd)).returncode
-    if rc:
+    keep_going = cmd.startswith("TRY ")
+    rc = subprocess.run([sys.executable] + shlex.split(cmd[4:] if keep_going else cmd)).returncode
+    if rc and keep_going:
+        print(f"=== failed with code {rc} (continuing)", flush=True)
+    elif rc:
         print(f"=== failed with code {rc}", flush=True)
         raise SystemExit(rc)

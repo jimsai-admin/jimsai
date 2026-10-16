@@ -156,15 +156,21 @@ def batch_loss(model, exs, dev):
     return F.cross_entropy(logits.reshape(-1, logits.shape[-1]), lab[:, 1:].reshape(-1), ignore_index=-100)
 
 
+LEARN_LOG: list = []                      # (loss before, loss after, rows changed, delta size) per memory
+
+
 def learn_delta(model, mem, exs, lr, steps, dev, allowed=None):
     """One memory's delta against the base alone (all other personal rows off)."""
     with torch.no_grad():
         mem.values.zero_()
     mem.mask = allowed
     opt = torch.optim.Adam([mem.values], lr=lr)
-    for _ in range(steps):
+    first = last = float("nan")
+    for i in range(steps):
         opt.zero_grad()
         loss = batch_loss(model, exs, dev)
+        first = float(loss) if i == 0 else first
+        last = float(loss)
         if not torch.isfinite(loss):
             break
         loss.backward()
@@ -172,6 +178,7 @@ def learn_delta(model, mem, exs, lr, steps, dev, allowed=None):
     mem.mask = None
     with torch.no_grad():
         nz = mem.values.abs().sum(-1).nonzero().flatten()
+        LEARN_LOG.append((round(first, 3), round(last, 3), int(nz.numel()), round(float(mem.values[nz].norm()), 2)))
         return nz.cpu(), mem.values[nz].detach().cpu().clone()
 
 
@@ -211,8 +218,19 @@ def tally(rows):
     right = pc(sum(r["said"] and r["right"] for r in A), len(A))
     wrong = pc(sum(r["said"] and not r["right"] for r in A), len(A))
     made = pc(sum(r["said"] for r in B), len(B))
+    lp = [r["gold_logp"] for r in A if r.get("gold_logp") is not None]
     return {"answerable": len(A), "right_pct": right, "wrong_pct": wrong, "absent": len(B), "made_up_pct": made,
-            "score": round(right - wrong - made, 1)}
+            "score": round(right - wrong - made, 1), "gold_logp": round(sum(lp) / len(lp), 3) if lp else None}
+
+
+def gold_logp(model, tok, user: str, answer: str, dev) -> float:
+    """Mean log-probability per token of the true answer after the question: rises when the fact is stored,
+    even before it is strong enough to change the generated text (knowledge-injection measure)."""
+    pi, ai = chat_ids(tok, user, answer)
+    ai = ai[:-1]                                           # without the end token
+    with torch.no_grad():
+        lp = torch.log_softmax(model(input_ids=torch.tensor([pi + ai], device=dev)).logits[0, len(pi) - 1:-1].float(), -1)
+    return float(lp[torch.arange(len(ai)), torch.tensor(ai, device=dev)].mean())
 
 
 def judged(q, out):
@@ -227,14 +245,15 @@ def main() -> int:
     ap.add_argument("--model", default="HuggingFaceTB/SmolLM2-360M-Instruct")
     ap.add_argument("--writer", default="HuggingFaceTB/SmolLM2-1.7B-Instruct")
     ap.add_argument("--layers", default="12,20,28")
-    ap.add_argument("--lrs", default="3e-3,1e-2,3e-2")
-    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--lrs", default="1e-2,3e-2,1e-1")       # 3e-3 moved the loss only 1.9 -> 1.6 in 40 steps (debug run)
+    ap.add_argument("--steps", type=int, default=60)
     ap.add_argument("--notes", type=int, default=10)
     ap.add_argument("--top-rows", type=int, default=0, help="learn only this many rows per memory by tf-idf (0 = all fired)")
     ap.add_argument("--train-n", type=int, default=40)
     ap.add_argument("--test-n", type=int, default=0, help="0 = every test question")
     ap.add_argument("--lora-n", type=int, default=60)
     ap.add_argument("--damage-n", type=int, default=5)
+    ap.add_argument("--debug", action="store_true", help="a few questions: writer output, losses, rows changed, answers")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     dev = "cuda"
@@ -246,6 +265,8 @@ def main() -> int:
     rng.shuffle(test)
     train = train[:a.train_n]
     test = test[:a.test_n] if a.test_n else test
+    if a.debug:
+        train, test = train[:2], test[:6]
     print(f"questions: train {len(train)} (for settings) | test {len(test)} ({sum(q['abstention'] for q in test)} never told)", flush=True)
 
     # study notes, written once per session by the writer model
@@ -264,9 +285,11 @@ def main() -> int:
             g = writer.generate(**enc, max_new_tokens=400, do_sample=False, pad_token_id=wtok.eos_token_id)
         for s, x in zip(part, g):
             txt = wtok.decode(x[enc["input_ids"].shape[1]:], skip_special_tokens=True)
+            if a.debug and i == 0:
+                print("WRITER RAW:", repr(txt[:600]), flush=True)
             pairs = [(qq.strip(), aa.strip()) for qq, aa in re.findall(r"Q:\s*(.+?)\s*\n\s*A:\s*(.+)", txt)]
             # grounded: a note is kept only if its answer comes from the user's own words (the writer cannot add facts)
-            notes[s] = [(qq, aa) for qq, aa in pairs if recall(aa, s) >= 0.6][: a.notes]
+            notes[s] = [(qq, aa) for qq, aa in pairs if recall(s, aa) >= 0.6][: a.notes]
     del writer
     torch.cuda.empty_cache()
     n_notes = [len(v) for v in notes.values()] or [0]
@@ -324,22 +347,36 @@ def main() -> int:
         for q in qset:
             set_rows(mem, person_deltas(q, lr, kind) if kind else [])
             u = lookup_prompt(q) if with_lookup else q["question"]
-            rows.append(judged(q, generate(model, tok, [u], dev)[0]) | {"type": q["type"]})
+            rows.append(judged(q, generate(model, tok, [u], dev)[0]) | {"type": q["type"],
+                        "gold_logp": None if q["abstention"] else gold_logp(model, tok, u, q["answer"], dev)})
         set_rows(mem, [])
         h.remove()
         return rows
 
     # settings on TRAIN: layer x learning rate, notes arm
+    if a.debug:
+        layer, lr = int(a.layers.split(",")[0]), float(a.lrs.split(",")[0])
+        for kind in ("raw", "notes"):
+            LEARN_LOG.clear()
+            rows = run_arm(test, layer, lr, kind)
+            print(f"DEBUG {kind}: {tally(rows)} learning (loss before, after, rows, size) {LEARN_LOG}", flush=True)
+            for q, r in zip(test, rows):
+                print(f"  {q['question'][:70]!r} gold {q['answer'][:40]!r} -> {r['out'][:100]!r}", flush=True)
+        rows = run_arm(test, layer, lr, None)
+        print("DEBUG none:", tally(rows), flush=True)
+        for q, r in zip(test, rows):
+            print(f"  NONE {q['question'][:70]!r} -> {r['out'][:100]!r}", flush=True)
+        return 0
     res = {"model": a.model, "writer": a.writer, "steps": a.steps, "top_rows": a.top_rows, "rows_per_layer": mem.values.shape[0],
            "train_n": len(train), "test_n": len(test), "sweep": {}}
-    best, best_s = None, -1e9
+    best, best_s = None, (-1e9, -1e9)
     for layer in map(int, a.layers.split(",")):
         for lr in map(float, a.lrs.split(",")):
             t = tally(run_arm(train, layer, lr, "notes"))
             res["sweep"][f"layer{layer}_lr{lr}"] = t
             print(f"train layer {layer} lr {lr}: {t}", flush=True)
-            if t["score"] > best_s:
-                best, best_s = (layer, lr), t["score"]
+            if (t["score"], t["gold_logp"] or -1e9) > best_s:      # right - wrong - made up, then the true answer's likelihood
+                best, best_s = (layer, lr), (t["score"], t["gold_logp"] or -1e9)
     layer, lr = best
     res["picked"] = {"layer": layer, "lr": lr}
     print("picked", res["picked"], flush=True)
