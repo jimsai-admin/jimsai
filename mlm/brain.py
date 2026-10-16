@@ -476,7 +476,10 @@ class Brain:
         # answered with no memories in view, as a person adds 2 + 7 without searching their memories
         about = getattr(self.s, "about", None)
         if about is not None and ranked and getattr(self.index, "_q", None) is not None:
-            p_about = float(torch.sigmoid(self.index._q.float() @ about["w"] + about["b"]))
+            n, ws = int(about.get("window", 0)), question.split()
+            parts = [" ".join(ws[j:j + n]) for j in range(0, max(1, len(ws) - n + 1), max(1, n // 2))] if n and len(ws) > n else []
+            vecs = torch.cat([self.index._q.float()[None]] + ([self.s.finder.encode(parts, None, "question").float()] if parts else []))
+            p_about = float(torch.sigmoid(vecs @ about["w"] + about["b"]).max())     # the most personal part counts
             trace.append({"stage": "about", "ms": 0, "about_you_probability": round(p_about, 3),
                           "detail": "memories are shown only to questions about you (learned from data)"})
             if p_about < 0.5:
