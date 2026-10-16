@@ -1,0 +1,64 @@
+{
+ "model": "BAAI/bge-small-en-v1.5",
+ "gate": 0.635,
+ "test": {
+  "personal_evidence_kept_pct": 78.1,
+  "general_shown_no_memory_pct": 93.6
+ },
+ "general_nearest_similarity_by_kind": {
+  "gsm8k": {
+   "mean": 0.581,
+   "shown_nothing_pct": 91.3
+  },
+  "terse_sum": {
+   "mean": 0.571,
+   "shown_nothing_pct": 94.7
+  },
+  "arc": {
+   "mean": 0.561,
+   "shown_nothing_pct": 94.3
+  },
+  "owner_general": {
+   "mean": 0.606,
+   "shown_nothing_pct": 75.0
+  }
+ },
+ "personal_evidence_similarity_mean": 0.696,
+ "owner": {
+  "What is my name": {
+   "gold_similarity": 0.675,
+   "kept_in_view": true,
+   "memories_passing_gate": 2
+  },
+  "what is my name?": {
+   "gold_similarity": 0.67,
+   "kept_in_view": true,
+   "memories_passing_gate": 2
+  },
+  "Where did i attend my school?": {
+   "gold_similarity": 0.668,
+   "kept_in_view": true,
+   "memories_passing_gate": 1
+  },
+  "How old is Iyiola?": {
+   "gold_similarity": 0.748,
+   "kept_in_view": true,
+   "memories_passing_gate": 1
+  },
+  "How old am i": {
+   "gold_similarity": 0.807,
+   "kept_in_view": true,
+   "memories_passing_gate": 3
+  },
+  "What is my middle name?": {
+   "gold_similarity": 0.64,
+   "kept_in_view": true,
+   "memories_passing_gate": 1
+  },
+  "Do you know my mum?": {
+   "gold_similarity": 0.721,
+   "kept_in_view": true,
+   "memories_passing_gate": 1
+  }
+ }
+}

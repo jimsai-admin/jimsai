@@ -76,8 +76,15 @@ def main() -> int:
         none = float(np.mean([s < t for s in gen[split]]))
         return keep, none
     grid = [round(x / 200, 3) for x in range(0, 201)]
-    gate = max(grid, key=lambda t: (sum(acc(t, "train")) / 2, -t))
+    balanced = max(grid, key=lambda t: (sum(acc(t, "train")) / 2, -t))
+    # the goal ranks the two mistakes: losing a memory that answers the person breaks "never forgets you",
+    # an extra memory shown to a general question is usually ignored and the evidence margin labels the reply;
+    # so: keep >= 95% of real evidence (train), then show general questions as few memories as possible
+    ok = [t for t in grid if acc(t, "train")[0] >= 0.95]
+    gate = max(ok) if ok else 0.0
     keep, none = acc(gate, "test")
+    curve = {str(t): dict(zip(("personal_kept_pct", "general_none_pct"), (round(100 * x, 1) for x in acc(t, "test"))))
+             for t in grid[100:150:5]}
 
     # the owner's questions among a real user's 273 memories
     host = next(q for q in qs if q["split"] == "test")
@@ -89,7 +96,10 @@ def main() -> int:
         owner[qq] = {"gold_similarity": round(float(sims[len(owner_mems) - len(OWNER_FACTS) + gold]), 3),
                      "kept_in_view": bool(sims[len(owner_mems) - len(OWNER_FACTS) + gold] >= gate),
                      "memories_passing_gate": int((sims >= gate).sum())}
-    res = {"model": NAME, "gate": gate,
+    res = {"model": NAME, "gate": gate, "rule": "keep >= 95% of evidence on train, then fewest memories for general questions",
+           "balanced_gate": balanced, "balanced_test": dict(zip(("personal_kept_pct", "general_none_pct"),
+                                                                (round(100 * x, 1) for x in acc(balanced, "test")))),
+           "test_curve": curve,
            "test": {"personal_evidence_kept_pct": round(100 * keep, 1), "general_shown_no_memory_pct": round(100 * none, 1)},
            "general_nearest_similarity_by_kind": {k: {"mean": round(float(np.mean(v)), 3), "shown_nothing_pct":
                                                       round(100 * float(np.mean([s < gate for s in v])), 1)} for k, v in by_kind.items()},
