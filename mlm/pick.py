@@ -158,6 +158,20 @@ def main() -> int:
                 picks["llm"] = {"path": parts["llm"], "k": 5}
                 picks["hearing"] = parts["hearing"]
                 evidence["llm"] = {"picked": parts, "product_checks": status}
+                if "finder" in parts and (RESULTS / "finder_bench.json").exists():
+                    # words + an open embedding model; model and weight as measured (finder_bench.py, weight
+                    # chosen on the LongMemEval train half), used only with the reader it passed the checks with
+                    import sys
+                    sys.path.insert(0, str(RESULTS.parent))
+                    from finder_bench import MODELS
+                    fb = json.loads((RESULTS / "finder_bench.json").read_text(encoding="utf-8"))["finders"]
+                    name, qp, mp = next(m for m in MODELS if m[0].split("/")[-1] == parts["finder"])
+                    fused = fb[f"words+{parts['finder']}"]
+                    picks["finder"] = {"kind": "embed", "model": name, "query_prefix": qp, "memory_prefix": mp,
+                                       "fusion_weight": fused["weight_from_train"], "concept_layer": False}
+                    evidence["finder"] = {"longmemeval_test_hit@5": {"words": fb["words"]["test"]["hit@5"],
+                                                                     f"words+{parts['finder']}": fused["test"]["hit@5"]},
+                                          "picked": picks["finder"]}
     # splitter
     for f, r in _load("multi_intent.json"):
         mix = r.get("MixSNIPS_clean", {})

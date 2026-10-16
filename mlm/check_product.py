@@ -24,12 +24,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--picks", default="", help="a picks file to test instead of mlm/picks.json")
+    ap.add_argument("--crowd", type=int, default=0, help="first store this many things a real LongMemEval user said "
+                    "(test half), so the owner's facts sit among many memories, as after weeks of use")
     a = ap.parse_args()
     if a.picks:
         os.environ["JIMS_MLM_PICKS"] = str(Path(a.picks).resolve())
     from mlm.brain import Brain
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         b = Brain("product", Path(d))
+        if a.crowd:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments" / "neural"))
+            from lme import load
+            crowd = []
+            for q in load("s"):
+                if q["split"] == "test":
+                    crowd += [t[len("user: "):] for t in q["memories"] if t.startswith("user: ")]
+                if len(crowd) >= a.crowd:
+                    break
+            for t in crowd[:a.crowd]:
+                b.tell(t)
+            print(f"stored {len(b.rows)} other memories first", flush=True)
         told_ok = True
         for fact in ["My name is Ajibewa Irekanmi", "I am 23 years old", "My brother - Iyiola is 21",
                      "My mum's name is Asabi", "I schooled in AUCA",
