@@ -308,8 +308,9 @@ def main() -> int:
             p.requires_grad_(False)
         if not a.no_checkpointing:
             lm.enable_input_require_grads()
-        probe_ids = tok.apply_chat_template([{"role": "user", "content": "What is the capital of France?"}],
-                                            add_generation_prompt=True, return_tensors="pt").to(dev)
+        probe_ids = tok(tok.apply_chat_template([{"role": "user", "content": "What is the capital of France?"}],
+                                                tokenize=False, add_generation_prompt=True),
+                        return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
         with torch.no_grad():
             before = lm(input_ids=probe_ids).logits.float()
         rows = grow_rows.attach(lm, [int(x) for x in a.grow_rows.split(",")], n_sub=a.rows_sub)
