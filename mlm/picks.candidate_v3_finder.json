@@ -1,0 +1,22 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "finder": {
+    "kind": "embed",
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_prefix": "Represent this sentence for searching relevant passages: ",
+    "memory_prefix": "",
+    "fusion_weight": 0.9,
+    "concept_layer": false
+  },
+  "refusal": "pointer_school2_tune2.words.refusal.json",
+  "splitter": null,
+  "writer": null,
+  "llm": {
+    "path": "jimsai-1b7-v3",
+    "k": 5,
+    "dated": false
+  },
+  "hearing": "intent_school2_v2",
+  "citation_margin": 0.24,
+  "citation_margin_all": 0.1
+}

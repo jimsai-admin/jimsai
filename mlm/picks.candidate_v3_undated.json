@@ -1,0 +1,16 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "finder": {
+    "kind": "word_vote",
+    "concept_layer": false
+  },
+  "refusal": "pointer_school2_tune2.words.refusal.json",
+  "splitter": null,
+  "writer": null,
+  "llm": {
+    "path": "jimsai-1b7-v3",
+    "k": 5,
+    "dated": false
+  },
+  "hearing": "intent_school2_v2"
+}

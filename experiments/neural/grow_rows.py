@@ -43,7 +43,11 @@ class GrowRows(torch.nn.Module):
         idx = (i1[..., :, None] * self.n_sub + i2[..., None, :]).flatten(-2)
         top, j = s.topk(self.topk, -1)
         w = torch.softmax(top, -1)
-        out = (w[..., None] * F.embedding(idx.gather(-1, j), self.values)).sum(-2)
+        rows = idx.gather(-1, j)
+        # weighted sum of the fired rows without building a (tokens x 16 x d) table: the plain gather ran out of
+        # GPU memory on 16 prompts of ~3,000 tokens (v3 evaluation, 2026-10-16)
+        out = F.embedding_bag(rows.reshape(-1, self.topk), self.values, per_sample_weights=w.reshape(-1, self.topk).float(),
+                              mode="sum").reshape(*h.shape[:-1], -1)
         return h + out.to(h.dtype)
 
 

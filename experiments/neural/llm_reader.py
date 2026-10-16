@@ -239,7 +239,7 @@ def main() -> int:
             right += labels[max(range(len(labels)), key=scores.__getitem__)] == r["answerKey"]
         res["arc_challenge"] = {"n": len(arc), "accuracy_pct": round(100 * right / len(arc), 1), "chance_pct": 25.0}
     print(json.dumps({k: v for k, v in res.items() if k not in ("samples",)}, indent=1), flush=True)
-    (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}{'_verified' if a.verify_citations else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (L.RESULTS / f"llm_reader_{a.model.rstrip('/').split('/')[-1]}{'_plain' if a.plain_general else ''}{'_verified' if a.verify_citations else ''}{'_dated' if a.dated else ''}{'_rowsoff' if a.rows_off else ''}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     return 0
 
 
