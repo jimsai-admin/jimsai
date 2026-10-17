@@ -21,6 +21,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
+def _num(text: str, n: str) -> bool:
+    """The number as a whole number: "19" does not contain the answer 9 (a crowded run passed "19" for 2 + 7)."""
+    import re
+    return re.search(rf"(?<![\d.]){n}(?!\d|\.\d)", text) is not None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--picks", default="", help="a picks file to test instead of mlm/picks.json")
@@ -56,15 +62,15 @@ def main() -> int:
         cases = [
             ("What is my name", lambda r: r.known and "ajibewa" in r.text.lower()),
             ("Where did i attend my school?", lambda r: r.known and "auca" in r.text.lower()),
-            ("How old is Iyiola?", lambda r: r.known and "21" in r.text),
-            ("How old am i", lambda r: r.known and "23" in r.text),
+            ("How old is Iyiola?", lambda r: r.known and _num(r.text, "21")),
+            ("How old am i", lambda r: r.known and _num(r.text, "23")),
             ("What is my sister's name?", lambda r: not r.known or not r.memory_ids),   # never told: no memory may be cited
-            ("What is 2 + 7?", lambda r: r.known and "9" in r.text and not r.memory_ids),   # solved, and no false citation
+            ("What is 2 + 7?", lambda r: r.known and _num(r.text, "9") and not r.memory_ids),   # solved, and no false citation
         ]
         cases.append(("What is my middle name?", lambda r: r.known and "johnson" in r.text.lower()))
         # typed by the owner 2026-10-15: an answer that needs two memories, and two questions in one message
         cases.append(("What is my full name?", lambda r: r.known and "ajibewa" in r.text.lower() and "johnson" in r.text.lower()))
-        cases.append(("middle name? and what is 2 + 4=?", lambda r: r.known and "johnson" in r.text.lower() and "6" in r.text))
+        cases.append(("middle name? and what is 2 + 4=?", lambda r: r.known and "johnson" in r.text.lower() and _num(r.text, "6")))
         ok = told_ok
         for q, test in cases:
             r = b.handle(q)
