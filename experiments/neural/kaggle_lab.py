@@ -326,7 +326,10 @@ def fetch(label: str, timeout_h: float, accelerator: str = "unknown", args: str 
     print(status)
     out = HERE / "results" / f"kaggle_{label}"
     out.mkdir(parents=True, exist_ok=True)
-    print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), check=False)[-500:])
+    # results, logs and small files only: a trained model (3.4 GB) stays on Kaggle and is mounted by later runs
+    # (the laptop disk had 3.3 GB free when a v3 download filled it, 2026-10-16)
+    print(kaggle("kernels", "output", f"{USER}/{kernel}", "-p", str(out), "--file-pattern",
+                 os.getenv("JIMS_FETCH_PATTERN", r".*\.(json|log|txt|csv)$"), check=False)[-500:])
     rows = json.loads(USAGE.read_text(encoding="utf-8")) if USAGE.exists() else []
     rows.append({"label": label, "args": args, "accelerator": accelerator, "wall_minutes": round((time.time() - t0) / 60, 1),
                  "status": status[-200:], "at": time.strftime("%Y-%m-%dT%H:%M:%S")})

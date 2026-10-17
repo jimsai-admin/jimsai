@@ -207,6 +207,27 @@ def terse_examples(n: int, rng, pool: list[str]) -> list[tuple[str, list[str], s
     return out
 
 
+def date_all(examples, rng):
+    """Every example in the product's dated form, not only the time questions: v3 saw dates only on personal
+    questions, so "(today 2026/10/16) What is 2 + 7?" read the date as part of the sum and said 19. LongMemEval
+    memories keep their real day; other memories get a day before today; every question carries today."""
+    days = {}
+    for q in load("s"):
+        days.update(zip(q["memories"], q["dates"]))
+
+    def day(lo=2023, hi=2026):
+        return f"{rng.randint(lo, hi)}/{rng.randint(1, 12):02d}/{rng.randint(1, 28):02d}"
+    out = []
+    for question, mems, target in examples:
+        if question.startswith("(today "):
+            out.append((question, mems, target))
+            continue
+        today = day(2024, 2026)
+        mem_days = [days.get(m) or min(day(2023, int(today[:4])), today) for m in mems]
+        out.append(dated(question, mems, mem_days, today) + (target,))
+    return out
+
+
 class Harden:
     """Hard distractors: a general question shown with the memories the product's own meaning finder would put in
     view (the 5 nearest turns of a real LongMemEval user's history), not random ones. With 200 stored memories the
@@ -300,6 +321,7 @@ def main() -> int:
     ap.add_argument("--rows-sub", type=int, default=256, help="sub-keys per side (rows = n*n per layer)")
     ap.add_argument("--dated", type=int, default=0, help="LongMemEval time / update / multi-session examples with memory dates")
     ap.add_argument("--terse", type=int, default=0, help="bare sums from GSM8K train's calculator steps")
+    ap.add_argument("--date-all", action="store_true", help="every example in the dated form (dates are context, never input)")
     ap.add_argument("--hard-distractors", type=float, default=0.0,
                     help="share of general examples with memories whose memories are the finder's nearest (not random)")
     a = ap.parse_args()
@@ -405,6 +427,9 @@ def main() -> int:
         examples += de
         random.Random(31).shuffle(examples)
         print(f"dated time / update / multi-session examples {len(de):,}", flush=True)
+    if a.date_all:
+        examples = date_all(examples, random.Random(41))
+        print("every example dated", flush=True)
     print(f"training examples {len(examples):,} ({idk:,} 'I don't know')", flush=True)
 
     def encode(question, mems, target):
