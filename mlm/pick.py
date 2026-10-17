@@ -174,7 +174,10 @@ def main() -> int:
                                           "picked": picks["finder"]}
     # evidence margin: how much a memory must raise the answer's likelihood to count as evidence (citation_margin.py,
     # chosen on the LongMemEval train half); adopted only once an entry with it passed the product checks
-    for f, r in _load("citation_margin.json"):
+    for f, r in _load("citation_margin*.json"):
+        # a margin belongs to the reader it was measured on (v3's margins are not v2's)
+        if Path(str(r.get("model", ""))).name != (picks.get("llm") or {}).get("path"):
+            continue
         if any(str(v).startswith("passed") for k, v in product_status.items() if "margin:measured" in k):
             picks["citation_margin"], picks["citation_margin_all"] = r["margin"], r["margin_all_memories"]
         evidence["citation_margin"] = {k: r[k] for k in ("margin", "margin_all_memories", "test_per_memory",

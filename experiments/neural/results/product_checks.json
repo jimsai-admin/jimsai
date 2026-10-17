@@ -3,5 +3,6 @@
   "pointer_wide_school_conv2|pointer_wide_school_conv2.fused_words.conv_refusal.json": "failed: answered 'who is the president of france' from one unrelated memory (check_server, 2026-10-14)",
   "pointer_school2_tune2|pointer_school2_tune2.words.refusal.json": "passed",
   "llm:jimsai-360m-mix|hearing:intent_school2_v2|citations:counterfactual": "passed (Kaggle final_check2, 2026-10-15: product 13/13, server 18/18)",
-  "llm:jimsai-1b7-v2|hearing:intent_school2_v2|citations:counterfactual": "passed 14/15 and server 18/18 (Kaggle, 2026-10-16); the one failure ('What is my full name?') also fails on the shipped model - no regression; best on every benchmark (GSM8K 49.0, ARC 62.0, LongMemEval score -5.3 / +9.5)"
+  "llm:jimsai-1b7-v2|hearing:intent_school2_v2|citations:counterfactual": "passed 14/15 and server 18/18 (Kaggle, 2026-10-16); the one failure ('What is my full name?') also fails on the shipped model - no regression; best on every benchmark (GSM8K 49.0, ARC 62.0, LongMemEval score -5.3 / +9.5)",
+  "llm:jimsai-1b7-v2|hearing:intent_school2_v2|citations:counterfactual|margin:measured": "passed 8/9 normal, crowded identical to the shipped config (school lost among 200 memories, full name open), server 18/18, 2026-10-17; adds the measured evidence margins (citation precision 46.1 -> 92.8%, 'from your memory' label 61.9 -> 96.4%, citation_margin.py)"
 }

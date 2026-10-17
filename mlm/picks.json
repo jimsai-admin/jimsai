@@ -146,13 +146,39 @@
       "product_checks": "failed or not run",
       "picked": null
     },
-    "llm": {
-      "picked": {
-        "llm": "jimsai-1b7-v2",
-        "hearing": "intent_school2_v2",
-        "citations": "counterfactual"
+    "citation_margin": {
+      "margin": 0.2,
+      "margin_all_memories": 0.26,
+      "test_per_memory": {
+        "at_0": {
+          "precision": 46.1,
+          "recall": 94.2,
+          "f1": 61.9
+        },
+        "at_margin": {
+          "precision": 92.8,
+          "recall": 86.8,
+          "f1": 89.7
+        }
       },
-      "product_checks": "passed 14/15 and server 18/18 (Kaggle, 2026-10-16); the one failure ('What is my full name?') also fails on the shipped model - no regression; best on every benchmark (GSM8K 49.0, ARC 62.0, LongMemEval score -5.3 / +9.5)"
+      "test_source_is_memory": {
+        "at_0": {
+          "precision": 61.9,
+          "recall": 100.0,
+          "f1": 76.5
+        },
+        "at_margin": {
+          "precision": 96.4,
+          "recall": 98.8,
+          "f1": 97.5
+        }
+      },
+      "refused_pct": {
+        "personal": 22.7,
+        "gsm8k": 0.0,
+        "terse_sum": 23.0,
+        "arc": 11.0
+      }
     },
     "splitter": {
       "MixSNIPS": {
@@ -175,5 +201,7 @@
       "perspective_test": "not run",
       "picked": null
     }
-  }
+  },
+  "citation_margin": 0.2,
+  "citation_margin_all": 0.26
 }
