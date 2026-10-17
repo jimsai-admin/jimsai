@@ -1,0 +1,181 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "finder": {
+    "kind": "word_vote",
+    "concept_layer": false
+  },
+  "refusal": "pointer_school2_tune2.words.refusal.json",
+  "llm": {
+    "path": "jimsai-1b7-v2",
+    "k": 5
+  },
+  "hearing": "intent_school2_v2",
+  "splitter": null,
+  "writer": null,
+  "evidence": {
+    "pointer": {
+      "mean_f1_over_squad_nq_coqa_locomo": {
+        "pointer_school2_tune2": 38.4,
+        "pointer_wide_school_conv2": 38.9
+      },
+      "picked": "pointer_wide_school_conv2"
+    },
+    "finder": {
+      "locomo_top1": {
+        "word_vote": 36.5,
+        "learned": 19.7,
+        "fused": 39.8
+      },
+      "picked": {
+        "kind": "fused",
+        "checkpoint": "finder_school2_tune2",
+        "fusion_weight": 0.5
+      }
+    },
+    "end_to_end": [
+      {
+        "file": "e2e_locomo.json",
+        "label": "current: school2 pointer + word-vote finder",
+        "pointer": "pointer_school2_tune2",
+        "finder": null,
+        "concept_layer": true,
+        "refusal": "pointer_school2_tune2.word_vote.refusal.json",
+        "right": 5.6,
+        "wrong": 30.6,
+        "made_up": 34.1,
+        "score": -59.1,
+        "product_checks": "not run"
+      },
+      {
+        "file": "e2e_locomo.json",
+        "label": "new: wide conversational pointer + rule+learned finder",
+        "pointer": "pointer_wide_school_conv2",
+        "finder": "finder_school2_tune2",
+        "concept_layer": true,
+        "refusal": "pointer_wide_school_conv2.fused.refusal.json",
+        "right": 10.1,
+        "wrong": 56.6,
+        "made_up": 63.7,
+        "score": -110.2,
+        "product_checks": "not run"
+      },
+      {
+        "file": "e2e_locomo_words.json",
+        "label": "current: school2 pointer + word-vote finder",
+        "pointer": "pointer_school2_tune2",
+        "finder": null,
+        "concept_layer": false,
+        "refusal": "pointer_school2_tune2.words.refusal.json",
+        "right": 5.7,
+        "wrong": 31.1,
+        "made_up": 34.7,
+        "score": -60.1,
+        "product_checks": "passed"
+      },
+      {
+        "file": "e2e_locomo_words.json",
+        "label": "new: wide conversational pointer + rule+learned finder",
+        "pointer": "pointer_wide_school_conv2",
+        "finder": "finder_school2_tune2",
+        "concept_layer": false,
+        "refusal": "pointer_wide_school_conv2.fusedwords.refusal.json",
+        "right": 10.2,
+        "wrong": 57.4,
+        "made_up": 64.5,
+        "score": -111.7,
+        "product_checks": "not run"
+      },
+      {
+        "file": "e2e_locomo_words_conv.json",
+        "label": "current: school2 pointer + word-vote finder",
+        "pointer": "pointer_school2_tune2",
+        "finder": null,
+        "concept_layer": false,
+        "refusal": "pointer_school2_tune2.word_vote_words.conv_refusal.json",
+        "right": 5.7,
+        "wrong": 28.7,
+        "made_up": 30.4,
+        "score": -53.4,
+        "product_checks": "not run"
+      },
+      {
+        "file": "e2e_locomo_words_conv.json",
+        "label": "new: wide conversational pointer + rule+learned finder",
+        "pointer": "pointer_wide_school_conv2",
+        "finder": "finder_school2_tune2",
+        "concept_layer": false,
+        "refusal": "pointer_wide_school_conv2.fused_words.conv_refusal.json",
+        "right": 5.6,
+        "wrong": 19.0,
+        "made_up": 26.7,
+        "score": -40.1,
+        "product_checks": "failed: answered 'who is the president of france' from one unrelated memory (check_server, 2026-10-14)"
+      },
+      {
+        "file": "e2e_locomo_words_conv.json",
+        "label": "new: wide conversational pointer + rule+learned finder",
+        "pointer": "pointer_wide_school_conv2",
+        "finder": "finder_school2_tune2",
+        "concept_layer": false,
+        "refusal": "pointer_wide_school_conv2.fused_words.conv_refusal.json",
+        "right": 8.1,
+        "wrong": 31.3,
+        "made_up": 36.5,
+        "score": -59.7,
+        "product_checks": "failed: answered 'who is the president of france' from one unrelated memory (check_server, 2026-10-14)"
+      }
+    ],
+    "end_to_end_pick": {
+      "file": "e2e_locomo_words.json",
+      "label": "current: school2 pointer + word-vote finder",
+      "pointer": "pointer_school2_tune2",
+      "finder": null,
+      "concept_layer": false,
+      "refusal": "pointer_school2_tune2.words.refusal.json",
+      "right": 5.7,
+      "wrong": 31.1,
+      "made_up": 34.7,
+      "score": -60.1,
+      "product_checks": "passed"
+    },
+    "verifier": {
+      "mean_score_full_and_small_stores": {
+        "learned_verifier": -16.1,
+        "three_signals": -21.6
+      },
+      "product_checks": "failed or not run",
+      "picked": null
+    },
+    "llm": {
+      "picked": {
+        "llm": "jimsai-1b7-v2",
+        "hearing": "intent_school2_v2",
+        "citations": "counterfactual"
+      },
+      "product_checks": "passed 14/15 and server 18/18 (Kaggle, 2026-10-16); the one failure ('What is my full name?') also fails on the shipped model - no regression; best on every benchmark (GSM8K 49.0, ARC 62.0, LongMemEval score -5.3 / +9.5)"
+    },
+    "splitter": {
+      "MixSNIPS": {
+        "messages": 2199,
+        "counted_requests_right_pct": 43.1,
+        "if_it_always_said_one_request_pct": 20.5,
+        "every_part_heard_right_pct": 19.2
+      },
+      "conversation_boundaries": {
+        "precision_pct": 25.8,
+        "recall_pct": 42.4
+      },
+      "picked": null
+    },
+    "writer": {
+      "n": 500,
+      "wrote_a_sentence_with_the_answer_pct": 41.8,
+      "fell_back_to_plain_answer_pct": 58.2,
+      "word_f1_vs_person_pct": 56.7,
+      "perspective_test": "not run",
+      "picked": null
+    }
+  },
+  "citation_margin": 0.2,
+  "citation_margin_all": 0.26
+}
