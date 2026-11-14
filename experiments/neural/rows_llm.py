@@ -107,6 +107,7 @@ class MemoryRows(torch.nn.Module):
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         r, w = self.rows(h)
+        self.last = (r, w)                       # rows fired per token and their weights (one-shot write rule)
         if self.count is not None:
             self.count.index_add_(0, r.flatten(), torch.ones(r.numel(), device=r.device))
         v = self.values[r]

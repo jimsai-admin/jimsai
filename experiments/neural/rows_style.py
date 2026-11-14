@@ -19,6 +19,11 @@ Measure  on the person's FUTURE posts: perplexity and next-word accuracy with
            LoRA        per-person low-rank fine-tuning on the same posts (the standard way)
          general ability with a person's rows / LoRA on: WikiText-2 perplexity, ARC-Challenge accuracy
          settings (layer, learning rate) on separate people; reported people never used for settings
+Write    --write grad: gradient steps on the rows (a backward pass through the layers above them)
+         --write lens: NO backward pass. One forward pass; every row that fired at a token is pushed toward the
+                  direction the network itself uses for "the next word is X" (the output embedding of the word
+                  that actually came, minus the expected one), weighted by how strongly the row fired. A local
+                  write rule at the weight level: learning costs one read of the text.
 Pass     own rows clearly below base AND below other rows for most people; general ability within 1% of the
          base with rows on; removing the rows gives back the base exactly (they are only added values)
 Kill     other people's rows help as much as one's own -> rows do not learn the person
@@ -86,6 +91,7 @@ def main() -> int:
     ap.add_argument("--min-posts", type=int, default=80)
     ap.add_argument("--tokens", type=int, default=256)
     ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--write", default="grad", choices=["grad", "lens"], help="how rows learn: gradient steps, or the one-shot write")
     a = ap.parse_args()
     from datasets import load_dataset
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -140,11 +146,31 @@ def main() -> int:
             opt.step()
         return (time.time() - t0) / max(len(texts), 1)
 
+    W_U = model.get_output_embeddings().weight                     # (vocabulary, d): "the next word is X" directions
+
+    @torch.no_grad()
+    def live_lens(texts, lr):
+        """One forward pass per batch, no backward pass: rows that fired at a token move toward the output
+        direction of the word that actually followed (minus the expected word), scaled by their firing weight."""
+        t0 = time.time()
+        for i in range(0, len(texts), a.batch):
+            x, att, lab = batch(texts[i:i + a.batch])
+            logits = model(input_ids=x, attention_mask=att).logits[:, :-1].float()
+            r, w = mem.last                                           # (B, T, k) rows and weights at the row layer
+            tgt = lab[:, 1:]
+            keep = tgt != -100
+            prob = torch.softmax(logits[keep], -1)
+            direction = W_U[tgt[keep]].float() - prob @ W_U.float()   # (tokens, d)
+            rows_, w_ = r[:, :-1][keep], w[:, :-1][keep]              # (tokens, k)
+            upd = (lr * w_[..., None] * direction[:, None, :]).reshape(-1, direction.shape[-1])
+            mem.values.index_add_(0, rows_.reshape(-1), upd.to(mem.values.dtype))
+        return (time.time() - t0) / max(len(texts), 1)
+
     def learn_rows(person, layer, lr):
         with torch.no_grad():
             mem.values.zero_()
         h = attach(model, layer, mem)
-        sec = live(model, [mem.values], person["past"], lr)
+        sec = live_lens(person["past"], lr) if a.write == "lens" else live(model, [mem.values], person["past"], lr)
         h.remove()
         nz = mem.values.detach().abs().sum(-1).nonzero().flatten()
         return (nz.cpu(), mem.values.detach()[nz].cpu().clone()), sec
@@ -182,7 +208,7 @@ def main() -> int:
     base_wiki = measure(model, wiki)[0]
     base_arc = arc_acc(model)
     print(f"base: WikiText ppl {base_wiki:.2f}, ARC {base_arc:.0f}%", flush=True)
-    res = {"model": a.model, "people": len(test), "base_general": {"wiki_ppl": round(base_wiki, 2), "arc_pct": base_arc}, "sweep": {}}
+    res = {"model": a.model, "write": a.write, "people": len(test), "base_general": {"wiki_ppl": round(base_wiki, 2), "arc_pct": base_arc}, "sweep": {}}
 
     # settings on separate people: gain on their future posts, and damage to everyday text
     base_tune = [measure(model, p["future"])[0] for p in tune]
@@ -283,7 +309,7 @@ def main() -> int:
         "seconds_to_learn_one_post": round(sum(secs) / len(secs), 3),
         "rows_touched_per_person": round(mean("rows_touched")), "rows_in_layer": int(mem.values.shape[0])}
     print(json.dumps({k: res[k] for k in ("rows_setting", "lora_setting", "test")}, indent=1), flush=True)
-    (HERE / "results" / "rows_style.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    (HERE / "results" / f"rows_style_{a.write}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return 0
 
 
