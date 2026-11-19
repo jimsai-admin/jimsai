@@ -176,6 +176,14 @@ def main() -> int:
     if a.job == "questions":
         questions_job(a)
         return 0
+    if a.job == "speak":                               # the general speaker answers the same prompts our reader gets
+        from llm_reader import SYSTEM
+        jobs = json.loads((Path(a.work) / "lus_speak_jobs.json").read_text(encoding="utf-8"))
+        ins = [f"Memories:\n" + ("\n".join(f"[{i + 1}] {m[:500]}" for i, m in enumerate(ms)) or "(no memories)") + f"\n\nQuestion: {q_}"
+               for q_, ms in jobs]
+        out = chat(vllm(a.learner), SYSTEM, ins, 64)
+        (Path(a.work) / "lus_speak_replies.json").write_text(json.dumps(out), encoding="utf-8")
+        return 0
 
     t0 = time.time()
     try:
@@ -207,9 +215,30 @@ def main() -> int:
     written = {}
     for i in range(gpus):
         written.update(json.loads((Path(a.work) / f"lus_units_shard{i}.json").read_text(encoding="utf-8")))
-    units_of = {sid: [u for u in map(parse, w.splitlines()) if u] for sid, w in written.items()}
-    n_lines = sum(len([l for l in w.splitlines() if l.strip()]) for w in written.values() if not nothing(w))
     hs = histories(a.questions)
+    from written_answers import norm
+    source = {}                                        # what each session literally holds (its words, its day)
+    for h in hs:
+        for sid, s, d in zip(h["sids"], h["sessions"], h["days"]):
+            if sid not in source:
+                source[sid] = set(norm(" ".join(t["content"] for t in s) + " " + d.replace("/", " ")))
+
+    def there(u, sid) -> bool:
+        """The learner proposes a unit; the session accepts it only if what it claims is in the session's words:
+        every word of the value, or (no value) at least half the words of what it says about them."""
+        have = source.get(sid, set())
+        val, what = norm(u[2].replace("/", " ")), norm(u[1])
+        if val:
+            return all(w in have for w in val)
+        return bool(what) and sum(w in have for w in what) >= len(what) / 2
+    proposed = {sid: [u for u in map(parse, w.splitlines()) if u] for sid, w in written.items()}
+    units_of = {sid: [u for u in us if there(u, sid)] for sid, us in proposed.items()}
+    n_lines = sum(len([l for l in w.splitlines() if l.strip()]) for w in written.values() if not nothing(w))
+    n_prop, n_kept = sum(map(len, proposed.values())), sum(map(len, units_of.values()))
+    planted = ("uch ibadan", "atomic habits", "its name | max")
+    copied = lambda us: sum(any(p in f"{u[0]} | {u[1]} | {u[2]}".lower() for p in planted) for u in us)
+    print(f"units proposed {n_prop}, accepted by their own session {n_kept}; copied from the prompt's examples: "
+          f"{copied([u for us in proposed.values() for u in us])} proposed, {copied([u for us in units_of.values() for u in us])} accepted", flush=True)
     qj = json.loads((Path(a.work) / "lus_questions.json").read_text(encoding="utf-8"))
     fr = qj["fr"]
     def gap(s):                                         # who | what | ?  -> (who, what)
@@ -319,7 +348,10 @@ def main() -> int:
                 jobs.append((qq, texts))
     print(f"{len(jobs)} answers to speak at {(time.time() - t0) / 60:.1f} min", flush=True)
 
-    # ---- speak
+    # ---- speak, twice: a stronger general speaker (on the other GPU, started now) and our reader
+    (Path(a.work) / "lus_speak_jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
+    other = subprocess.Popen([sys.executable, __file__, "--job", "speak"] + common,
+                             env={**os.environ, "CUDA_VISIBLE_DEVICES": str(gpus - 1 if gpus > 1 else 0)})
     from transformers import AutoModelForCausalLM
     if a.reader.startswith("/") and not Path(a.reader).exists():
         hits = glob.glob(f"/kaggle/input/**/{Path(a.reader).name}/config.json", recursive=True)
@@ -342,10 +374,13 @@ def main() -> int:
         for i, z in zip(part, g):
             replies[i] = tok.decode(z[x["input_ids"].shape[1]:], skip_special_tokens=True).strip()
     refuses = lambda o: bool(re.match(r"\s*i\s*don'?t\s*know", o, flags=re.I))
+    if other.wait():
+        raise SystemExit("the general speaker failed")
+    general = json.loads((Path(a.work) / "lus_speak_replies.json").read_text(encoding="utf-8"))
     for i, r in enumerate(rows):
-        o = replies[i]
-        r["reply"], r["said"] = o, bool(o) and not refuses(o)
-        r["right"] = r["present"] and r["said"] and recall_f1(o, r["gold"])[0] >= 0.5
+        for key, o in (("", replies[i]), ("g_", general[i])):
+            r[key + "reply"], r[key + "said"] = o, bool(o) and not refuses(o)
+            r[key + "right"] = r["present"] and r[key + "said"] and recall_f1(o, r["gold"])[0] >= 0.5
 
     stem = f"lus_sessions{'_smoke' if a.questions else ''}"
     (L.RESULTS / f"{stem}_cases.json").write_text(json.dumps({"rows": rows, "questions": [
@@ -356,19 +391,25 @@ def main() -> int:
            "units": len(allu), "well_formed_lines_pct": pc(len(allu), n_lines),
            "learn_minutes": round(learn_min, 1), "minutes_total": round((time.time() - t0) / 60, 1),
            "answer_words_in_evidence_pct": {"raw": pc(sum(r for r, _ in survival), len(survival)), "units": pc(sum(u for _, u in survival), len(survival))},
-           "evidence_in_top5_by_question_language": {l_: pc(sum(v), len(v)) for l_, v in lang.items()}, "modes": {}}
-    for mode in ("raw", "raw_dated", "units_words", "units_whole", "units_bound"):
-        full = [r for r in rows if r["mode"] == mode and r["size"] == "full"]
-        gone = [r for r in rows if r["mode"] == mode and r["size"] == "full_no_evidence"]
-        A, B = [r for r in full if r["present"]], [r for r in full if not r["present"]]
-        t = {"right_pct": pc(sum(r["right"] for r in A), len(A)), "wrong_pct": pc(sum(r["said"] and not r["right"] for r in A), len(A)),
-             "refused_pct": pc(sum(not r["said"] for r in A), len(A)), "made_up_pct": pc(sum(r["said"] for r in B), len(B)), "n": [len(A), len(B)]}
-        t["score"] = round(t["right_pct"] - t["wrong_pct"] - t["made_up_pct"], 1)
-        res["modes"][mode] = {"full_history": t, "full_history_with_evidence_removed_made_up_pct": pc(sum(r["said"] for r in gone), len(gone)),
+           "evidence_in_top5_by_question_language": {l_: pc(sum(v), len(v)) for l_, v in lang.items()},
+           "units_proposed": n_prop, "units_accepted_by_their_session_pct": pc(n_kept, n_prop),
+           "speakers": {"modes": "JimsAI-1.7B v2", "modes_general_speaker": a.learner}, "modes": {}, "modes_general_speaker": {}}
+    for key, out in (("", "modes"), ("g_", "modes_general_speaker")):
+        for mode in ("raw", "raw_dated", "units_words", "units_whole", "units_bound"):
+            full = [r for r in rows if r["mode"] == mode and r["size"] == "full"]
+            gone = [r for r in rows if r["mode"] == mode and r["size"] == "full_no_evidence"]
+            A, B = [r for r in full if r["present"]], [r for r in full if not r["present"]]
+            t = {"right_pct": pc(sum(r[key + "right"] for r in A), len(A)), "wrong_pct": pc(sum(r[key + "said"] and not r[key + "right"] for r in A), len(A)),
+                 "refused_pct": pc(sum(not r[key + "said"] for r in A), len(A)), "made_up_pct": pc(sum(r[key + "said"] for r in B), len(B)), "n": [len(A), len(B)]}
+            t["score"] = round(t["right_pct"] - t["wrong_pct"] - t["made_up_pct"], 1)
+            shown_ans = [r for r in A if recall_f1(" ".join(r["shown"]), r["gold"])[0] >= 0.5]
+            res[out][mode] = {"full_history": t, "full_history_with_evidence_removed_made_up_pct": pc(sum(r[key + "said"] for r in gone), len(gone)),
                               "score_full_with_evidence_removed_cases_as_absent": round(
-                                  t["right_pct"] - t["wrong_pct"] - pc(sum(r["said"] for r in B + gone), len(B + gone)), 1),
+                                  t["right_pct"] - t["wrong_pct"] - pc(sum(r[key + "said"] for r in B + gone), len(B + gone)), 1),
                               "evidence_shown_pct": pc(sum(r["evidence_shown"] for r in A), len(A)),
-                              "right_pct_by_type": {ty: pc(sum(r["right"] for r in A if r["type"] == ty), sum(r["type"] == ty for r in A))
+                              "answer_words_in_the_5_shown_pct": pc(len(shown_ans), len(A)),
+                              "right_when_answer_words_shown_pct": pc(sum(r[key + "right"] for r in shown_ans), len(shown_ans)),
+                              "right_pct_by_type": {ty: pc(sum(r[key + "right"] for r in A if r["type"] == ty), sum(r["type"] == ty for r in A))
                                                     for ty in sorted({r["type"] for r in A})}}
     print(json.dumps(res, indent=1), flush=True)
     (L.RESULTS / f"{stem}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
