@@ -64,7 +64,9 @@ nothing = lambda s: not s or re.match(r"\s*nothing\.?\s*$", s, flags=re.I) is no
 
 def parse(line: str):
     p = [x.strip(" -*\t") for x in line.split("|")]
-    return (p[0], p[1], p[2]) if len(p) == 3 and p[0] and p[1] and p[2] and p[2] != "?" else None
+    if len(p) < 3 or not p[0] or not p[1] or p[2] == "?":
+        return None
+    return (p[0], p[1], " | ".join(x for x in p[2:] if x))   # an empty value is still a fact ("user | finished a CS degree |")
 
 
 def histories(n: int):
@@ -228,7 +230,7 @@ def main() -> int:
             h, m = enc(**x).last_hidden_state.float(), x["attention_mask"][..., None].float()
             for t, v in zip(new[b:b + 256], F.normalize((h * m).sum(1) / m.sum(1), dim=-1).cpu()):
                 vec[t] = v
-    whole = lambda u: f"{u[0]} {u[1]} {u[2]}"
+    whole = lambda u: f"{u[0]} {u[1]} {u[2]}".strip()
     allu = [u for us in units_of.values() for u in us]
     embed([u[0] for u in allu] + [u[1] for u in allu] + [whole(u) for u in allu] + [g[0] for g in q_en + q_fr]
           + [g[1] for g in q_en + q_fr] + [h["question"] for h in hs] + fr)
@@ -270,7 +272,8 @@ def main() -> int:
     print("binding weights (who, what, whole, who*what):", {k: [round(c, 2) for c in m.coef_[0]] for k, m in fits.items()}, flush=True)
 
     bg = background_df()
-    say = lambda h, si, u: f"({h['days'][si]}) {u[0]} | {u[1]} | {u[2]}" if h["days"][si] else f"{u[0]} | {u[1]} | {u[2]}"
+    plain = lambda u: f"{u[0]} {u[1]}" + (f": {u[2]}" if u[2] else "")      # the reader reads a sentence, not a table row
+    say = lambda h, si, u: f"({h['days'][si]}) {plain(u)}" if h["days"][si] else plain(u)
     rows, jobs, lang, survival = [], [], {"en": [], "fr": []}, []
     for qi, h in enumerate(hs):
         present = not h["abstention"]
