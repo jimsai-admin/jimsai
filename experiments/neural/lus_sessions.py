@@ -99,9 +99,10 @@ def session_parts(s, day):
 
 
 def vllm(model: str):
+    os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"          # its engine runs in a child; CUDA cannot be forked
     from vllm import LLM
     return LLM(model=model, quantization="awq", dtype="half", max_model_len=8192, gpu_memory_utilization=0.92,
-               max_num_seqs=64)
+               max_num_seqs=64, enforce_eager=True)                 # no graph compiling on T4: slower decode, fewer ways to fail
 
 
 def chat(llm, system: str, inputs: list[str], tokens: int) -> list[str]:
