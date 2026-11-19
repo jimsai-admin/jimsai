@@ -47,7 +47,7 @@ def main() -> int:
     try:
         import vllm  # noqa: F401
     except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm"], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm==0.34.0"], check=True)
     os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
     import live_train as L
     from llm_reader import recall_f1

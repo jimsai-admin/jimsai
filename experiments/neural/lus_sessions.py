@@ -189,7 +189,7 @@ def main() -> int:
     try:
         import vllm as _  # noqa: F401
     except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm"], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm==0.34.0"], check=True)
         print(f"vllm installed in {(time.time() - t0) / 60:.1f} min", flush=True)
     gpus = int(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.count("GPU "))
     gpus = max(gpus, 1)
