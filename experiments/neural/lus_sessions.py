@@ -131,6 +131,9 @@ def learn_shard(a) -> None:
     out_path = Path(a.work) / f"lus_units_shard{a.shard}.json"
     keep = {sid: done[sid] for sid in sorted(seen)[a.shard::a.shards] if sid in done}
     print(f"shard {a.shard}: {len(keep)} sessions already learned, {len(mine)} to learn", flush=True)
+    out_path.write_text(json.dumps(keep), encoding="utf-8")
+    if not mine:
+        return
     llm, t0 = vllm(a.learner), time.time()
     for b in range(0, len(mine), a.chunk):
         part = mine[b:b + a.chunk]
