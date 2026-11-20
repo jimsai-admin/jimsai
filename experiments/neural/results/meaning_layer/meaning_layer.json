@@ -1,0 +1,150 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "taught_pairs": 47500,
+ "taught_yoruba_pairs": 0,
+ "test_sizes": {
+  "yo": 719,
+  "fr": 1000,
+  "ig": 230,
+  "ha": 1000
+ },
+ "candidates": "each test sentence among all test sentences of its set",
+ "unchanged_network": "the meaning layer only reads the network's states; the network's outputs are untouched by construction",
+ "raw_states": {
+  "layer8": {
+   "val": [
+    0.4624,
+    0.3852
+   ],
+   "yo": [
+    0.032,
+    0.0389
+   ],
+   "fr": [
+    0.569,
+    0.637
+   ],
+   "ig": [
+    0.0826,
+    0.1348
+   ],
+   "ha": [
+    0.012,
+    0.006
+   ]
+  },
+  "layer12": {
+   "val": [
+    0.6092,
+    0.5088
+   ],
+   "yo": [
+    0.0292,
+    0.0417
+   ],
+   "fr": [
+    0.73,
+    0.737
+   ],
+   "ig": [
+    0.0826,
+    0.1304
+   ],
+   "ha": [
+    0.007,
+    0.008
+   ]
+  },
+  "layer16": {
+   "val": [
+    0.3308,
+    0.2484
+   ],
+   "yo": [
+    0.0306,
+    0.0487
+   ],
+   "fr": [
+    0.388,
+    0.411
+   ],
+   "ig": [
+    0.087,
+    0.1261
+   ],
+   "ha": [
+    0.006,
+    0.008
+   ]
+  },
+  "layer20": {
+   "val": [
+    0.068,
+    0.0876
+   ],
+   "yo": [
+    0.0306,
+    0.0445
+   ],
+   "fr": [
+    0.086,
+    0.132
+   ],
+   "ig": [
+    0.0826,
+    0.1348
+   ],
+   "ha": [
+    0.004,
+    0.002
+   ]
+  }
+ },
+ "meaning_layer": {
+  "reads": "layer16",
+  "validation_p_at_1": {
+   "layer8": 0.8534,
+   "layer12": 0.8564,
+   "layer16": 0.8674,
+   "layer20": 0.8384,
+   "all_four": 0.8216
+  },
+  "yo": [
+   0.0306,
+   0.0348
+  ],
+  "fr": [
+   0.9,
+   0.9
+  ],
+  "ig": [
+   0.0739,
+   0.1
+  ],
+  "ha": [
+   0.005,
+   0.002
+  ]
+ },
+ "raw_states_best_on_validation": "layer12",
+ "multilingual_e5_base": {
+  "yo": [
+   0.2907,
+   0.1377
+  ],
+  "fr": [
+   0.929,
+   0.915
+  ],
+  "ig": [
+   0.4522,
+   0.3696
+  ],
+  "ha": [
+   0.672,
+   0.498
+  ]
+ },
+ "note": "each pair: [English finds the other language, the other language finds English], share right of the test set",
+ "minutes": 19.7
+}
