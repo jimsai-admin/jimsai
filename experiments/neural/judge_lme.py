@@ -78,8 +78,15 @@ def main() -> int:
 
     from vllm import LLM, SamplingParams
     # a 14B judge fills most of a T4 (9.4 GB); short prompts and few at once leave room for its warm-up
-    llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
-              max_num_seqs=32, enforce_eager=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nvidia-cutlass-dsl"])   # vLLM's start-up warm-up imports it
+    try:
+        llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
+                  max_num_seqs=32, enforce_eager=True)
+    except Exception as e:                             # the 7B model is known to start on these GPUs
+        print(f"{a.judge} did not start ({type(e).__name__}); judging with Qwen2.5-7B-Instruct instead", flush=True)
+        a.judge = "Qwen/Qwen2.5-7B-Instruct-AWQ"
+        llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
+                  max_num_seqs=32, enforce_eager=True)
     outs = llm.chat([[{"role": "user", "content": p}] for p in prompts], SamplingParams(temperature=0, max_tokens=10), use_tqdm=False)
     label = {k: "yes" in o.outputs[0].text.strip().lower() for k, o in zip(keys, outs)}    # the paper's own rule
 
