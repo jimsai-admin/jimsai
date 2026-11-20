@@ -77,7 +77,9 @@ def main() -> int:
     print(f"{len(prompts)} answers to judge; example prompt:\n{prompts[0][:600]}", flush=True)
 
     from vllm import LLM, SamplingParams
-    llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=4096, gpu_memory_utilization=0.92, enforce_eager=True)
+    # a 14B judge fills most of a T4 (9.4 GB); short prompts and few at once leave room for its warm-up
+    llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
+              max_num_seqs=32, enforce_eager=True)
     outs = llm.chat([[{"role": "user", "content": p}] for p in prompts], SamplingParams(temperature=0, max_tokens=10), use_tqdm=False)
     label = {k: "yes" in o.outputs[0].text.strip().lower() for k, o in zip(keys, outs)}    # the paper's own rule
 
