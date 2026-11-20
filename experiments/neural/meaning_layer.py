@@ -117,7 +117,7 @@ def main() -> int:
     print(f"states read in {(time.time() - t0) / 60:.1f} min", flush=True)
     allz = torch.cat([S["train"][0], S["train"][1]]).float()
     mu, sd = allz.mean(0), allz.std(0) + 1e-4                       # per layer, per dimension
-    norm = lambda z: ((z.float() - mu) / sd)
+    norm = lambda z: ((z.float() - mu.to(z.device)) / sd.to(z.device))
 
     def p_at_1(A: torch.Tensor, B: torch.Tensor) -> tuple[float, float]:
         A, B = F.normalize(A.float(), dim=-1), F.normalize(B.float(), dim=-1)

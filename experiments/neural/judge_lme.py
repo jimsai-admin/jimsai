@@ -6,7 +6,7 @@ type (off-by-one days allowed for temporal questions, the updated value for know
 preferences, and "did it say it cannot answer" for the unanswerable questions). This script downloads the official
 evaluation file from the LongMemEval repository at run time and uses its own get_anscheck_prompt, so the prompts
 are exactly the paper's. The judge differs: the paper used GPT-4o (paid); here a free local judge,
-Qwen2.5-14B-Instruct (4-bit, vLLM). Its agreement with the word-overlap rule is reported.
+Qwen2.5-14B-Instruct (4-bit, transformers). Its agreement with the word-overlap rule is reported.
 
 Input  lus_sessions_eval2's per-case replies (full histories: 247 answerable + 13 unanswerable test questions;
        5 ways of finding memories x 2 speakers: JimsAI-1.7B v2 and Qwen2.5-7B)
@@ -42,13 +42,13 @@ def official_prompt():
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--judge", default="Qwen/Qwen2.5-14B-Instruct-AWQ")
+    ap.add_argument("--judge", default="Qwen/Qwen2.5-14B-Instruct")
+    ap.add_argument("--batch", type=int, default=16)
     a = ap.parse_args()
     try:
-        import vllm  # noqa: F401
+        import bitsandbytes  # noqa: F401
     except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "vllm==0.34.0"], check=True)
-    os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "bitsandbytes"], check=True)
     import live_train as L
     from llm_reader import recall_f1
     from lus_sessions import histories
@@ -76,19 +76,25 @@ def main() -> int:
             keys.append((id(r), sp))
     print(f"{len(prompts)} answers to judge; example prompt:\n{prompts[0][:600]}", flush=True)
 
-    from vllm import LLM, SamplingParams
-    # a 14B judge fills most of a T4 (9.4 GB); short prompts and few at once leave room for its warm-up
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "nvidia-cutlass-dsl"])   # vLLM's start-up warm-up imports it
-    try:
-        llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
-                  max_num_seqs=32, enforce_eager=True)
-    except Exception as e:                             # the 7B model is known to start on these GPUs
-        print(f"{a.judge} did not start ({type(e).__name__}); judging with Qwen2.5-7B-Instruct instead", flush=True)
-        a.judge = "Qwen/Qwen2.5-7B-Instruct-AWQ"
-        llm = LLM(model=a.judge, quantization="awq", dtype="half", max_model_len=2048, gpu_memory_utilization=0.88,
-                  max_num_seqs=32, enforce_eager=True)
-    outs = llm.chat([[{"role": "user", "content": p}] for p in prompts], SamplingParams(temperature=0, max_tokens=10), use_tqdm=False)
-    label = {k: "yes" in o.outputs[0].text.strip().lower() for k, o in zip(keys, outs)}    # the paper's own rule
+    # plain transformers, 4-bit (vLLM's start-up on Kaggle now fails on a missing 'cutlass' module, any model)
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    tok = AutoTokenizer.from_pretrained(a.judge)
+    tok.padding_side = "left"
+    lm = AutoModelForCausalLM.from_pretrained(a.judge, device_map={"": 0}, quantization_config=BitsAndBytesConfig(
+        load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16, bnb_4bit_quant_type="nf4")).eval()
+    texts = [tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False, add_generation_prompt=True) for p in prompts]
+    order, said_ = sorted(range(len(texts)), key=lambda i: len(texts[i])), {}
+    for b in range(0, len(order), a.batch):
+        part = order[b:b + a.batch]
+        x = tok([texts[i] for i in part], return_tensors="pt", padding=True).to(0)
+        with torch.no_grad():
+            g = lm.generate(**x, max_new_tokens=10, do_sample=False, pad_token_id=tok.pad_token_id or tok.eos_token_id)
+        for i, z in zip(part, g):
+            said_[i] = tok.decode(z[x["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+        if b // a.batch % 20 == 0:
+            print(f"  judged {b + len(part)}/{len(texts)} | {said_[part[0]]!r}", flush=True)
+    label = {k: "yes" in said_[i].lower() for i, k in enumerate(keys)}    # the paper's own rule
 
     refuses = lambda o: bool(re.match(r"\s*i\s*don'?t\s*know", o, flags=re.I))
     pc = lambda k, n: round(100 * k / max(n, 1), 1)
