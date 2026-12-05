@@ -189,5 +189,29 @@
     "wall_minutes": 20.2,
     "status": "jimsai/jimsai-lab-speed-small-orig-s1 has status \"KernelWorkerStatus.COMPLETE\"",
     "at": "2026-10-14T15:21:28"
+  },
+  {
+    "label": "rows_style",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_style.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 295.0,
+    "status": ": Looks like you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimsai/jimsai-lab-rows-style has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-15T00:14:24"
+  },
+  {
+    "label": "rows_episodic",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_episodic.py --smoke' 'rows_episodic.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 317.9,
+    "status": "ooks like you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimsai/jimsai-lab-rows-episodic has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-15T07:03:31"
+  },
+  {
+    "label": "rows_recall",
+    "args": "run_chain.py 'rows_recall.py --smoke' 'rows_recall.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 989.0,
+    "status": " Looks like you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimsai/jimsai-lab-rows-recall has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-16T10:08:30"
   }
 ]

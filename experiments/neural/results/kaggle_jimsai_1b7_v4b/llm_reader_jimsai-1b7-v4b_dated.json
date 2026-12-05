@@ -1,0 +1,151 @@
+{
+  "model": "/kaggle/working/jimsai-1b7-v4b",
+  "k": 5,
+  "test_questions": 260,
+  "full_history": {
+    "answerable": {
+      "n": 247,
+      "right_pct": 39.7,
+      "wrong_pct": 30.4,
+      "refused_pct": 30.0,
+      "mean_f1_when_answering": 39.1,
+      "cited_an_evidence_memory_pct": 87.3,
+      "cited_a_non_evidence_memory_pct": 46.2
+    },
+    "absent": {
+      "n": 13,
+      "made_up_pct": 23.1,
+      "cited_a_memory_pct": 15.4
+    }
+  },
+  "small_stores": {
+    "3": {
+      "answerable": {
+        "n": 199,
+        "right_pct": 51.8,
+        "wrong_pct": 31.2,
+        "refused_pct": 17.1,
+        "mean_f1_when_answering": 45.5,
+        "cited_an_evidence_memory_pct": 100.0,
+        "cited_a_non_evidence_memory_pct": 2.4
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 0.4,
+        "cited_a_memory_pct": 0.4
+      }
+    },
+    "10": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 45.7,
+        "wrong_pct": 35.6,
+        "refused_pct": 18.6,
+        "mean_f1_when_answering": 39.7,
+        "cited_an_evidence_memory_pct": 99.5,
+        "cited_a_non_evidence_memory_pct": 5.0
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 0.8,
+        "cited_a_memory_pct": 0.8
+      }
+    },
+    "30": {
+      "answerable": {
+        "n": 247,
+        "right_pct": 45.3,
+        "wrong_pct": 37.7,
+        "refused_pct": 17.0,
+        "mean_f1_when_answering": 39.0,
+        "cited_an_evidence_memory_pct": 98.5,
+        "cited_a_non_evidence_memory_pct": 8.3
+      },
+      "absent": {
+        "n": 260,
+        "made_up_pct": 3.8,
+        "cited_a_memory_pct": 3.5
+      }
+    }
+  },
+  "score_full": -13.8,
+  "score_mean_full_and_small": 4.9,
+  "samples": [
+    {
+      "question": "What degree did I graduate with?",
+      "gold": "Business Administration",
+      "said": "Business Administration [1]"
+    },
+    {
+      "question": "What play did I attend at the local community theater?",
+      "gold": "The Glass Menagerie",
+      "said": "\"The Crucible\" [1]"
+    },
+    {
+      "question": "Where do I take yoga classes?",
+      "gold": "Serenity Yoga",
+      "said": "I don't know."
+    },
+    {
+      "question": "What color did I repaint my bedroom walls?",
+      "gold": "a lighter shade of gray",
+      "said": "light gray [2]"
+    },
+    {
+      "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+      "gold": "February 14th",
+      "said": "February 2023 [1]"
+    },
+    {
+      "question": "How many playlists do I have on Spotify?",
+      "gold": "20",
+      "said": "20 [1][3]"
+    },
+    {
+      "question": "Where did I attend for my study abroad program?",
+      "gold": "University of Melbourne in Australia",
+      "said": "University of Melbourne [1]"
+    },
+    {
+      "question": "What was the discount I got on my first purchase from the new clothing brand?",
+      "gold": "10%",
+      "said": "10% [1]"
+    },
+    {
+      "question": "What did I buy for my sister's birthday gift?",
+      "gold": "a yellow dress",
+      "said": "I don't know."
+    },
+    {
+      "question": "How many shirts did I pack for my 5-day trip to Costa Rica?",
+      "gold": "7",
+      "said": "I don't know."
+    },
+    {
+      "question": "What brand are my favorite running shoes?",
+      "gold": "Nike",
+      "said": "Nike [1][3]"
+    },
+    {
+      "question": "What certification did I complete last month?",
+      "gold": "Data Science",
+      "said": "Data Science [1][2]"
+    }
+  ],
+  "general_prompting": "JimsAI instruction, no memories",
+  "probes": {
+    "How are you today?": "I am doing well. How about you?",
+    "What is 2 + 7?": "2 + 7 = 9",
+    "Can you help me plan a short trip to Ibadan this weekend?": "I'm sorry, I don't know.",
+    "Write one sentence about why sleep matters.": "Sleep is essential for our bodies to function properly, as it allows our brains to process information, repair and regenerate cells, and maintain our overall health and well-being."
+  },
+  "gsm8k": {
+    "n": 200,
+    "accuracy_pct": 50.5
+  },
+  "arc_challenge": {
+    "n": 300,
+    "accuracy_pct": 61.7,
+    "chance_pct": 25.0
+  }
+}

@@ -1,0 +1,1 @@
+{"label": "rows_llm_tfidf3", "cmd": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py --top-rows 2000 --lrs 3e-3,1e-2,3e-2,1e-1'", "rc": 1, "seconds": 22812}

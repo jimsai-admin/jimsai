@@ -14,5 +14,453 @@
     "wall_minutes": 20.7,
     "status": "jimstechinnovations/jimsai-lab-speed-wide-orig has status \"KernelWorkerStatus.COMPLETE\"",
     "at": "2026-10-14T15:05:15"
+  },
+  {
+    "label": "multi_mem",
+    "args": "run_chain.py 'llm_ground_train.py --out /kaggle/working/jimsai-360m-multi --general 8000 --batch 4 --accum 2 --cite-all --compound 1500 --compound-general 1500' 'llm_reader.py --model /kaggle/working/jimsai-360m-multi'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 21.9,
+    "status": "gabrielikogor7/jimsai-lab-multi-mem has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-15T19:12:24"
+  },
+  {
+    "label": "references",
+    "args": "run_chain.py 'llm_reader.py --model HuggingFaceTB/SmolLM2-1.7B-Instruct --skip-memory --plain-general --arc 300' 'llm_reader.py --model HuggingFaceTB/SmolLM2-1.7B-Instruct --arc 300' 'llm_reader.py --model HuggingFaceTB/SmolLM2-360M-Instruct --skip-memory --plain-general --arc 300' 'llm_reader.py --model /kaggle/jimsai-360m-mix --skip-memory --plain-general --arc 300'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 28.9,
+    "status": "jimstechinnovations/jimsai-lab-references has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-15T19:49:02"
+  },
+  {
+    "label": "perspective",
+    "args": "run_chain.py 'perspective_data.py' 'llm_ground_train.py --out /kaggle/working/jimsai-360m-you --general 8000 --batch 4 --accum 2 --sentences data/perspective_targets.json' 'llm_reader.py --model /kaggle/working/jimsai-360m-you' 'llm_reader.py --model /kaggle/working/jimsai-360m-you --plain-general'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 99.9,
+    "status": "jimstechinnovations/jimsai-lab-perspective has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-15T20:23:02"
+  },
+  {
+    "label": "multi_mem2",
+    "args": "run_chain.py 'llm_ground_train.py --out /kaggle/working/jimsai-360m-multi --general 8000 --batch 4 --accum 2 --cite-all --compound 1500 --compound-general 1500' 'llm_reader.py --model /kaggle/working/jimsai-360m-multi'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 102.9,
+    "status": "gabrielikogor7/jimsai-lab-multi-mem2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-15T21:02:26"
+  },
+  {
+    "label": "product_multi",
+    "args": "run_chain.py '-m pip install -q fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_multi.json' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_multi.json' '../../mlm/check_server.py'",
+    "accelerator": "none",
+    "wall_minutes": 6.7,
+    "status": "gabrielikogor7/jimsai-lab-product-multi has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-15T21:32:57"
+  },
+  {
+    "label": "jimsai_1b7",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'llm_ground_train.py --model HuggingFaceTB/SmolLM2-1.7B-Instruct --out /kaggle/working/jimsai-1b7 --adapters 32 --lr 2e-4 --general 8000 --reasoning 6000 --cite-all --compound 1500 --compound-general 1500 --batch 2 --accum 4' 'llm_reader.py --model /kaggle/working/jimsai-1b7 --arc 300' 'llm_reader.py --model /kaggle/working/jimsai-1b7 --skip-memory --plain-general --arc 300'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 311.3,
+    "status": "gabrielikogor7/jimsai-lab-jimsai-1b7 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T00:31:33"
+  },
+  {
+    "label": "product_1b7",
+    "args": "run_chain.py '-m pip install -q fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7.json' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_1b7.json' '../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.7,
+    "status": "gabrielikogor7/jimsai-lab-product-1b7 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T00:38:54"
+  },
+  {
+    "label": "jimsai_1b7_v2",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft fastapi httpx' 'llm_ground_train.py --model HuggingFaceTB/SmolLM2-1.7B-Instruct --out /kaggle/working/jimsai-1b7-v2 --adapters 32 --lr 2e-4 --general 8000 --reasoning 6000 --multihop 3000 --general-mem-share 0.8 --cite-all --compound 1500 --compound-general 1500 --batch 2 --accum 4' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7v2.json' 'llm_reader.py --model /kaggle/working/jimsai-1b7-v2 --arc 300'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 368.6,
+    "status": "jimstechinnovations/jimsai-lab-jimsai-1b7-v2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T06:50:42"
+  },
+  {
+    "label": "eval_1b7_v2",
+    "args": "run_chain.py '-m pip install -q fastapi httpx' 'llm_reader.py --model /kaggle/jimsai-1b7-v2 --arc 300 --verify-citations' 'llm_reader.py --model /kaggle/jimsai-1b7-v2 --skip-memory --plain-general --arc 300' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_1b7v2.json' '../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 23.2,
+    "status": "jimstechinnovations/jimsai-lab-eval-1b7-v2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T07:09:06"
+  },
+  {
+    "label": "finder_bench",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'finder_bench.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 27.0,
+    "status": "gabrielikogor7/jimsai-lab-finder-bench has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T08:03:32"
+  },
+  {
+    "label": "product_finder",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json --crowd 200' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7v2.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_finder.json' '../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 2.9,
+    "status": "jimstechinnovations/jimsai-lab-product-finder has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T08:09:34"
+  },
+  {
+    "label": "rows_llm",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 13.9,
+    "status": "jimstechinnovations/jimsai-lab-rows-llm has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T08:09:49"
+  },
+  {
+    "label": "rows_llm_tfidf",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py --top-rows 2000'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 18.4,
+    "status": "gabrielikogor7/jimsai-lab-rows-llm-tfidf has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T08:14:22"
+  },
+  {
+    "label": "product_finder2",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json --crowd 200' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7v2.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_finder.json' '../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 5.1,
+    "status": "jimstechinnovations/jimsai-lab-product-finder2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T08:19:27"
+  },
+  {
+    "label": "rows_llm_tfidf2",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py --top-rows 2000'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 64.7,
+    "status": "gabrielikogor7/jimsai-lab-rows-llm-tfidf2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T09:18:57"
+  },
+  {
+    "label": "rows_llm2",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 66.7,
+    "status": "jimstechinnovations/jimsai-lab-rows-llm2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T09:20:59"
+  },
+  {
+    "label": "rows_debug",
+    "args": "rows_llm.py --debug",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.8,
+    "status": "gabrielikogor7/jimsai-lab-rows-debug has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T09:26:25"
+  },
+  {
+    "label": "product_finder3",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json --crowd 200' '../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7v2.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_finder.json' '../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 9.6,
+    "status": "jimstechinnovations/jimsai-lab-product-finder3 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T09:40:10"
+  },
+  {
+    "label": "rows_debug2",
+    "args": "rows_llm.py --debug --lrs 1e-1",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.5,
+    "status": "gabrielikogor7/jimsai-lab-rows-debug2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T09:40:51"
+  },
+  {
+    "label": "product_crowd",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json --crowd 200' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_1b7v2.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_finder.json' 'TRY ../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 33.0,
+    "status": "jimstechinnovations/jimsai-lab-product-crowd has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:14:53"
+  },
+  {
+    "label": "citation_margin",
+    "args": "citation_margin.py --model /kaggle/jimsai-1b7-v2",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.6,
+    "status": "jimstechinnovations/jimsai-lab-citation-margin has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:29:02"
+  },
+  {
+    "label": "product_int8_cpu",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'ENV JIMS_MLM_LLM_QUANT=int8' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' 'ENV JIMS_MLM_LLM_QUANT=' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json'",
+    "accelerator": "none",
+    "wall_minutes": 22.5,
+    "status": "jimstechinnovations/jimsai-lab-product-int8-cpu has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:29:28"
+  },
+  {
+    "label": "jimsai_1b7_v3",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'llm_ground_train.py --model /kaggle/jimsai-1b7-v2 --out /kaggle/working/jimsai-1b7-v3 --grow-rows 12,20 --lr 1e-3 --batch 2 --accum 4 --cite-all --general-mem-share 0.8 --squad 4000 --general 4000 --reasoning 3000 --multihop 1500 --compound 750 --compound-general 750 --dated 4000 --terse 2000' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3.json' 'TRY llm_reader.py --model /kaggle/working/jimsai-1b7-v3 --rows-off --skip-memory --arc 300' 'TRY llm_reader.py --model /kaggle/working/jimsai-1b7-v3 --arc 300 --dated' 'TRY llm_reader.py --model /kaggle/jimsai-1b7-v2 --skip-memory --gsm8k 0 --dated' 'TRY citation_margin.py --model /kaggle/working/jimsai-1b7-v3'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 2.9,
+    "status": "jimstechinnovations/jimsai-lab-jimsai-1b7-v3 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:36:29"
+  },
+  {
+    "label": "product_speed_cpu",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'ENV JIMS_MLM_LLM_QUANT=int8' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' 'ENV JIMS_MLM_LLM_QUANT=' 'ENV JIMS_MLM_LLM_DTYPE=float32' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json'",
+    "accelerator": "none",
+    "wall_minutes": 13.3,
+    "status": "jimstechinnovations/jimsai-lab-product-speed-cpu has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:47:43"
+  },
+  {
+    "label": "gate_bench",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'gate_bench.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 32.7,
+    "status": "gabrielikogor7/jimsai-lab-gate-bench has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T10:49:48"
+  },
+  {
+    "label": "gate_bench2",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'gate_bench.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 17.8,
+    "status": "gabrielikogor7/jimsai-lab-gate-bench2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T11:10:34"
+  },
+  {
+    "label": "about_head",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'about_head.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.9,
+    "status": "gabrielikogor7/jimsai-lab-about-head has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T11:17:42"
+  },
+  {
+    "label": "about_head2",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'about_head.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.9,
+    "status": "gabrielikogor7/jimsai-lab-about-head2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T11:24:02"
+  },
+  {
+    "label": "about_head3",
+    "args": "run_chain.py '-m pip install -q sentence-transformers' 'about_head.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 4.9,
+    "status": "gabrielikogor7/jimsai-lab-about-head3 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T11:30:47"
+  },
+  {
+    "label": "jimsai_1b7_v3b",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'llm_ground_train.py --model /kaggle/jimsai-1b7-v2 --out /kaggle/working/smoke --grow-rows 12,20 --lr 1e-3 --batch 2 --accum 4 --squad 100 --general 200 --dated 100 --terse 100' 'llm_ground_train.py --model /kaggle/jimsai-1b7-v2 --out /kaggle/working/jimsai-1b7-v3 --grow-rows 12,20 --lr 1e-3 --batch 2 --accum 4 --cite-all --general-mem-share 0.8 --squad 4000 --general 4000 --reasoning 3000 --multihop 1500 --compound 750 --compound-general 750 --dated 4000 --terse 2000' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3.json' 'TRY llm_reader.py --model /kaggle/working/jimsai-1b7-v3 --rows-off --skip-memory --arc 300' 'TRY llm_reader.py --model /kaggle/working/jimsai-1b7-v3 --arc 300 --dated' 'TRY llm_reader.py --model /kaggle/jimsai-1b7-v2 --skip-memory --gsm8k 0 --dated' 'TRY citation_margin.py --model /kaggle/working/jimsai-1b7-v3'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 257.2,
+    "status": "jimstechinnovations/jimsai-lab-jimsai-1b7-v3b has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T14:55:26"
+  },
+  {
+    "label": "v3_diagnose",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3_undated.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3_finder.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v3_finder.json --crowd 200' 'TRY llm_reader.py --model /kaggle/jimsai-1b7-v3 --gsm8k 0 --dated' 'TRY llm_reader.py --model /kaggle/jimsai-1b7-v3 --gsm8k 0' 'TRY llm_reader.py --model /kaggle/jimsai-1b7-v2 --gsm8k 0 --dated'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 57.6,
+    "status": "jimstechinnovations/jimsai-lab-v3-diagnose has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T15:58:13"
+  },
+  {
+    "label": "rows_llm_tfidf3",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py --top-rows 2000 --lrs 3e-3,1e-2,3e-2,1e-1'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 381.5,
+    "status": "jimstechinnovations/jimsai-lab-rows-llm-tfidf3 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T16:04:33"
+  },
+  {
+    "label": "rows_llm3",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py --lrs 3e-3,1e-2,3e-2,1e-1'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 423.5,
+    "status": "gabrielikogor7/jimsai-lab-rows-llm3 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-16T16:46:28"
+  },
+  {
+    "label": "v2_dated_checks",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2_dated.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2_dated.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_v2_dated.json' 'TRY ../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 113.1,
+    "status": "jimstechinnovations/jimsai-lab-v2-dated-checks has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-17T15:06:55"
+  },
+  {
+    "label": "v2_margin_checks",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2_margin.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2_margin.json --crowd 200' 'ENV JIMS_MLM_PICKS=../../mlm/picks.candidate_v2_margin.json' 'TRY ../../mlm/check_server.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 20.7,
+    "status": "jimstechinnovations/jimsai-lab-v2-margin-checks has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-17T18:18:00"
+  },
+  {
+    "label": "v2rows_ablation",
+    "args": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'llm_ground_train.py --model /kaggle/jimsai-1b7-v2 --out /kaggle/working/jimsai-1b7-v2rows --lr 3e-4 --grow-rows 12,20 --batch 2 --accum 4 --cite-all --general-mem-share 0.8 --squad 4000 --general 4000 --reasoning 3000 --multihop 1500 --compound 750 --compound-general 750' 'TRY llm_reader.py --model /kaggle/working/jimsai-1b7-v2rows --arc 300' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2rows.json' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_v2rows.json --crowd 200'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 177.0,
+    "status": "jimstechinnovations/jimsai-lab-v2rows-ablation has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-10-17T20:53:30"
+  },
+  {
+    "label": "rows_style_lens",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_style.py --write lens --layers 16,24,30 --lrs 0.03,0.1,0.3,1,3'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 289.1,
+    "status": "you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\ngabrielikogor7/jimsai-lab-rows-style-lens has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-15T00:15:15"
+  },
+  {
+    "label": "state_memory",
+    "args": "run_chain.py 'state_memory.py --model /kaggle/jimsai-1b7-v2 --k 5 --limit 6' 'state_memory.py --model /kaggle/jimsai-1b7-v2 --k 5 --limit 4 --attn --full-only' 'TRY state_memory.py --model /kaggle/jimsai-1b7-v2 --k 5' 'TRY state_memory.py --model /kaggle/jimsai-1b7-v2 --k 20 --full-only' 'TRY state_memory.py --model /kaggle/jimsai-1b7-v2 --k 50 --full-only' 'TRY state_memory.py --model /kaggle/jimsai-1b7-v2 --k 5 --full-only --attn --modes joint,states-id'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 305.9,
+    "status": "u're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-state-memory has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-15T07:01:47"
+  },
+  {
+    "label": "rows_stream",
+    "args": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_stream.py --smoke' 'rows_stream.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 611.0,
+    "status": "like you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\ngabrielikogor7/jimsai-lab-rows-stream has status \"KernelWorkerStatus.RUNNING\"",
+    "at": "2026-11-15T17:20:49"
+  },
+  {
+    "label": "rows_compact",
+    "args": "run_chain.py 'rows_compact.py --smoke' 'rows_compact.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 912.0,
+    "status": "ke you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\ngabrielikogor7/jimsai-lab-rows-compact has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-16T10:08:21"
+  },
+  {
+    "label": "read_alone",
+    "args": "run_chain.py 'read_alone.py --model /kaggle/jimsai-1b7-v2 --limit 6' 'read_alone.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 64.4,
+    "status": "you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-read-alone has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-16T11:22:50"
+  },
+  {
+    "label": "read_alone2",
+    "args": "run_chain.py 'read_alone.py --model /kaggle/jimsai-1b7-v2 --limit 6' 'read_alone.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 143.8,
+    "status": "ou're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-read-alone2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-16T13:49:56"
+  },
+  {
+    "label": "rows_accept",
+    "args": "run_chain.py 'rows_accept.py --model /kaggle/jimsai-1b7-v2 --limit 150' 'rows_accept.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 171.5,
+    "status": "ou're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-rows-accept has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-16T18:12:23"
+  },
+  {
+    "label": "copy_answer",
+    "args": "run_chain.py 'copy_answer.py --model /kaggle/jimsai-1b7-v2 --limit 150' 'copy_answer.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 24.5,
+    "status": "ou're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-copy-answer has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T11:29:37"
+  },
+  {
+    "label": "lus_learn",
+    "args": "run_chain.py 'lus_learn.py --questions 3' 'lus_learn.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 138.1,
+    "status": " you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-lus-learn has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T13:30:51"
+  },
+  {
+    "label": "lus_sessions",
+    "args": "run_chain.py 'lus_sessions.py --questions 3' 'lus_sessions.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 6.8,
+    "status": "u're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-lus-sessions has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T13:44:21"
+  },
+  {
+    "label": "lus_sessions",
+    "args": "run_chain.py 'lus_sessions.py --questions 3' 'lus_sessions.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 422.5,
+    "status": "u're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-lus-sessions has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T20:49:07"
+  },
+  {
+    "label": "lus_sessions_eval",
+    "args": "run_chain.py 'lus_sessions.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 24.3,
+    "status": "using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-lus-sessions-eval has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T21:19:22"
+  },
+  {
+    "label": "lus_sessions_eval2",
+    "args": "run_chain.py 'lus_sessions.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 33.3,
+    "status": "sing an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-lus-sessions-eval2 has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T22:05:59"
+  },
+  {
+    "label": "judge_lme",
+    "args": "run_chain.py 'judge_lme.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.3,
+    "status": " you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-judge-lme has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-19T22:22:12"
+  },
+  {
+    "label": "judge_lme",
+    "args": "run_chain.py 'judge_lme.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 798.3,
+    "status": "rl: /v1/security.OAuthService/IntrospectToken (Caused by NameResolutionError(\"HTTPSConnection(host='api.kaggle.com', port=443): Failed to resolve 'api.kaggle.com' ([Errno 11001] getaddrinfo failed)\"))",
+    "at": "2026-11-20T11:42:51"
+  },
+  {
+    "label": "judge_lme",
+    "args": "run_chain.py 'judge_lme.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 9.5,
+    "status": " you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-judge-lme has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-20T11:58:09"
+  },
+  {
+    "label": "judge_lme",
+    "args": "run_chain.py 'judge_lme.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 11.7,
+    "status": " you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-judge-lme has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-20T12:13:25"
+  },
+  {
+    "label": "meaning_layer",
+    "args": "run_chain.py 'meaning_layer.py --model /kaggle/jimsai-1b7-v2 --limit 200 --epochs 1' 'meaning_layer.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 5.3,
+    "status": "'re using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-meaning-layer has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-20T12:15:57"
+  },
+  {
+    "label": "judge_lme",
+    "args": "run_chain.py 'judge_lme.py'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 28.2,
+    "status": " you're using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-judge-lme has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-20T12:45:00"
+  },
+  {
+    "label": "meaning_layer",
+    "args": "run_chain.py 'meaning_layer.py --model /kaggle/jimsai-1b7-v2 --limit 200 --epochs 1' 'meaning_layer.py --model /kaggle/jimsai-1b7-v2'",
+    "accelerator": "NvidiaTeslaT4",
+    "wall_minutes": 26.0,
+    "status": "'re using an outdated `kaggle` version (installed: 2.2.4), please consider upgrading to the latest version (2.2.5)\njimstechinnovations/jimsai-lab-meaning-layer has status \"KernelWorkerStatus.COMPLETE\"",
+    "at": "2026-11-20T12:45:28"
   }
 ]

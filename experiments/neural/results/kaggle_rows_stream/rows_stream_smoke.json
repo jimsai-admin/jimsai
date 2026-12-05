@@ -1,0 +1,264 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "people": 4,
+ "topk": 32,
+ "sweep_best": {
+  "256": {
+   "picked": {
+    "keys": "22+27+31",
+    "tau": 0.1,
+    "c": 1.0,
+    "lam": 0.4,
+    "future_ppl_vs_context_alone": 0.9216,
+    "wiki_ppl_ratio": 1.01
+   },
+   "kept_wikitext_within_1pct": true,
+   "top": [
+    {
+     "keys": "22+27+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_vs_context_alone": 0.9216,
+     "wiki_ppl_ratio": 1.01
+    },
+    {
+     "keys": "27",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.2,
+     "future_ppl_vs_context_alone": 0.9255,
+     "wiki_ppl_ratio": 1.0062
+    },
+    {
+     "keys": "22+27+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.2,
+     "future_ppl_vs_context_alone": 0.9265,
+     "wiki_ppl_ratio": 1.0043
+    }
+   ]
+  },
+  "512": {
+   "picked": {
+    "keys": "27",
+    "tau": 0.1,
+    "c": 1.0,
+    "lam": 0.2,
+    "future_ppl_vs_context_alone": 0.9409,
+    "wiki_ppl_ratio": 1.005
+   },
+   "kept_wikitext_within_1pct": true,
+   "top": [
+    {
+     "keys": "27",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.2,
+     "future_ppl_vs_context_alone": 0.9409,
+     "wiki_ppl_ratio": 1.005
+    },
+    {
+     "keys": "22+27+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.2,
+     "future_ppl_vs_context_alone": 0.9413,
+     "wiki_ppl_ratio": 1.0032
+    },
+    {
+     "keys": "22+27+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_vs_context_alone": 0.9416,
+     "wiki_ppl_ratio": 1.0075
+    }
+   ]
+  }
+ },
+ "base_wiki_ppl": 21.34,
+ "test": {
+  "lora_alone_vs_base": 0.9396,
+  "next_word_accuracy_base_pct": 39.26,
+  "window_256": {
+   "setting": {
+    "keys": "22+27+31",
+    "tau": 0.1,
+    "c": 1.0,
+    "lam": 0.4
+   },
+   "ppl_ratio_to_base_without_window": {
+    "context": 0.9469,
+    "context_plus_memory": 0.9075,
+    "context_plus_lora": 0.9041
+   },
+   "ppl_ratio_to_context_alone": {
+    "memory_of_latest_25_posts": 0.9812,
+    "memory_of_latest_50_posts": 0.9725,
+    "memory_of_latest_100_posts": 0.9597,
+    "memory_of_latest_200_posts": 0.9581,
+    "another_persons_memory": 1.0085,
+    "lora": 0.9557
+   },
+   "next_word_accuracy_pct": {
+    "context": 39.87,
+    "context_plus_memory": 40.19
+   },
+   "people_pct": {
+    "memory_improves_on_context": 100.0,
+    "own_memory_better_than_another_persons": 100.0,
+    "memory_better_than_lora_on_top_of_context": 50.0
+   },
+   "wiki_ppl_with_memory_on": 21.47,
+   "rows_per_person": 21869,
+   "seconds_to_learn_one_post": 0.092
+  },
+  "window_512": {
+   "setting": {
+    "keys": "27",
+    "tau": 0.1,
+    "c": 1.0,
+    "lam": 0.2
+   },
+   "ppl_ratio_to_base_without_window": {
+    "context": 0.8789,
+    "context_plus_memory": 0.8548,
+    "context_plus_lora": 0.855
+   },
+   "ppl_ratio_to_context_alone": {
+    "memory_of_latest_25_posts": 0.9912,
+    "memory_of_latest_50_posts": 0.9856,
+    "memory_of_latest_100_posts": 0.9743,
+    "memory_of_latest_200_posts": 0.9722,
+    "another_persons_memory": 1.005,
+    "lora": 0.9731
+   },
+   "next_word_accuracy_pct": {
+    "context": 40.65,
+    "context_plus_memory": 40.82
+   },
+   "people_pct": {
+    "memory_improves_on_context": 100.0,
+    "own_memory_better_than_another_persons": 100.0,
+    "memory_better_than_lora_on_top_of_context": 50.0
+   },
+   "wiki_ppl_with_memory_on": 21.4,
+   "rows_per_person": 21869,
+   "seconds_to_learn_one_post": 0.186
+  }
+ },
+ "per_person": [
+  {
+   "base": 19.571,
+   "base_acc": 41.142,
+   "ctx256": 19.571,
+   "ctx256_acc": 41.142,
+   "ctx256_mem_acc": 41.283,
+   "ctx256_mem25": 19.258,
+   "ctx256_mem50": 18.935,
+   "ctx256_mem100": 18.627,
+   "ctx256_mem200": 18.583,
+   "rows256": 18676,
+   "sec256": 0.095,
+   "wiki256": 21.468,
+   "ctx512": 17.366,
+   "ctx512_acc": 42.152,
+   "ctx512_mem_acc": 42.387,
+   "ctx512_mem25": 17.22,
+   "ctx512_mem50": 17.043,
+   "ctx512_mem100": 16.872,
+   "ctx512_mem200": 16.841,
+   "rows512": 18676,
+   "sec512": 0.188,
+   "wiki512": 21.397,
+   "lora": 18.721,
+   "ctx256_lora": 18.721,
+   "ctx512_lora": 17.214,
+   "ctx256_other": 1.008,
+   "ctx512_other": 1.005
+  },
+  {
+   "base": 26.283,
+   "base_acc": 40.548,
+   "ctx256": 25.442,
+   "ctx256_acc": 40.469,
+   "ctx256_mem_acc": 40.682,
+   "ctx256_mem25": 25.197,
+   "ctx256_mem50": 25.134,
+   "ctx256_mem100": 25.194,
+   "ctx256_mem200": 25.194,
+   "rows256": 11902,
+   "sec256": 0.092,
+   "ctx512": 24.119,
+   "ctx512_acc": 41.028,
+   "ctx512_mem_acc": 41.187,
+   "ctx512_mem25": 24.044,
+   "ctx512_mem50": 24.013,
+   "ctx512_mem100": 24.088,
+   "ctx512_mem200": 24.088,
+   "rows512": 11902,
+   "sec512": 0.187,
+   "lora": 25.54,
+   "ctx256_lora": 24.982,
+   "ctx512_lora": 23.874,
+   "ctx256_other": 1.011,
+   "ctx512_other": 1.009
+  },
+  {
+   "base": 27.151,
+   "base_acc": 39.126,
+   "ctx256": 22.251,
+   "ctx256_acc": 41.667,
+   "ctx256_mem_acc": 42.047,
+   "ctx256_mem25": 21.83,
+   "ctx256_mem50": 21.738,
+   "ctx256_mem100": 21.006,
+   "ctx256_mem200": 21.057,
+   "rows256": 13880,
+   "sec256": 0.093,
+   "ctx512": 21.418,
+   "ctx512_acc": 42.379,
+   "ctx512_mem_acc": 42.379,
+   "ctx512_mem25": 21.343,
+   "ctx512_mem50": 21.318,
+   "ctx512_mem100": 20.584,
+   "ctx512_mem200": 20.61,
+   "rows512": 13880,
+   "sec512": 0.176,
+   "lora": 24.889,
+   "ctx256_lora": 21.603,
+   "ctx512_lora": 20.909,
+   "ctx256_other": 1.006,
+   "ctx512_other": 1.004
+  },
+  {
+   "base": 26.383,
+   "base_acc": 36.207,
+   "ctx256": 26.383,
+   "ctx256_acc": 36.207,
+   "ctx256_mem_acc": 36.751,
+   "ctx256_mem25": 25.576,
+   "ctx256_mem50": 25.271,
+   "ctx256_mem100": 25.137,
+   "ctx256_mem200": 24.965,
+   "rows256": 43017,
+   "sec256": 0.089,
+   "ctx512": 24.32,
+   "ctx512_acc": 37.033,
+   "ctx512_mem_acc": 37.323,
+   "ctx512_mem25": 23.83,
+   "ctx512_mem50": 23.59,
+   "ctx512_mem100": 23.486,
+   "ctx512_mem200": 23.303,
+   "rows512": 43017,
+   "sec512": 0.192,
+   "lora": 24.103,
+   "ctx256_lora": 24.103,
+   "ctx512_lora": 22.746,
+   "ctx256_other": 1.009,
+   "ctx512_other": 1.003
+  }
+ ]
+}

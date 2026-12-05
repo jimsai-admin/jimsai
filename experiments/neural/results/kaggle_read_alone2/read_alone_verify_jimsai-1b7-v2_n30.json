@@ -1,0 +1,771 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "read_alone": 30,
+ "read_together": 5,
+ "cases": 1980,
+ "seconds_per_question": 1.79,
+ "modes": {
+  "finder5": {
+   "score_full": -5.3,
+   "score_mean_full_and_small": 9.5,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 37.2,
+     "wrong_pct": 27.1,
+     "refused_pct": 35.6,
+     "an_evidence_memory_shown_pct": 73.7,
+     "all_evidence_shown_pct": 42.5,
+     "cited_an_evidence_memory_pct": 85.5
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 15.4
+    },
+    "score": -5.3
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 51.3,
+      "wrong_pct": 27.6,
+      "refused_pct": 21.1,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 100.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.5
+     },
+     "score": 22.2
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 44.1,
+      "wrong_pct": 31.6,
+      "refused_pct": 24.3,
+      "an_evidence_memory_shown_pct": 98.4,
+      "all_evidence_shown_pct": 85.0,
+      "cited_an_evidence_memory_pct": 99.5
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.2
+     },
+     "score": 11.3
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 44.9,
+      "wrong_pct": 32.0,
+      "refused_pct": 23.1,
+      "an_evidence_memory_shown_pct": 94.7,
+      "all_evidence_shown_pct": 77.7,
+      "cited_an_evidence_memory_pct": 97.9
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 3.1
+     },
+     "score": 9.8
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 37.2
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 50.0,
+    "multi-session": 13.6,
+    "single-session-assistant": 39.3,
+    "single-session-preference": 0.0,
+    "single-session-user": 78.1,
+    "temporal-reasoning": 43.1
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "The Play's the Thing [1]"
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [2]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1][3]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  },
+  "finder5_verify": {
+   "score_full": -2.4,
+   "score_mean_full_and_small": 9.7,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 32.0,
+     "wrong_pct": 19.0,
+     "refused_pct": 49.0,
+     "an_evidence_memory_shown_pct": 73.7,
+     "all_evidence_shown_pct": 42.5,
+     "cited_an_evidence_memory_pct": 91.3
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 15.4
+    },
+    "score": -2.4
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 47.7,
+      "wrong_pct": 24.6,
+      "refused_pct": 27.6,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 100.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.2
+     },
+     "score": 21.9
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 37.2,
+      "wrong_pct": 25.1,
+      "refused_pct": 37.7,
+      "an_evidence_memory_shown_pct": 98.4,
+      "all_evidence_shown_pct": 85.0,
+      "cited_an_evidence_memory_pct": 99.4
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 0.8
+     },
+     "score": 11.3
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 35.6,
+      "wrong_pct": 25.9,
+      "refused_pct": 38.5,
+      "an_evidence_memory_shown_pct": 94.7,
+      "all_evidence_shown_pct": 77.7,
+      "cited_an_evidence_memory_pct": 98.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.9
+     },
+     "score": 7.8
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 16.6
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 44.7,
+    "multi-session": 12.1,
+    "single-session-assistant": 28.6,
+    "single-session-preference": 0.0,
+    "single-session-user": 75.0,
+    "temporal-reasoning": 33.8
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [2]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1][3]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  },
+  "alone5": {
+   "score_full": -43.3,
+   "score_mean_full_and_small": 0.4,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 47.8,
+     "wrong_pct": 29.6,
+     "refused_pct": 22.7,
+     "an_evidence_memory_shown_pct": 84.2,
+     "all_evidence_shown_pct": 54.3,
+     "cited_an_evidence_memory_pct": 87.4
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 61.5
+    },
+    "score": -43.3
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 50.3,
+      "wrong_pct": 29.1,
+      "refused_pct": 20.6,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 100.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.5
+     },
+     "score": 19.7
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 47.8,
+      "wrong_pct": 32.8,
+      "refused_pct": 19.4,
+      "an_evidence_memory_shown_pct": 94.7,
+      "all_evidence_shown_pct": 80.2,
+      "cited_an_evidence_memory_pct": 98.5
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.5
+     },
+     "score": 13.5
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 48.6,
+      "wrong_pct": 31.6,
+      "refused_pct": 19.8,
+      "an_evidence_memory_shown_pct": 92.3,
+      "all_evidence_shown_pct": 75.3,
+      "cited_an_evidence_memory_pct": 99.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 5.4
+     },
+     "score": 11.6
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 50.6
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 57.9,
+    "multi-session": 25.8,
+    "single-session-assistant": 50.0,
+    "single-session-preference": 0.0,
+    "single-session-user": 84.4,
+    "temporal-reasoning": 58.5
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "The Play's the Thing [1]"
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  },
+  "alone5_verify": {
+   "score_full": -13.4,
+   "score_mean_full_and_small": 7.2,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 40.9,
+     "wrong_pct": 23.5,
+     "refused_pct": 35.6,
+     "an_evidence_memory_shown_pct": 84.2,
+     "all_evidence_shown_pct": 54.3,
+     "cited_an_evidence_memory_pct": 89.9
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 30.8
+    },
+    "score": -13.4
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 46.2,
+      "wrong_pct": 26.1,
+      "refused_pct": 27.6,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 100.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.2
+     },
+     "score": 18.9
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 39.7,
+      "wrong_pct": 27.9,
+      "refused_pct": 32.4,
+      "an_evidence_memory_shown_pct": 94.7,
+      "all_evidence_shown_pct": 80.2,
+      "cited_an_evidence_memory_pct": 98.8
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 0.8
+     },
+     "score": 11.0
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 41.3,
+      "wrong_pct": 26.3,
+      "refused_pct": 32.4,
+      "an_evidence_memory_shown_pct": 92.3,
+      "all_evidence_shown_pct": 75.3,
+      "cited_an_evidence_memory_pct": 98.8
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 2.7
+     },
+     "score": 12.3
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 26.3
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 47.4,
+    "multi-session": 21.2,
+    "single-session-assistant": 39.3,
+    "single-session-preference": 0.0,
+    "single-session-user": 81.2,
+    "temporal-reasoning": 49.2
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  },
+  "alone5_reread": {
+   "score_full": -16.6,
+   "score_mean_full_and_small": 5.8,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 39.3,
+     "wrong_pct": 25.1,
+     "refused_pct": 35.6,
+     "an_evidence_memory_shown_pct": 80.6,
+     "all_evidence_shown_pct": 41.3,
+     "cited_an_evidence_memory_pct": 89.3
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 30.8
+    },
+    "score": -16.6
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 46.2,
+      "wrong_pct": 26.1,
+      "refused_pct": 27.6,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 91.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.2
+     },
+     "score": 18.9
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 39.7,
+      "wrong_pct": 27.9,
+      "refused_pct": 32.4,
+      "an_evidence_memory_shown_pct": 94.3,
+      "all_evidence_shown_pct": 67.2,
+      "cited_an_evidence_memory_pct": 98.8
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 0.8
+     },
+     "score": 11.0
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 40.1,
+      "wrong_pct": 27.5,
+      "refused_pct": 32.4,
+      "an_evidence_memory_shown_pct": 91.9,
+      "all_evidence_shown_pct": 64.0,
+      "cited_an_evidence_memory_pct": 98.8
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 2.7
+     },
+     "score": 9.9
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 26.3
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 44.7,
+    "multi-session": 24.2,
+    "single-session-assistant": 35.7,
+    "single-session-preference": 0.0,
+    "single-session-user": 81.2,
+    "temporal-reasoning": 43.1
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  },
+  "alone_pass": {
+   "score_full": -4.5,
+   "score_mean_full_and_small": 3.9,
+   "full_history": {
+    "answerable": {
+     "n": 247,
+     "right_pct": 33.2,
+     "wrong_pct": 22.3,
+     "refused_pct": 44.5,
+     "an_evidence_memory_shown_pct": 58.7,
+     "all_evidence_shown_pct": 29.1,
+     "cited_an_evidence_memory_pct": 87.6
+    },
+    "absent": {
+     "n": 13,
+     "made_up_pct": 15.4
+    },
+    "score": -4.5
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 199,
+      "right_pct": 33.2,
+      "wrong_pct": 25.1,
+      "refused_pct": 41.7,
+      "an_evidence_memory_shown_pct": 68.8,
+      "all_evidence_shown_pct": 42.2,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 0.8
+     },
+     "score": 7.3
+    },
+    "10": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 31.2,
+      "wrong_pct": 23.1,
+      "refused_pct": 45.7,
+      "an_evidence_memory_shown_pct": 64.4,
+      "all_evidence_shown_pct": 35.2,
+      "cited_an_evidence_memory_pct": 97.8
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.5
+     },
+     "score": 6.6
+    },
+    "30": {
+     "answerable": {
+      "n": 247,
+      "right_pct": 30.8,
+      "wrong_pct": 22.7,
+      "refused_pct": 46.6,
+      "an_evidence_memory_shown_pct": 64.4,
+      "all_evidence_shown_pct": 35.2,
+      "cited_an_evidence_memory_pct": 98.5
+     },
+     "absent": {
+      "n": 260,
+      "made_up_pct": 1.9
+     },
+     "score": 6.2
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 247,
+    "made_up_pct": 27.1
+   },
+   "full_history_right_pct_by_question_type": {
+    "knowledge-update": 47.4,
+    "multi-session": 13.6,
+    "single-session-assistant": 35.7,
+    "single-session-preference": 0.0,
+    "single-session-user": 81.2,
+    "temporal-reasoning": 29.2
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    },
+    {
+     "question": "When did I volunteer at the local animal shelter's fundraising dinner?",
+     "gold": "February 14th",
+     "said": "February 2023 [1]"
+    },
+    {
+     "question": "How many playlists do I have on Spotify?",
+     "gold": "20",
+     "said": "20 [1]"
+    },
+    {
+     "question": "Where did I attend for my study abroad program?",
+     "gold": "University of Melbourne in Australia",
+     "said": "University of Melbourne [1]"
+    },
+    {
+     "question": "What was the discount I got on my first purchase from the new clothing brand?",
+     "gold": "10%",
+     "said": "10% [1]"
+    }
+   ]
+  }
+ },
+ "single_memory_judgement": {
+  "full_history_answerable": {
+   "evidence_memories": 382,
+   "other_memories": 7028,
+   "chance_an_evidence_memory_is_refused_less_than_another": 0.8989,
+   "reader_would_answer_alone_pct": {
+    "evidence": 50.0,
+    "other": 3.2
+   },
+   "median_refusal_probability": {
+    "evidence": 0.4876,
+    "other": 0.9882
+   }
+  },
+  "full_history_absent_questions": {
+   "no_memory_would_be_answered_alone_pct": 76.9
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"label": "copy_answer", "cmd": "run_chain.py 'copy_answer.py --model /kaggle/jimsai-1b7-v2 --limit 150' 'copy_answer.py --model /kaggle/jimsai-1b7-v2'", "rc": 0, "seconds": 1351}

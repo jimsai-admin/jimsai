@@ -1,0 +1,150 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "taught_pairs": 950,
+ "taught_yoruba_pairs": 0,
+ "test_sizes": {
+  "yo": 200,
+  "fr": 200,
+  "ig": 200,
+  "ha": 200
+ },
+ "candidates": "each test sentence among all test sentences of its set",
+ "unchanged_network": "the meaning layer only reads the network's states; the network's outputs are untouched by construction",
+ "raw_states": {
+  "layer8": {
+   "val": [
+    0.72,
+    0.86
+   ],
+   "yo": [
+    0.05,
+    0.05
+   ],
+   "fr": [
+    0.695,
+    0.85
+   ],
+   "ig": [
+    0.105,
+    0.14
+   ],
+   "ha": [
+    0.035,
+    0.02
+   ]
+  },
+  "layer12": {
+   "val": [
+    0.8,
+    0.9
+   ],
+   "yo": [
+    0.035,
+    0.065
+   ],
+   "fr": [
+    0.84,
+    0.875
+   ],
+   "ig": [
+    0.095,
+    0.14
+   ],
+   "ha": [
+    0.035,
+    0.025
+   ]
+  },
+  "layer16": {
+   "val": [
+    0.66,
+    0.94
+   ],
+   "yo": [
+    0.03,
+    0.06
+   ],
+   "fr": [
+    0.51,
+    0.81
+   ],
+   "ig": [
+    0.095,
+    0.14
+   ],
+   "ha": [
+    0.02,
+    0.015
+   ]
+  },
+  "layer20": {
+   "val": [
+    0.22,
+    0.56
+   ],
+   "yo": [
+    0.04,
+    0.07
+   ],
+   "fr": [
+    0.085,
+    0.395
+   ],
+   "ig": [
+    0.09,
+    0.135
+   ],
+   "ha": [
+    0.025,
+    0.015
+   ]
+  }
+ },
+ "meaning_layer": {
+  "reads": "layer12",
+  "validation_p_at_1": {
+   "layer8": 0.45,
+   "layer12": 0.54,
+   "layer16": 0.3,
+   "layer20": 0.15,
+   "all_four": 0.1
+  },
+  "yo": [
+   0.03,
+   0.07
+  ],
+  "fr": [
+   0.515,
+   0.47
+  ],
+  "ig": [
+   0.075,
+   0.095
+  ],
+  "ha": [
+   0.01,
+   0.02
+  ]
+ },
+ "raw_states_best_on_validation": "layer12",
+ "multilingual_e5_base": {
+  "yo": [
+   0.43,
+   0.215
+  ],
+  "fr": [
+   0.965,
+   0.93
+  ],
+  "ig": [
+   0.455,
+   0.375
+  ],
+  "ha": [
+   0.775,
+   0.735
+  ]
+ },
+ "note": "each pair: [English finds the other language, the other language finds English], share right of the test set",
+ "minutes": 3.6
+}

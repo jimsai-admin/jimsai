@@ -1,0 +1,235 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "k": 5,
+ "cases": 6,
+ "modes": {
+  "joint": {
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0,
+     "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "score_full": 100.0,
+   "words_in_prompt_per_question": 507,
+   "words_to_process_at_question_time": 507,
+   "seconds_per_question": 0.25,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    }
+   ],
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "score_mean_full_and_small": 75.0
+  },
+  "states": {
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 0.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 100.0,
+     "cited_an_evidence_memory_pct": 0.0,
+     "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": 0.0
+   },
+   "score_full": 0.0,
+   "words_in_prompt_per_question": 507,
+   "words_to_process_at_question_time": 16,
+   "seconds_per_question": 0.23,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "I don't know."
+    }
+   ],
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "score_mean_full_and_small": 50.0
+  },
+  "states-id": {
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 0.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 100.0,
+     "cited_an_evidence_memory_pct": 0.0,
+     "cited_a_non_evidence_memory_pct": 0.0
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": 0.0
+   },
+   "score_full": 0.0,
+   "words_in_prompt_per_question": 507,
+   "words_to_process_at_question_time": 30,
+   "seconds_per_question": 0.23,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "I don't know."
+    }
+   ],
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0,
+      "cited_a_non_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "score_mean_full_and_small": 50.0
+  }
+ }
+}

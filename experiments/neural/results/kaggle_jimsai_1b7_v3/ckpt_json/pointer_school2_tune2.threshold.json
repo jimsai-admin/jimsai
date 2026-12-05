@@ -1,0 +1,8 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "threshold": -2.719,
+  "balanced_accuracy": 0.635,
+  "answers_true_memory_pct": 76.7,
+  "refuses_unrelated_memory_pct": 50.3,
+  "held_out_questions": 300
+}

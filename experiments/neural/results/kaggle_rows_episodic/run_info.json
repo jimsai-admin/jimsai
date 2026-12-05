@@ -1,0 +1,1 @@
+{"label": "rows_episodic", "cmd": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_episodic.py --smoke' 'rows_episodic.py'", "rc": 0, "seconds": 4723}

@@ -1,0 +1,103 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "people": 40,
+ "base_general": {
+  "wiki_ppl": 21.34,
+  "arc_pct": 35.0
+ },
+ "sweep": {
+  "rows_layer8_lr0.001": {
+   "future_ppl_ratio": 0.9979,
+   "wiki_ppl_ratio": 0.9997
+  },
+  "rows_layer8_lr0.003": {
+   "future_ppl_ratio": 0.9941,
+   "wiki_ppl_ratio": 0.9991
+  },
+  "rows_layer8_lr0.01": {
+   "future_ppl_ratio": 0.9829,
+   "wiki_ppl_ratio": 0.9975
+  },
+  "rows_layer16_lr0.001": {
+   "future_ppl_ratio": 0.9987,
+   "wiki_ppl_ratio": 0.9997
+  },
+  "rows_layer16_lr0.003": {
+   "future_ppl_ratio": 0.9962,
+   "wiki_ppl_ratio": 0.999
+  },
+  "rows_layer16_lr0.01": {
+   "future_ppl_ratio": 0.9886,
+   "wiki_ppl_ratio": 0.9972
+  },
+  "rows_layer24_lr0.001": {
+   "future_ppl_ratio": 0.9996,
+   "wiki_ppl_ratio": 0.9999
+  },
+  "rows_layer24_lr0.003": {
+   "future_ppl_ratio": 0.9988,
+   "wiki_ppl_ratio": 0.9998
+  },
+  "rows_layer24_lr0.01": {
+   "future_ppl_ratio": 0.996,
+   "wiki_ppl_ratio": 0.9994
+  },
+  "lora_lr0.0001": {
+   "future_ppl_ratio": 0.9783,
+   "wiki_ppl_ratio": 0.9934
+  },
+  "lora_lr0.0003": {
+   "future_ppl_ratio": 0.9384,
+   "wiki_ppl_ratio": 0.9898
+  },
+  "lora_lr0.001": {
+   "future_ppl_ratio": 0.8951,
+   "wiki_ppl_ratio": 1.0353
+  }
+ },
+ "rows_setting": {
+  "layer": 8,
+  "lr": 0.01,
+  "rule": "best gain among settings that keep WikiText within 1% of the base"
+ },
+ "lora_setting": {
+  "lr": 0.0003,
+  "kept_wikitext_within_1pct": true
+ },
+ "test": {
+  "future_ppl": {
+   "base": 31.81,
+   "own_rows": 31.24,
+   "other_persons_rows": 31.5,
+   "lora": 29.7
+  },
+  "future_ppl_ratio_to_base": {
+   "own_rows": 0.9828,
+   "other_persons_rows": 0.9904,
+   "lora": 0.9358
+  },
+  "next_word_accuracy_pct": {
+   "base": 35.56,
+   "own_rows": 35.73,
+   "lora": 36.21
+  },
+  "people_better_with_own_rows_than_base_pct": 100.0,
+  "people_better_with_own_than_other_rows_pct": 82.5,
+  "general_with_persons_layer_on": {
+   "wiki_ppl": {
+    "base": 21.34,
+    "rows": 21.31,
+    "lora": 21.27
+   },
+   "arc_pct": {
+    "base": 35.0,
+    "rows": 34.8,
+    "lora": 33.1
+   }
+  },
+  "rows_removed_vs_base_max_logit_change": 0.0,
+  "seconds_to_learn_one_post": 0.133,
+  "rows_touched_per_person": 8516,
+  "rows_in_layer": 65536
+ }
+}

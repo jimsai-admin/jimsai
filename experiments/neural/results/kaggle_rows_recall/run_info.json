@@ -1,0 +1,1 @@
+{"label": "rows_recall", "cmd": "run_chain.py 'rows_recall.py --smoke' 'rows_recall.py'", "rc": 0, "seconds": 18363}

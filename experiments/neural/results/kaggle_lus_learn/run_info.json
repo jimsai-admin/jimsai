@@ -1,0 +1,1 @@
+{"label": "lus_learn", "cmd": "run_chain.py 'lus_learn.py --questions 3' 'lus_learn.py'", "rc": 1, "seconds": 7549}

@@ -1,0 +1,1 @@
+{"label": "lus_sessions", "cmd": "run_chain.py 'lus_sessions.py --questions 3' 'lus_sessions.py'", "rc": 0, "seconds": 24691}

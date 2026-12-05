@@ -1,0 +1,1 @@
+{"label": "lora_debug", "cmd": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'llm_ground_train.py --out /kaggle/working/dbg --general 200 --squad 300 --adapters 32 --lr 2e-4 --debug-steps 25' 'llm_ground_train.py --out /kaggle/working/dbg --general 200 --squad 300 --adapters 32 --lr 2e-4 --debug-steps 25 --no-checkpointing'", "rc": 1, "seconds": 234}

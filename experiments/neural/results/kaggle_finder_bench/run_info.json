@@ -1,0 +1,1 @@
+{"label": "finder_bench", "cmd": "run_chain.py '-m pip install -q sentence-transformers' 'finder_bench.py'", "rc": 0, "seconds": 1538}

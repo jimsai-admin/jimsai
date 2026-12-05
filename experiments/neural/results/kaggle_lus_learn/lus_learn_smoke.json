@@ -1,0 +1,70 @@
+{
+ "questions": 3,
+ "memories_learned": 2279,
+ "memories_that_taught_something_pct": 93.1,
+ "learn_minutes": 5.3,
+ "minutes_total": 8.8,
+ "answer_words_in_evidence_pct": {
+  "raw": 100.0,
+  "notes": 33.3
+ },
+ "modes": {
+  "raw": {
+   "full_history": {
+    "right_pct": 33.3,
+    "wrong_pct": 33.3,
+    "refused_pct": 33.3,
+    "made_up_pct": 0.0,
+    "n": [
+     3,
+     0
+    ],
+    "score": 0.0
+   },
+   "full_history_with_evidence_removed_made_up_pct": 33.3,
+   "score_full_with_evidence_removed_cases_as_absent": -33.3,
+   "evidence_shown_pct": 33.3,
+   "right_pct_by_type": {
+    "single-session-user": 33.3
+   }
+  },
+  "raw_dated": {
+   "full_history": {
+    "right_pct": 33.3,
+    "wrong_pct": 0.0,
+    "refused_pct": 66.7,
+    "made_up_pct": 0.0,
+    "n": [
+     3,
+     0
+    ],
+    "score": 33.3
+   },
+   "full_history_with_evidence_removed_made_up_pct": 0.0,
+   "score_full_with_evidence_removed_cases_as_absent": 33.3,
+   "evidence_shown_pct": 33.3,
+   "right_pct_by_type": {
+    "single-session-user": 33.3
+   }
+  },
+  "notes": {
+   "full_history": {
+    "right_pct": 33.3,
+    "wrong_pct": 0.0,
+    "refused_pct": 66.7,
+    "made_up_pct": 0.0,
+    "n": [
+     3,
+     0
+    ],
+    "score": 33.3
+   },
+   "full_history_with_evidence_removed_made_up_pct": 33.3,
+   "score_full_with_evidence_removed_cases_as_absent": 0.0,
+   "evidence_shown_pct": 0.0,
+   "right_pct_by_type": {
+    "single-session-user": 33.3
+   }
+  }
+ }
+}

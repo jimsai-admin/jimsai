@@ -1,0 +1,1 @@
+{"label": "product_speed_cpu", "cmd": "run_chain.py '-m pip install -q sentence-transformers fastapi httpx' 'ENV JIMS_MLM_LLM_QUANT=int8' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json' 'ENV JIMS_MLM_LLM_QUANT=' 'ENV JIMS_MLM_LLM_DTYPE=float32' 'TRY ../../mlm/check_product.py --picks ../../mlm/picks.candidate_finder.json'", "rc": 0, "seconds": 718}

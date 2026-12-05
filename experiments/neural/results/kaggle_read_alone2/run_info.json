@@ -1,0 +1,1 @@
+{"label": "read_alone2", "cmd": "run_chain.py 'read_alone.py --model /kaggle/jimsai-1b7-v2 --limit 6' 'read_alone.py --model /kaggle/jimsai-1b7-v2'", "rc": 0, "seconds": 3899}

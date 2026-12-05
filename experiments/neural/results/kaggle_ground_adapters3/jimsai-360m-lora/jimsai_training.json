@@ -1,0 +1,1 @@
+{"base": "HuggingFaceTB/SmolLM2-360M-Instruct", "examples": 17891, "idk": 3698, "epochs": 1, "lr": 0.0002, "k": 5}

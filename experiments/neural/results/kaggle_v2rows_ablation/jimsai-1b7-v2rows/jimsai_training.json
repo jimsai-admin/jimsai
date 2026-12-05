@@ -1,0 +1,1 @@
+{"base": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2", "examples": 15891, "idk": 3485, "epochs": 1, "lr": 0.0003, "k": 5, "grow_rows": "12,20", "rows_off_vs_base_max_logit_change": 0.0}

@@ -1,0 +1,35 @@
+{
+  "pointer": "pointer_school2_tune2",
+  "held_out_questions": 300,
+  "cases": 600,
+  "test_balanced_accuracy": {
+    "pointer_confidence_only": 0.567,
+    "cll_coverage_only": 0.797,
+    "learned_three_signals": 0.814
+  },
+  "test_answers_when_it_should_pct": 82.7,
+  "test_refuses_when_it_should_pct": 80.0,
+  "model": {
+    "weights": [
+      -0.23378499839689287,
+      1.569748933359725,
+      0.544747718764455,
+      0.3154629957427511
+    ],
+    "mean": [
+      0.46559119770080276,
+      0.25868407767438406,
+      -1.2013559166590373
+    ],
+    "sd": [
+      0.22306358149851122,
+      0.28284888609500763,
+      4.044711676279592
+    ],
+    "features": [
+      "cll_coverage",
+      "cll_lead",
+      "pointer_margin"
+    ]
+  }
+}

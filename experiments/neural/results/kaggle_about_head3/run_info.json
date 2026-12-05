@@ -1,0 +1,1 @@
+{"label": "about_head3", "cmd": "run_chain.py '-m pip install -q sentence-transformers' 'about_head.py'", "rc": 0, "seconds": 178}

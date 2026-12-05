@@ -1,0 +1,309 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "people": 4,
+ "base_general": {
+  "wiki_ppl": 21.34,
+  "arc_pct": 40.0
+ },
+ "topk": 32,
+ "resid_unit": 19.5,
+ "sweep_best": {
+  "prob": {
+   "picked": {
+    "keys": "22+31",
+    "tau": 0.1,
+    "c": 1.0,
+    "lam": 0.4,
+    "future_ppl_ratio": 0.9206,
+    "wiki_ppl_ratio": 1.008
+   },
+   "kept_wikitext_within_1pct": true,
+   "best_per_key_layers": [
+    {
+     "keys": "31",
+     "tau": 0.05,
+     "c": 0.1,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9282,
+     "wiki_ppl_ratio": 1.0037
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9206,
+     "wiki_ppl_ratio": 1.008
+    }
+   ],
+   "top": [
+    {
+     "keys": "22+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9206,
+     "wiki_ppl_ratio": 1.008
+    },
+    {
+     "keys": "31",
+     "tau": 0.05,
+     "c": 0.1,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9282,
+     "wiki_ppl_ratio": 1.0037
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.05,
+     "c": 0.1,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9295,
+     "wiki_ppl_ratio": 1.0029
+    },
+    {
+     "keys": "31",
+     "tau": 0.05,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9477,
+     "wiki_ppl_ratio": 1.002
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.05,
+     "c": 1.0,
+     "lam": 0.4,
+     "future_ppl_ratio": 0.9529,
+     "wiki_ppl_ratio": 1.002
+    }
+   ]
+  },
+  "resid": {
+   "picked": {
+    "keys": "22+31",
+    "tau": 0.1,
+    "c": 1.0,
+    "strength": 0.1,
+    "future_ppl_ratio": 0.9793,
+    "wiki_ppl_ratio": 1.0047
+   },
+   "kept_wikitext_within_1pct": true,
+   "best_per_key_layers": [
+    {
+     "keys": "31",
+     "tau": 0.05,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9816,
+     "wiki_ppl_ratio": 1.0029
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9793,
+     "wiki_ppl_ratio": 1.0047
+    }
+   ],
+   "top": [
+    {
+     "keys": "22+31",
+     "tau": 0.1,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9793,
+     "wiki_ppl_ratio": 1.0047
+    },
+    {
+     "keys": "31",
+     "tau": 0.05,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9816,
+     "wiki_ppl_ratio": 1.0029
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.05,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9837,
+     "wiki_ppl_ratio": 1.0019
+    },
+    {
+     "keys": "31",
+     "tau": 0.1,
+     "c": 1.0,
+     "strength": 0.1,
+     "future_ppl_ratio": 0.9957,
+     "wiki_ppl_ratio": 1.0085
+    },
+    {
+     "keys": "22+31",
+     "tau": 0.05,
+     "c": 0.1,
+     "strength": 0.1,
+     "future_ppl_ratio": 1.0281,
+     "wiki_ppl_ratio": 1.0076
+    }
+   ]
+  }
+ },
+ "empty_memory_vs_base_max_change": {
+  "prob": 0.0,
+  "resid": 0.0
+ },
+ "settings": {
+  "prob": {
+   "keys": "22+31",
+   "tau": 0.1,
+   "c": 1.0,
+   "lam": 0.4
+  },
+  "resid": {
+   "keys": "22+31",
+   "tau": 0.1,
+   "c": 1.0,
+   "strength": 0.1
+  }
+ },
+ "lora_lr": 0.0003,
+ "test": {
+  "future_ppl": {
+   "base": 24.85,
+   "prob": 23.41,
+   "resid": 24.26,
+   "ctx": 21.81,
+   "lora": 23.32
+  },
+  "future_ppl_ratio_to_base": {
+   "own_memory_prob": 0.9431,
+   "own_memory_resid": 0.9767,
+   "other_persons_memory_prob": 1.0081,
+   "other_persons_memory_resid": 1.0116,
+   "context": 0.8789,
+   "lora": 0.9398
+  },
+  "next_word_accuracy_pct": {
+   "base": 39.26,
+   "prob": 39.74,
+   "resid": 39.96,
+   "ctx": 40.65,
+   "lora": 39.89
+  },
+  "people_pct": {
+   "prob": {
+    "own_better_than_base": 100.0,
+    "own_better_than_other": 100.0,
+    "own_better_than_lora": 50.0,
+    "own_better_than_context": 0.0
+   },
+   "resid": {
+    "own_better_than_base": 100.0,
+    "own_better_than_other": 100.0,
+    "own_better_than_lora": 0.0,
+    "own_better_than_context": 0.0
+   }
+  },
+  "general_with_persons_layer_on": {
+   "wiki_ppl": {
+    "base": 21.34,
+    "prob": 21.46,
+    "resid": 21.43,
+    "lora": 21.1
+   },
+   "arc_pct": {
+    "base": 40.0,
+    "prob": 40.0,
+    "resid": 40.0,
+    "lora": 40.0
+   }
+  },
+  "context_tokens_pasted": 406,
+  "seconds_to_learn_one_post": 0.0732,
+  "rows_per_person": 21869,
+  "megabytes_per_person": 84.1
+ },
+ "per_person": [
+  {
+   "base_ppl": 19.571,
+   "base_acc": 41.142,
+   "rows": 18676,
+   "sec_per_post": 0.083,
+   "mb": 71.791,
+   "prob_ppl": 18.586,
+   "prob_acc": 41.33,
+   "resid_ppl": 19.187,
+   "resid_acc": 41.236,
+   "prob_wiki": 21.46,
+   "prob_arc": 40.0,
+   "resid_wiki": 21.432,
+   "resid_arc": 40.0,
+   "ctx_ppl": 17.366,
+   "ctx_acc": 42.152,
+   "ctx_tokens": 466,
+   "lora_ppl": 18.712,
+   "lora_acc": 41.471,
+   "lora_wiki": 21.098,
+   "lora_arc": 40.0,
+   "prob_other": 1.008,
+   "resid_other": 1.01
+  },
+  {
+   "base_ppl": 26.283,
+   "base_acc": 40.548,
+   "rows": 11902,
+   "sec_per_post": 0.076,
+   "mb": 45.751,
+   "prob_ppl": 26.054,
+   "prob_acc": 40.708,
+   "resid_ppl": 26.058,
+   "resid_acc": 40.815,
+   "ctx_ppl": 24.119,
+   "ctx_acc": 41.028,
+   "ctx_tokens": 389,
+   "lora_ppl": 25.536,
+   "lora_acc": 41.161,
+   "prob_other": 1.011,
+   "resid_other": 1.012
+  },
+  {
+   "base_ppl": 27.151,
+   "base_acc": 39.126,
+   "rows": 13880,
+   "sec_per_post": 0.055,
+   "mb": 53.355,
+   "prob_ppl": 24.012,
+   "prob_acc": 40.266,
+   "resid_ppl": 25.8,
+   "resid_acc": 40.575,
+   "ctx_ppl": 21.418,
+   "ctx_acc": 42.379,
+   "ctx_tokens": 511,
+   "lora_ppl": 24.895,
+   "lora_acc": 39.791,
+   "prob_other": 1.006,
+   "resid_other": 1.012
+  },
+  {
+   "base_ppl": 26.383,
+   "base_acc": 36.207,
+   "rows": 43017,
+   "sec_per_post": 0.079,
+   "mb": 165.357,
+   "prob_ppl": 24.987,
+   "prob_acc": 36.661,
+   "resid_ppl": 25.981,
+   "resid_acc": 37.214,
+   "ctx_ppl": 24.32,
+   "ctx_acc": 37.033,
+   "ctx_tokens": 257,
+   "lora_ppl": 24.132,
+   "lora_acc": 37.123,
+   "prob_other": 1.007,
+   "resid_other": 1.013
+  }
+ ]
+}

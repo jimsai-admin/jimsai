@@ -1,0 +1,233 @@
+{
+ "judge": "Qwen/Qwen2.5-14B-Instruct",
+ "prompts_from": "https://raw.githubusercontent.com/xiaowu0162/LongMemEval/main/src/evaluation/evaluate_qa.py",
+ "questions": 260,
+ "answers_judged": 2600,
+ "speakers": {
+  "JimsAI-1.7B v2": {
+   "raw": {
+    "paper_accuracy_pct": 27.7,
+    "answerable_judged_right_pct": 27.9,
+    "unanswerable_judged_right_pct": 23.1,
+    "wrong_pct": 36.4,
+    "refused_pct": 35.6,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 37.2,
+    "score": -23.9,
+    "judged_right_by_type": {
+     "knowledge-update": 52.6,
+     "multi-session": 12.1,
+     "single-session-assistant": 35.7,
+     "single-session-preference": 0.0,
+     "single-session-user": 78.1,
+     "temporal-reasoning": 9.2
+    }
+   },
+   "raw_dated": {
+    "paper_accuracy_pct": 24.6,
+    "answerable_judged_right_pct": 24.7,
+    "unanswerable_judged_right_pct": 23.1,
+    "wrong_pct": 35.6,
+    "refused_pct": 39.7,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 37.2,
+    "score": -26.3,
+    "judged_right_by_type": {
+     "knowledge-update": 42.1,
+     "multi-session": 9.1,
+     "single-session-assistant": 35.7,
+     "single-session-preference": 0.0,
+     "single-session-user": 71.9,
+     "temporal-reasoning": 9.2
+    }
+   },
+   "units_words": {
+    "paper_accuracy_pct": 9.2,
+    "answerable_judged_right_pct": 8.5,
+    "unanswerable_judged_right_pct": 23.1,
+    "wrong_pct": 8.9,
+    "refused_pct": 82.6,
+    "made_up_pct": 0.0,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 11.3,
+    "score": -0.4,
+    "judged_right_by_type": {
+     "knowledge-update": 18.4,
+     "multi-session": 6.1,
+     "single-session-assistant": 7.1,
+     "single-session-preference": 0.0,
+     "single-session-user": 18.8,
+     "temporal-reasoning": 3.1
+    }
+   },
+   "units_whole": {
+    "paper_accuracy_pct": 10.8,
+    "answerable_judged_right_pct": 10.5,
+    "unanswerable_judged_right_pct": 15.4,
+    "wrong_pct": 10.9,
+    "refused_pct": 78.5,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 12.6,
+    "score": -15.8,
+    "judged_right_by_type": {
+     "knowledge-update": 15.8,
+     "multi-session": 9.1,
+     "single-session-assistant": 3.6,
+     "single-session-preference": 0.0,
+     "single-session-user": 34.4,
+     "temporal-reasoning": 3.1
+    }
+   },
+   "units_bound": {
+    "paper_accuracy_pct": 9.6,
+    "answerable_judged_right_pct": 8.9,
+    "unanswerable_judged_right_pct": 23.1,
+    "wrong_pct": 10.5,
+    "refused_pct": 80.6,
+    "made_up_pct": 7.7,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 11.7,
+    "score": -9.3,
+    "judged_right_by_type": {
+     "knowledge-update": 13.2,
+     "multi-session": 7.6,
+     "single-session-assistant": 0.0,
+     "single-session-preference": 0.0,
+     "single-session-user": 31.2,
+     "temporal-reasoning": 3.1
+    }
+   }
+  },
+  "Qwen2.5-7B-Instruct": {
+   "raw": {
+    "paper_accuracy_pct": 31.2,
+    "answerable_judged_right_pct": 31.2,
+    "unanswerable_judged_right_pct": 30.8,
+    "wrong_pct": 36.0,
+    "refused_pct": 32.8,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 39.7,
+    "score": -20.2,
+    "judged_right_by_type": {
+     "knowledge-update": 44.7,
+     "multi-session": 13.6,
+     "single-session-assistant": 46.4,
+     "single-session-preference": 16.7,
+     "single-session-user": 81.2,
+     "temporal-reasoning": 13.8
+    }
+   },
+   "raw_dated": {
+    "paper_accuracy_pct": 33.1,
+    "answerable_judged_right_pct": 32.0,
+    "unanswerable_judged_right_pct": 53.8,
+    "wrong_pct": 38.9,
+    "refused_pct": 29.1,
+    "made_up_pct": 23.1,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 39.3,
+    "score": -30.0,
+    "judged_right_by_type": {
+     "knowledge-update": 42.1,
+     "multi-session": 15.2,
+     "single-session-assistant": 46.4,
+     "single-session-preference": 11.1,
+     "single-session-user": 78.1,
+     "temporal-reasoning": 20.0
+    }
+   },
+   "units_words": {
+    "paper_accuracy_pct": 25.0,
+    "answerable_judged_right_pct": 23.1,
+    "unanswerable_judged_right_pct": 61.5,
+    "wrong_pct": 30.8,
+    "refused_pct": 46.2,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 25.1,
+    "score": -23.1,
+    "judged_right_by_type": {
+     "knowledge-update": 42.1,
+     "multi-session": 12.1,
+     "single-session-assistant": 14.3,
+     "single-session-preference": 11.1,
+     "single-session-user": 40.6,
+     "temporal-reasoning": 21.5
+    }
+   },
+   "units_whole": {
+    "paper_accuracy_pct": 25.4,
+    "answerable_judged_right_pct": 25.5,
+    "unanswerable_judged_right_pct": 23.1,
+    "wrong_pct": 38.1,
+    "refused_pct": 36.4,
+    "made_up_pct": 30.8,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 30.4,
+    "score": -43.4,
+    "judged_right_by_type": {
+     "knowledge-update": 55.3,
+     "multi-session": 15.2,
+     "single-session-assistant": 14.3,
+     "single-session-preference": 16.7,
+     "single-session-user": 46.9,
+     "temporal-reasoning": 15.4
+    }
+   },
+   "units_bound": {
+    "paper_accuracy_pct": 23.5,
+    "answerable_judged_right_pct": 22.7,
+    "unanswerable_judged_right_pct": 38.5,
+    "wrong_pct": 34.0,
+    "refused_pct": 43.3,
+    "made_up_pct": 38.5,
+    "n": [
+     247,
+     13
+    ],
+    "word_overlap_right_pct": 28.7,
+    "score": -49.8,
+    "judged_right_by_type": {
+     "knowledge-update": 50.0,
+     "multi-session": 12.1,
+     "single-session-assistant": 10.7,
+     "single-session-preference": 5.6,
+     "single-session-user": 43.8,
+     "temporal-reasoning": 16.9
+    }
+   }
+  }
+ },
+ "judge_agrees_with_word_overlap_pct": 88.0
+}

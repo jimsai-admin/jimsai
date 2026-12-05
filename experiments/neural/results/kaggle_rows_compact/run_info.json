@@ -1,0 +1,1 @@
+{"label": "rows_compact", "cmd": "run_chain.py 'rows_compact.py --smoke' 'rows_compact.py'", "rc": 0, "seconds": 2181}

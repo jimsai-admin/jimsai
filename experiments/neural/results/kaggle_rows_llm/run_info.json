@@ -1,0 +1,1 @@
+{"label": "rows_llm", "cmd": "run_chain.py '-m pip uninstall -y -q torchao' '-m pip install -q peft' 'rows_llm.py'", "rc": 1, "seconds": 733}

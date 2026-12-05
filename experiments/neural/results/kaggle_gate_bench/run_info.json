@@ -1,0 +1,1 @@
+{"label": "gate_bench", "cmd": "run_chain.py '-m pip install -q sentence-transformers' 'gate_bench.py'", "rc": 0, "seconds": 925}

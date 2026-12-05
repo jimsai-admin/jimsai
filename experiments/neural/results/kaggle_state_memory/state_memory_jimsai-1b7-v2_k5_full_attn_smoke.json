@@ -1,0 +1,154 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "k": 5,
+ "cases": 4,
+ "modes": {
+  "joint": {
+   "full_history": {
+    "answerable": {
+     "n": 4,
+     "right_pct": 25.0,
+     "wrong_pct": 50.0,
+     "refused_pct": 25.0,
+     "cited_an_evidence_memory_pct": 66.7,
+     "cited_a_non_evidence_memory_pct": 33.3
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": -25.0,
+    "attention": {
+     "most_attended_memory_is_evidence_pct": 0.0,
+     "share_on_memories_when_right": 0.1764,
+     "share_on_memories_when_wrong": 0.1857,
+     "share_on_memories_when_made_up": 0.0
+    }
+   },
+   "score_full": -25.0,
+   "words_in_prompt_per_question": 581,
+   "words_to_process_at_question_time": 581,
+   "seconds_per_question": 0.35,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "The Play's the Thing [1]"
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [2]"
+    }
+   ]
+  },
+  "states": {
+   "full_history": {
+    "answerable": {
+     "n": 4,
+     "right_pct": 0.0,
+     "wrong_pct": 25.0,
+     "refused_pct": 75.0,
+     "cited_an_evidence_memory_pct": 0.0,
+     "cited_a_non_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": -25.0,
+    "attention": {
+     "most_attended_memory_is_evidence_pct": 0.0,
+     "share_on_memories_when_right": 0.0,
+     "share_on_memories_when_wrong": 0.2905,
+     "share_on_memories_when_made_up": 0.0
+    }
+   },
+   "score_full": -25.0,
+   "words_in_prompt_per_question": 581,
+   "words_to_process_at_question_time": 18,
+   "seconds_per_question": 0.3,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "I don't know."
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    }
+   ]
+  },
+  "states-id": {
+   "full_history": {
+    "answerable": {
+     "n": 4,
+     "right_pct": 0.0,
+     "wrong_pct": 25.0,
+     "refused_pct": 75.0,
+     "cited_an_evidence_memory_pct": 0.0,
+     "cited_a_non_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 0,
+     "made_up_pct": 0.0
+    },
+    "score": -25.0,
+    "attention": {
+     "most_attended_memory_is_evidence_pct": 0.0,
+     "share_on_memories_when_right": 0.0,
+     "share_on_memories_when_wrong": 0.6378,
+     "share_on_memories_when_made_up": 0.0
+    }
+   },
+   "score_full": -25.0,
+   "words_in_prompt_per_question": 581,
+   "words_to_process_at_question_time": 33,
+   "seconds_per_question": 0.31,
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "I don't know."
+    },
+    {
+     "question": "What play did I attend at the local community theater?",
+     "gold": "The Glass Menagerie",
+     "said": "I don't know."
+    },
+    {
+     "question": "Where do I take yoga classes?",
+     "gold": "Serenity Yoga",
+     "said": "I don't know."
+    },
+    {
+     "question": "What color did I repaint my bedroom walls?",
+     "gold": "a lighter shade of gray",
+     "said": "light gray [1]"
+    }
+   ]
+  }
+ }
+}

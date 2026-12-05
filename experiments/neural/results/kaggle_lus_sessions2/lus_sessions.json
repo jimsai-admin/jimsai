@@ -1,0 +1,139 @@
+{
+ "questions": 260,
+ "sessions_learned": 11004,
+ "sessions_that_taught_something_pct": 84.3,
+ "units": 69696,
+ "well_formed_lines_pct": 65.3,
+ "learn_minutes": 380.4,
+ "minutes_total": 392.8,
+ "answer_words_in_evidence_pct": {
+  "raw": 87.0,
+  "units": 28.3
+ },
+ "evidence_in_top5_by_question_language": {
+  "en": 81.4,
+  "fr": 78.5
+ },
+ "modes": {
+  "raw": {
+   "full_history": {
+    "right_pct": 37.2,
+    "wrong_pct": 27.1,
+    "refused_pct": 35.6,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "score": -5.3
+   },
+   "full_history_with_evidence_removed_made_up_pct": 4.0,
+   "score_full_with_evidence_removed_cases_as_absent": 5.5,
+   "evidence_shown_pct": 93.9,
+   "right_pct_by_type": {
+    "knowledge-update": 50.0,
+    "multi-session": 13.6,
+    "single-session-assistant": 39.3,
+    "single-session-preference": 0.0,
+    "single-session-user": 78.1,
+    "temporal-reasoning": 43.1
+   }
+  },
+  "raw_dated": {
+   "full_history": {
+    "right_pct": 37.2,
+    "wrong_pct": 23.1,
+    "refused_pct": 39.7,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "score": -1.3
+   },
+   "full_history_with_evidence_removed_made_up_pct": 2.8,
+   "score_full_with_evidence_removed_cases_as_absent": 10.6,
+   "evidence_shown_pct": 93.9,
+   "right_pct_by_type": {
+    "knowledge-update": 42.1,
+    "multi-session": 15.2,
+    "single-session-assistant": 35.7,
+    "single-session-preference": 0.0,
+    "single-session-user": 68.8,
+    "temporal-reasoning": 52.3
+   }
+  },
+  "units_words": {
+   "full_history": {
+    "right_pct": 11.7,
+    "wrong_pct": 8.1,
+    "refused_pct": 80.2,
+    "made_up_pct": 0.0,
+    "n": [
+     247,
+     13
+    ],
+    "score": 3.6
+   },
+   "full_history_with_evidence_removed_made_up_pct": 1.2,
+   "score_full_with_evidence_removed_cases_as_absent": 2.4,
+   "evidence_shown_pct": 74.1,
+   "right_pct_by_type": {
+    "knowledge-update": 13.2,
+    "multi-session": 6.1,
+    "single-session-assistant": 7.1,
+    "single-session-preference": 0.0,
+    "single-session-user": 25.0,
+    "temporal-reasoning": 15.4
+   }
+  },
+  "units_whole": {
+   "full_history": {
+    "right_pct": 15.0,
+    "wrong_pct": 9.7,
+    "refused_pct": 75.3,
+    "made_up_pct": 7.7,
+    "n": [
+     247,
+     13
+    ],
+    "score": -2.4
+   },
+   "full_history_with_evidence_removed_made_up_pct": 0.8,
+   "score_full_with_evidence_removed_cases_as_absent": 4.1,
+   "evidence_shown_pct": 80.6,
+   "right_pct_by_type": {
+    "knowledge-update": 23.7,
+    "multi-session": 6.1,
+    "single-session-assistant": 3.6,
+    "single-session-preference": 0.0,
+    "single-session-user": 37.5,
+    "temporal-reasoning": 16.9
+   }
+  },
+  "units_bound": {
+   "full_history": {
+    "right_pct": 13.8,
+    "wrong_pct": 9.3,
+    "refused_pct": 76.9,
+    "made_up_pct": 15.4,
+    "n": [
+     247,
+     13
+    ],
+    "score": -10.9
+   },
+   "full_history_with_evidence_removed_made_up_pct": 0.8,
+   "score_full_with_evidence_removed_cases_as_absent": 3.0,
+   "evidence_shown_pct": 81.4,
+   "right_pct_by_type": {
+    "knowledge-update": 21.1,
+    "multi-session": 4.5,
+    "single-session-assistant": 3.6,
+    "single-session-preference": 0.0,
+    "single-session-user": 37.5,
+    "temporal-reasoning": 15.4
+   }
+  }
+ }
+}

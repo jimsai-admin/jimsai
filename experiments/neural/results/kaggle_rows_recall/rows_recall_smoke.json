@@ -1,0 +1,111 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+ "people": 3,
+ "probe_words": 32,
+ "keys": "22+27+31",
+ "tau": 0.05,
+ "c": 0.01,
+ "sweep": {
+  "512": {
+   "picked": {
+    "recall_by": "rows",
+    "share_of_window_recalled": 1.0,
+    "lam": 0.2
+   },
+   "ppl_vs_recent_window": {
+    "rows_share0.5": 0.9948,
+    "rows_share1.0": 0.9748,
+    "mean_share0.5": 1.0044,
+    "mean_share1.0": 0.9959
+   },
+   "with_rows_voting": {
+    "rows_share0.5_lam0.05": 0.9632,
+    "rows_share0.5_lam0.1": 0.9577,
+    "rows_share0.5_lam0.2": 0.9556,
+    "rows_share1.0_lam0.05": 0.9477,
+    "rows_share1.0_lam0.1": 0.9436,
+    "rows_share1.0_lam0.2": 0.9432,
+    "mean_share0.5_lam0.05": 0.9721,
+    "mean_share0.5_lam0.1": 0.9664,
+    "mean_share0.5_lam0.2": 0.9641,
+    "mean_share1.0_lam0.05": 0.9638,
+    "mean_share1.0_lam0.1": 0.9585,
+    "mean_share1.0_lam0.2": 0.9566
+   }
+  }
+ },
+ "test": {
+  "base_ppl_on_scored_words": 22.98,
+  "window_512": {
+   "setting": {
+    "recall_by": "rows",
+    "share_of_window_recalled": 1.0,
+    "lam": 0.2
+   },
+   "ppl_ratio_to_base_without_window": {
+    "recent": 0.9572,
+    "recent_rows": 0.9546,
+    "recalled": 0.9398,
+    "recalled_rows": 0.9397,
+    "random": 0.9525,
+    "other": 0.9805
+   },
+   "ppl_ratio_to_recent_window": {
+    "recent_rows": 0.9971,
+    "recalled": 0.9821,
+    "recalled_rows": 0.9819,
+    "random": 0.9953,
+    "other": 1.0249
+   },
+   "people_pct": {
+    "recalled_better_than_recent": 100.0,
+    "recalled_better_than_random_older_posts": 66.7,
+    "recalled_better_than_another_persons_posts": 100.0,
+    "recalled_plus_rows_better_than_recent": 100.0,
+    "recalled_plus_rows_better_than_recent_plus_rows": 100.0
+   },
+   "wiki_ppl_ratio_with_rows_voting": 1.0022,
+   "seconds_to_learn_one_post": 0.18,
+   "rows_per_person": 8358
+  }
+ },
+ "per_person": [
+  {
+   "base": 2850.449,
+   "n": 989.0,
+   "recent512": 2777.278,
+   "recent_rows512": 2764.699,
+   "recalled512": 2771.077,
+   "recalled_rows512": 2764.434,
+   "random512": 2790.938,
+   "other512": 2831.388,
+   "wiki512": 1.002,
+   "sec512": 0.181,
+   "rows512": 10518
+  },
+  {
+   "base": 4520.085,
+   "n": 1279.0,
+   "recent512": 4470.621,
+   "recent_rows512": 4472.145,
+   "recalled512": 4463.933,
+   "recalled_rows512": 4467.155,
+   "random512": 4443.405,
+   "other512": 4502.852,
+   "sec512": 0.19,
+   "rows512": 9622
+  },
+  {
+   "base": 1100.616,
+   "n": 390.0,
+   "recent512": 1093.084,
+   "recent_rows512": 1094.149,
+   "recalled512": 1076.299,
+   "recalled_rows512": 1077.703,
+   "random512": 1090.333,
+   "other512": 1090.369,
+   "sec512": 0.169,
+   "rows512": 4933
+  }
+ ]
+}

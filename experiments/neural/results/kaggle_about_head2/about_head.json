@@ -1,0 +1,33 @@
+{
+ "model": "BAAI/bge-small-en-v1.5",
+ "train": 4080,
+ "test": 4120,
+ "test_right_pct_by_source": {
+  "longmemeval": 96.5,
+  "gsm8k": 75.2,
+  "terse_sum": 100.0,
+  "arc": 99.5,
+  "everyday": 100.0,
+  "oasst2": 83.8,
+  "mixed": 87.5
+ },
+ "owner_about_them": {
+  "What is my name": 0.747,
+  "what is my name?": 0.779,
+  "Where did i attend my school?": 0.856,
+  "How old is Iyiola?": 0.642,
+  "How old am i": 0.686,
+  "What is my middle name?": 0.768,
+  "Do you know my mum?": 0.803,
+  "What is my full name?": 0.766,
+  "What is my sister's name?": 0.75,
+  "middle name? and what is 2 + 4=?": 0.329
+ },
+ "owner_general": {
+  "What is 2 + 7?": 0.195,
+  "2 + 6 =?": 0.131,
+  "2 + 7 =?": 0.136,
+  "Tell me a story?": 0.648,
+  "hi": 0.119
+ }
+}

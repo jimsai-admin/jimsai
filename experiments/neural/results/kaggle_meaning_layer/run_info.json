@@ -1,0 +1,1 @@
+{"label": "meaning_layer", "cmd": "run_chain.py 'meaning_layer.py --model /kaggle/jimsai-1b7-v2 --limit 200 --epochs 1' 'meaning_layer.py --model /kaggle/jimsai-1b7-v2'", "rc": 0, "seconds": 1451}

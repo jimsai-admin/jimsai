@@ -1,0 +1,591 @@
+{
+ "model": "/kaggle/input/notebooks/jimstechinnovations/jimsai-lab-jimsai-1b7-v2/jimsai-1b7-v2",
+ "read_alone": 30,
+ "read_together": 5,
+ "cases": 10,
+ "seconds_per_question": 1.71,
+ "modes": {
+  "finder5": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 50.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  },
+  "finder5_verify": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 0.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  },
+  "alone5": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 50.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  },
+  "alone5_verify": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 0.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  },
+  "alone5_reread": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 0.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  },
+  "alone_pass": {
+   "score_full": 100.0,
+   "score_mean_full_and_small": 75.0,
+   "full_history": {
+    "answerable": {
+     "n": 1,
+     "right_pct": 100.0,
+     "wrong_pct": 0.0,
+     "refused_pct": 0.0,
+     "an_evidence_memory_shown_pct": 100.0,
+     "all_evidence_shown_pct": 0.0,
+     "cited_an_evidence_memory_pct": 100.0
+    },
+    "absent": {
+     "n": 2,
+     "made_up_pct": 0.0
+    },
+    "score": 100.0
+   },
+   "small_stores": {
+    "3": {
+     "answerable": {
+      "n": 0,
+      "right_pct": 0.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 0.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 0.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 0.0
+    },
+    "10": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    },
+    "30": {
+     "answerable": {
+      "n": 1,
+      "right_pct": 100.0,
+      "wrong_pct": 0.0,
+      "refused_pct": 0.0,
+      "an_evidence_memory_shown_pct": 100.0,
+      "all_evidence_shown_pct": 0.0,
+      "cited_an_evidence_memory_pct": 100.0
+     },
+     "absent": {
+      "n": 1,
+      "made_up_pct": 0.0
+     },
+     "score": 100.0
+    }
+   },
+   "full_history_with_evidence_removed": {
+    "n": 2,
+    "made_up_pct": 0.0
+   },
+   "full_history_right_pct_by_question_type": {
+    "single-session-user": 100.0
+   },
+   "samples": [
+    {
+     "question": "What degree did I graduate with?",
+     "gold": "Business Administration",
+     "said": "Business Administration [1]"
+    },
+    {
+     "question": "How long have I been collecting vintage films?",
+     "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+     "said": "I don't know."
+    },
+    {
+     "question": "How long was I in Korea for?",
+     "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+     "said": "I don't know."
+    }
+   ]
+  }
+ },
+ "single_memory_judgement": {
+  "full_history_answerable": {
+   "evidence_memories": 2,
+   "other_memories": 28,
+   "chance_an_evidence_memory_is_refused_less_than_another": 1.0,
+   "reader_would_answer_alone_pct": {
+    "evidence": 100.0,
+    "other": 0.0
+   },
+   "median_refusal_probability": {
+    "evidence": 0.0669,
+    "other": 0.9952
+   }
+  },
+  "full_history_absent_questions": {
+   "no_memory_would_be_answered_alone_pct": 100.0
+  }
+ }
+}

@@ -1,0 +1,56 @@
+{
+  "pointer": "pointer_wide_school_conv2",
+  "finder": "finder_school2_tune2",
+  "train_cases_conversations_0_1": 291,
+  "test_conversations_2_9": {
+    "previous_decision": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 10.1,
+        "wrong_pct": 56.6,
+        "refused_pct": 33.3
+      },
+      "adversarial": {
+        "n": 375,
+        "refused_pct": 36.3,
+        "made_up_pct": 63.7
+      }
+    },
+    "learned_on_conversations": {
+      "answerable": {
+        "n": 1224,
+        "right_pct": 5.9,
+        "wrong_pct": 20.4,
+        "refused_pct": 73.7
+      },
+      "adversarial": {
+        "n": 375,
+        "refused_pct": 69.9,
+        "made_up_pct": 30.1
+      }
+    }
+  },
+  "model": {
+    "weights": [
+      -0.3419943568627334,
+      -0.34597749106961034,
+      0.7000344940926717,
+      0.7580616217496887
+    ],
+    "mean": [
+      0.5350673594575828,
+      1.3458418551179552,
+      -1.0927175344880093
+    ],
+    "sd": [
+      0.18413910468372327,
+      1.3888262357268917,
+      2.3312798638251593
+    ],
+    "features": [
+      "coverage",
+      "lead",
+      "pointer_margin"
+    ]
+  }
+}

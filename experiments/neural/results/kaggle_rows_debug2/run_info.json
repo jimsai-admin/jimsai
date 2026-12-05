@@ -1,0 +1,1 @@
+{"label": "rows_debug2", "cmd": "rows_llm.py --debug --lrs 1e-1", "rc": 0, "seconds": 513}
